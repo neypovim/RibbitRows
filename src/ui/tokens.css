@@ -35,6 +35,8 @@
 
   --backdrop: rgb(29 42 31 / 60%);
   --canvas: #cfd6cc;
+  --cell-empty: #e6e9e0;
+  --cell-line: #7d867d;
 
   --font-display: 'Bricolage Grotesque', 'Ubuntu Sans', system-ui, sans-serif;
   --font-body: 'DM Sans', 'Ubuntu Sans', system-ui, sans-serif;

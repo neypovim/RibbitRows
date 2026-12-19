@@ -13,6 +13,7 @@ import { useWakeLock } from '../../platform/useWakeLock'
 import { Icon } from '../../ui/Icon'
 import { useNotify } from '../../ui/Notice'
 import { ProgressLine } from '../../ui/ProgressLine'
+import { cellsPicture } from '../../ui/cellsPicture'
 import { imagePicture, type Picture } from '../../ui/picture'
 import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import { useBitmap } from '../../ui/useBitmap'
@@ -37,9 +38,16 @@ export function TrackerPage({ chartId }: { chartId: string }) {
   const imageId = data?.chart.source === 'image' ? data.chart.imageId : undefined
   const image = useLiveQuery(async () => (imageId ? ((await db.images.get(imageId)) ?? null) : undefined), [imageId])
   const { bitmap, failed } = useBitmap(image?.blob)
-  const picture = useMemo(() => bitmap && imagePicture(bitmap), [bitmap])
+  const cellsChart = data?.chart.source === 'cells' ? data.chart : undefined
+  const hasCells = cellsChart !== undefined
+  const cells = useLiveQuery(async () => (hasCells ? ((await db.cells.get(chartId)) ?? null) : undefined), [hasCells, chartId])
+  const picture = useMemo(
+    () => (cellsChart && cells ? cellsPicture(cellsChart, cells) : bitmap && imagePicture(bitmap)),
+    // Every tap loads the chart again, but only these change what it looks like.
+    [bitmap, cells, cellsChart?.cellRatio, cellsChart?.firstRowEdge, cellsChart?.stitchNumberingSide],
+  )
 
-  if (data === null || image === null)
+  if (data === null || image === null || cells === null)
     return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
   if (failed) return <p className="page error">{t('imageFailed')}</p>
   if (!data || !picture) return <p className="page">{t('loading')}</p>

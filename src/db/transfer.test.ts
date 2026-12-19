@@ -6,7 +6,7 @@ import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
 import type { Chart } from '../domain/types'
 import { db } from './db'
-import { addCellsChart, addChart, changeProgress, createProject, deleteChart, deleteProject, readBundle, updateChart, type NewChart } from './repository'
+import { addCellsChart, addChart, changeProgress, createProject, deleteChart, deleteProject, readBundle, updateCellsLayout, updateChart, type NewChart } from './repository'
 import { sourceKey } from './thumbnails'
 import { exportProject, importProject, keepBoth, takeImported, type ImportConflict } from './transfer'
 
@@ -243,6 +243,19 @@ describe('charts made of cells', () => {
     await addCellsChart(project.id, cellsChart, cells)
     await deleteProject(project.id)
     for (const table of db.tables) expect(await table.count(), table.name).toBe(0)
+  })
+
+  it('keep their cells and progress when the numbering changes', async () => {
+    const { project } = await sampleProject()
+    const id = await addCellsChart(project.id, cellsChart, cells)
+    await changeProgress(id, finishRow)
+    const before = { chart: await db.charts.get(id), cells: await db.cells.get(id), progress: await db.progress.get(id) }
+    const { name, firstRowEdge, stitchNumberingSide, firstRowDirection, alternating, rowOffset } = cellsChart
+    const layout = { name, firstRowEdge, stitchNumberingSide, firstRowDirection, alternating, rowOffset, stitchOffset: 5 }
+    await updateCellsLayout(id, layout)
+    expect(await db.charts.get(id)).toEqual({ ...before.chart, stitchOffset: 5 })
+    expect(await db.cells.get(id)).toEqual(before.cells)
+    expect(await db.progress.get(id)).toEqual(before.progress)
   })
 
   it('must have exactly one value per cell', async () => {

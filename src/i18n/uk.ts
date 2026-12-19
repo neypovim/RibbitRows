@@ -42,6 +42,7 @@ export const uk: Messages = {
   chartName: 'Назва схеми',
   openChart: 'Відкрити',
   editGrid: 'Налаштування сітки',
+  gridSize: 'Сітка: {stitches} × {rows}',
   confirmDeleteChart: 'Видалити схему «{name}» та її прогрес? Це не можна скасувати.',
   rowsProgress: 'Ряди: {done} / {total}',
 

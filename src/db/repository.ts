@@ -103,6 +103,21 @@ export async function updateChart(id: string, changes: NewChart, newImage?: NewI
   })
 }
 
+export type CellsLayout = Pick<
+  CellsChart,
+  'name' | 'firstRowEdge' | 'stitchNumberingSide' | 'firstRowDirection' | 'alternating' | 'rowOffset' | 'stitchOffset'
+>
+
+/** Changes how a chart made of cells is named, numbered and worked. Its grid and progress stay as they are. */
+export async function updateCellsLayout(id: string, layout: CellsLayout): Promise<void> {
+  await db.transaction('rw', db.projects, db.charts, async () => {
+    const chart = await db.charts.get(id)
+    if (chart?.source !== 'cells') throw new Error('Chart not found')
+    await db.charts.put({ ...chart, ...layout })
+    await touch(chart.projectId)
+  })
+}
+
 export async function deleteChart(id: string): Promise<void> {
   await db.transaction('rw', [db.projects, db.charts, db.images, db.cells, db.progress, db.thumbnails], async () => {
     const chart = await db.charts.get(id)

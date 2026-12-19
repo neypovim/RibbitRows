@@ -109,7 +109,8 @@ export function drawAxes(
   ctx.save()
   ctx.fillStyle = colours.night
   const bottom = Math.min(size.height, to.y)
-  for (let y = Math.max(0, from.y); y < bottom; y += 8) ctx.fillRect(edgeX(y), y, AXES.right, Math.min(8, bottom - y) + 0.5)
+  // A little longer than the grid, to cover the ends of its bottom line.
+  for (let y = Math.max(0, from.y); y < bottom; y += 8) ctx.fillRect(edgeX(y), y, AXES.right, Math.min(8, bottom - y) + 1.5)
   ctx.fillRect(0, 0, size.width, AXES.top)
   ctx.font = `600 12px ${colours.font}`
   ctx.textBaseline = 'middle'

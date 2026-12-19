@@ -6,13 +6,15 @@ import { addChart, updateChart, type NewChart, type NewImage } from '../../db/re
 import { ensureThumbnail } from '../../db/thumbnails'
 import { rectToQuad } from '../../domain/grid/mapping'
 import { fitProgress } from '../../domain/progress/progress'
-import { MAX_GRID, type Chart, type ChartImage, type Craft, type ImageChart, type Progress } from '../../domain/types'
+import { MAX_GRID, type ChartImage, type Craft, type ImageChart, type Progress } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { guessKind, prepareImage, type ImageKind } from '../../platform/images'
 import { useNotify } from '../../ui/Notice'
 import { useBitmap } from '../../ui/useBitmap'
 import { clearHistory } from '../tracker/undo'
+import { CellsSettings } from './CellsSettings'
 import { GridAdjuster } from './GridAdjuster'
+import { DirectionFields, NumberField, parseWhole } from './LayoutFields'
 
 export function NewChartPage({ projectId }: { projectId: string }) {
   const { t } = useI18n()
@@ -26,14 +28,16 @@ export function EditGridPage({ chartId }: { chartId: string }) {
   const { t } = useI18n()
   const data = useLiveQuery(async () => {
     const chart = await db.charts.get(chartId)
-    if (chart?.source !== 'image') return null
+    const project = chart && (await db.projects.get(chart.projectId))
+    if (!project) return null
+    if (chart.source === 'cells') return { chart, project }
     const image = await db.images.get(chart.imageId)
     const progress = await db.progress.get(chartId)
-    const project = await db.projects.get(chart.projectId)
-    return image && progress && project ? { chart, image, progress, project } : null
+    return image && progress ? { chart, image, progress, project } : null
   }, [chartId])
   if (data === undefined) return <p className="page">{t('loading')}</p>
   if (data === null) return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
+  if (data.image === undefined) return <CellsSettings chart={data.chart} craft={data.project.craft} />
   return <GridForm projectId={data.chart.projectId} craft={data.project.craft} existing={data} />
 }
 
@@ -98,11 +102,10 @@ function GridForm({ projectId, craft, existing }: FormProps) {
   }, [file, kind])
 
   const set = (changes: Partial<NewChart>) => setForm((f) => ({ ...f, ...changes }))
-  const parse = (s: string) => (/^[-−]?\d{1,6}$/.test(s.trim()) ? Number(s.trim().replace('−', '-')) : NaN)
-  const rows = parse(numbers.rows)
-  const stitches = parse(numbers.stitches)
-  const rowOffset = parse(numbers.rowOffset)
-  const stitchOffset = parse(numbers.stitchOffset)
+  const rows = parseWhole(numbers.rows)
+  const stitches = parseWhole(numbers.stitches)
+  const rowOffset = parseWhole(numbers.rowOffset)
+  const stitchOffset = parseWhole(numbers.stitchOffset)
   const gridValid = [rows, stitches].every((n) => n >= 1 && n <= MAX_GRID)
   const offsetsValid = !Number.isNaN(rowOffset) && !Number.isNaN(stitchOffset)
   const sameCrop = form.crop.every((p, i) => p.x === original.crop[i]!.x && p.y === original.crop[i]!.y)
@@ -152,16 +155,13 @@ function GridForm({ projectId, craft, existing }: FormProps) {
   }
 
   const numberField = (key: keyof typeof numbers, invalid: boolean) => (
-    <label className="field">
-      {t(key)}
-      <input
-        // Offsets may be negative, and numeric phone keypads often have no minus.
-        inputMode={key === 'rows' || key === 'stitches' ? 'numeric' : 'text'}
-        value={numbers[key]}
-        aria-invalid={invalid}
-        onChange={(e) => setNumbers((n) => ({ ...n, [key]: e.target.value }))}
-      />
-    </label>
+    <NumberField
+      label={t(key)}
+      negative={key === 'rowOffset' || key === 'stitchOffset'}
+      value={numbers[key]}
+      invalid={invalid}
+      onChange={(value) => setNumbers((n) => ({ ...n, [key]: value }))}
+    />
   )
 
   return (
@@ -230,33 +230,7 @@ function GridForm({ projectId, craft, existing }: FormProps) {
           </div>
           {!gridValid && <p className="error" role="alert">{t('numberRange', { max: MAX_GRID })}</p>}
 
-          <div className="fields">
-            <label className="field">
-              {t('firstRow')}
-              <select value={form.firstRowEdge} onChange={(e) => set({ firstRowEdge: e.target.value as Chart['firstRowEdge'] })}>
-                <option value="bottom">{t('bottom')}</option>
-                <option value="top">{t('top')}</option>
-              </select>
-            </label>
-            <label className="field">
-              {t('firstStitch')}
-              <select value={form.stitchNumberingSide} onChange={(e) => set({ stitchNumberingSide: e.target.value as Chart['stitchNumberingSide'] })}>
-                <option value="right">{t('right')}</option>
-                <option value="left">{t('left')}</option>
-              </select>
-            </label>
-            <label className="field">
-              {t('firstDirection')}
-              <select value={form.firstRowDirection} onChange={(e) => set({ firstRowDirection: e.target.value as Chart['firstRowDirection'] })}>
-                <option value="rtl">{t('rtl')}</option>
-                <option value="ltr">{t('ltr')}</option>
-              </select>
-            </label>
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={form.alternating} onChange={(e) => set({ alternating: e.target.checked })} />
-            {t('alternating')}
-          </label>
+          <DirectionFields t={t} value={form} onChange={set} />
           <div className="fields">
             {numberField('rowOffset', !offsetsValid)}
             {numberField('stitchOffset', !offsetsValid)}

@@ -1,7 +1,8 @@
 import { cropRect, gridTransform } from '../domain/grid/mapping'
 import { isRectangle } from '../domain/grid/quad'
 import { warp } from '../domain/grid/warp'
-import type { Quad } from '../domain/types'
+import type { CellsChart, ChartCells, Quad, Thumbnail } from '../domain/types'
+import { cellsCanvas } from './cellsCanvas'
 
 const WIDTH = 480
 /** Only a band in the middle is shown, so very tall charts do not need more. */
@@ -22,8 +23,21 @@ const toBlob = (canvas: HTMLCanvasElement, type: string) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Image encoding failed'))), type, 0.9),
   )
 
+type Rendered = Pick<Thumbnail, 'blob' | 'width' | 'height'>
+
+/** The cells in their real proportions, without grid lines. */
+export async function renderCellsThumbnail(chart: CellsChart, cells: ChartCells): Promise<Rendered> {
+  const shape = (chart.stitches * chart.cellRatio) / chart.rows
+  const width = Math.max(1, Math.round(Math.min(WIDTH, MAX_HEIGHT * shape)))
+  const height = Math.max(1, Math.round(width / shape))
+  const ctx = context(width, height)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(cellsCanvas(chart, cells), 0, 0, width, height)
+  return { blob: await toBlob(ctx.canvas, 'image/png'), width, height }
+}
+
 /** A small picture of the grid area only. Tilted photos are straightened. */
-export async function renderThumbnail(image: Blob, crop: Quad): Promise<{ blob: Blob; width: number; height: number }> {
+export async function renderThumbnail(image: Blob, crop: Quad): Promise<Rendered> {
   const bitmap = await createImageBitmap(image)
   try {
     const area = cropRect(crop, bitmap)

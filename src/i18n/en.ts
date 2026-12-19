@@ -40,6 +40,7 @@ export const en = {
   chartName: 'Chart name',
   openChart: 'Open',
   editGrid: 'Grid settings',
+  gridSize: 'Grid: {stitches} stitches × {rows} rows',
   confirmDeleteChart: 'Delete the chart “{name}” and its progress? This cannot be undone.',
   rowsProgress: 'Rows: {done} / {total}',
 
