@@ -179,6 +179,9 @@ export function ZoomCanvas({ ref, bitmap, label, draw, insets = NO_INSETS, start
       e.preventDefault()
       zoom(at(e), Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.002)))
     }
+    // Otherwise a quick pan counts as a fling, and the browser drops the next tap to stop it.
+    const prevent = (e: TouchEvent) => e.preventDefault()
+    canvas.addEventListener('touchmove', prevent, { passive: false })
     canvas.addEventListener('pointerdown', down)
     canvas.addEventListener('pointermove', move)
     canvas.addEventListener('pointerup', up)
@@ -189,6 +192,7 @@ export function ZoomCanvas({ ref, bitmap, label, draw, insets = NO_INSETS, start
       observer.disconnect()
       cancelAnimationFrame(frame.current)
       frame.current = 0
+      canvas.removeEventListener('touchmove', prevent)
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerup', up)
