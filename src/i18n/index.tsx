@@ -16,8 +16,12 @@ export function translate(language: Language, key: MessageKey, values: Record<st
 }
 
 function initialLanguage(): Language {
-  const saved = localStorage.getItem(STORAGE_KEY)
-  if (saved === 'uk' || saved === 'en') return saved
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved === 'uk' || saved === 'en') return saved
+  } catch {
+    // Storage may be blocked. The language of the browser is used instead.
+  }
   return navigator.language.toLowerCase().startsWith('uk') ? 'uk' : 'en'
 }
 
@@ -44,7 +48,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     () => ({
       language,
       setLanguage: (next) => {
-        localStorage.setItem(STORAGE_KEY, next)
+        try {
+          localStorage.setItem(STORAGE_KEY, next)
+        } catch {
+          // The choice still works, but only until the page is closed.
+        }
         setLanguage(next)
       },
       t: (key, values) => translate(language, key, values),
