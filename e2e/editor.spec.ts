@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { FROG, FROG_PALETTE, frogData } from '../test-support/cells'
-import { checkLayout } from './layout'
+import { checkLayout, resize } from './layout'
 import { seedFrog } from './seed'
 
 const START = frogData()
@@ -44,7 +44,7 @@ async function openEditor(page: Page) {
 }
 
 test('edits cells and colors, saves them, and never changes progress', async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  await resize(page, 390, 844)
   await openEditor(page)
   const counts = (n: number) => START.filter((v) => v === n).length
   await expect(entry(page, 'Empty')).toHaveText(`·${counts(0)}`)
@@ -114,7 +114,7 @@ test('edits cells and colors, saves them, and never changes progress', async ({ 
   await expect(tool(page, 'Undo')).toBeDisabled()
 
   for (const [width, height] of [[1280, 828], [844, 390], [360, 640]] as const) {
-    await page.setViewportSize({ width, height })
+    await resize(page, width, height)
     await checkLayout(page)
     await page.screenshot({ path: info.outputPath(`editor-${width}.png`) })
   }

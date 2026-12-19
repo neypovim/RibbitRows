@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { frogPng } from '../test-support/cells'
 import { encodePng } from '../test-support/chart'
-import { checkLayout } from './layout'
+import { checkLayout, resize } from './layout'
 
 const frog = () => ({ name: 'Frog.png', mimeType: 'image/png', buffer: frogPng() })
 const stitches = (page: Page) => page.getByLabel('Stitches', { exact: true })
@@ -25,7 +25,7 @@ const storedCells = (page: Page) =>
   })
 
 test('creates a project with a chart from a picture', async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  await resize(page, 390, 844)
   await page.goto('')
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('picture-home.png') })

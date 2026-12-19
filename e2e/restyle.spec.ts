@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { checkLayout } from './layout'
+import { checkLayout, resize } from './layout'
 import { seed } from './seed'
 
 test('projects page matches the mockup', async ({ page }, info) => {
@@ -20,7 +20,7 @@ test('projects page matches the mockup', async ({ page }, info) => {
   await expect(card('Серветка').locator('.chart-done')).toHaveCount(0)
 
   for (const [width, height] of [[1280, 828], [390, 844], [320, 640]] as const) {
-    await page.setViewportSize({ width, height })
+    await resize(page, width, height)
     await checkLayout(page)
     // Nothing overlaps the hero band. The banner is slightly rotated, so its gap varies by a few pixels.
     const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y
@@ -33,7 +33,7 @@ test('projects page matches the mockup', async ({ page }, info) => {
     await page.screenshot({ path: info.outputPath(`projects-${width}.png`), fullPage: true })
   }
 
-  await page.setViewportSize({ width: 390, height: 844 })
+  await resize(page, 390, 844)
   await page.getByRole('link', { name: 'Frog sweater', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Frog sweater' })).toBeVisible()
   await checkLayout(page)
@@ -57,7 +57,7 @@ test('projects page matches the mockup', async ({ page }, info) => {
 
 test('tracker matches the mockup', async ({ page }, info) => {
   await seed(page)
-  await page.setViewportSize({ width: 390, height: 844 })
+  await resize(page, 390, 844)
   await page.goto('#/chart/ca')
   const row = page.locator('.counter.lime')
   const stitch = page.locator('.counter.cream')
@@ -70,7 +70,7 @@ test('tracker matches the mockup', async ({ page }, info) => {
 
   const canvas = page.locator('.zoom-canvas')
   for (const [width, height] of [[390, 844], [360, 640], [844, 390], [1280, 828]] as const) {
-    await page.setViewportSize({ width, height })
+    await resize(page, width, height)
     await checkLayout(page)
     const chart = (await canvas.boundingBox())!
     expect(chart.height, `chart height at ${width} x ${height}`).toBeGreaterThan(170)
@@ -80,7 +80,7 @@ test('tracker matches the mockup', async ({ page }, info) => {
     await page.getByRole('button', { name: 'Поточна петля' }).click()
     await page.screenshot({ path: info.outputPath(`tracker-${width}x${height}.png`) })
   }
-  await page.setViewportSize({ width: 390, height: 844 })
+  await resize(page, 390, 844)
 
   // Numbers beside the chart are not cells.
   const box = (await canvas.boundingBox())!

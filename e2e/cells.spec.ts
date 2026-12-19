@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { FROG, FROG_PALETTE, frogCell } from '../test-support/cells'
-import { checkLayout } from './layout'
+import { checkLayout, resize } from './layout'
 import { seedFrog } from './seed'
 
 const canvas = (page: Page) => page.locator('.zoom-canvas')
@@ -48,7 +48,7 @@ test('tracks a chart made of cells', async ({ page }, info) => {
   await expect(page.locator('.chart-done')).toHaveCount(1)
   await page.screenshot({ path: info.outputPath('cells-card.png') })
 
-  await page.setViewportSize({ width: 390, height: 844 })
+  await resize(page, 390, 844)
   await page.goto('#/chart/c')
   const status = page.locator('.status')
   await expect(status).toContainText('Row 4 · 5 / 36')
@@ -69,7 +69,7 @@ test('tracks a chart made of cells', async ({ page }, info) => {
   await expect(status).toContainText('Row 4 · 5 / 36')
 
   for (const [width, height] of [[1280, 828], [844, 390], [360, 640]] as const) {
-    await page.setViewportSize({ width, height })
+    await resize(page, width, height)
     await checkLayout(page)
     await checkColours(page)
     await page.getByRole('button', { name: 'Current stitch' }).click()

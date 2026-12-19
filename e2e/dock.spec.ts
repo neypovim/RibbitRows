@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { checkLayout } from './layout'
+import { checkLayout, resize } from './layout'
 import { seed } from './seed'
 
 const SIDES = { top: 'Зверху', left: 'Ліворуч', right: 'Праворуч', bottom: 'Знизу' }
@@ -14,7 +14,7 @@ const box = async (page: Page, selector: string) => (await page.locator(selector
 
 async function open(page: Page, width: number, height: number) {
   await seed(page)
-  await page.setViewportSize({ width, height })
+  await resize(page, width, height)
   await page.goto('#/chart/ca')
   await expect(page.locator('.zoom-canvas')).toBeVisible()
 }

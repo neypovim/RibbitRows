@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { frogPng } from '../test-support/cells'
-import { checkLayout } from './layout'
+import { checkLayout, resize } from './layout'
 
 test('makes, edits, tracks and backs up a chart from a picture without a connection', async ({ page, context }, info) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.setViewportSize({ width: 360, height: 640 })
+  await resize(page, 360, 640)
   await page.goto('')
   await page.getByLabel('Language').selectOption('uk')
   await page.evaluate(async () => void (await navigator.serviceWorker.ready))

@@ -19,3 +19,12 @@ export async function checkLayout(page: Page) {
   })
   expect(problems).toEqual([])
 }
+
+/** Resizes the window, and waits until the app has drawn itself for the new size: the panel may move. */
+export async function resize(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  // Nothing is open yet, so nothing has to be drawn.
+  if (page.url() === 'about:blank') return
+  await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+}
