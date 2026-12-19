@@ -2,8 +2,8 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
-// GitHub Pages serves the app from https://<user>.github.io/RibbitRows/
-const base = '/RibbitRows/'
+// GitHub Pages serves the app from /RibbitRows/. Set BASE_PATH=/ for a host with its own domain.
+const base = process.env.BASE_PATH || '/RibbitRows/'
 
 export default defineConfig({
   base,

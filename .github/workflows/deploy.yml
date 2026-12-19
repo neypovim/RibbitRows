@@ -1,22 +1,31 @@
-name: Deploy to GitHub Pages
+name: Test and deploy
+
+# Nothing is deployed until the repository variable DEPLOY_TARGET is set
+# (Settings > Secrets and variables > Actions > Variables):
+#
+#   github-pages      also set Settings > Pages > Source to "GitHub Actions"
+#   cloudflare-pages  also set the variable CLOUDFLARE_PROJECT and the secrets
+#                     CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: deploy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Cloudflare serves the app from the root of its own domain.
+      BASE_PATH: ${{ vars.DEPLOY_TARGET == 'cloudflare-pages' && '/' || '/RibbitRows/' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,15 +37,43 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: dist
           path: dist
-  deploy:
+
+  github-pages:
+    if: vars.DEPLOY_TARGET == 'github-pages' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  cloudflare-pages:
+    if: vars.DEPLOY_TARGET == 'cloudflare-pages' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PROJECT }} --branch=main
