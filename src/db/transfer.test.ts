@@ -1,18 +1,19 @@
 import 'fake-indexeddb/auto'
-import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { CHART, GRID, generateChart } from '../../test-support/chart'
+import { rectToQuad } from '../domain/grid/mapping'
 import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
 import { db } from './db'
 import { addChart, changeProgress, createProject, deleteProject, readBundle, updateChart, type NewChart } from './repository'
 import { exportProject, importProject } from './transfer'
 
-const samplePng = readFileSync('samples/chart_A_back_emblem.png')
+const chartPng = generateChart()
 const chart: NewChart = {
-  name: 'Схема A',
+  name: 'Спинка',
   rows: 106,
   stitches: 72,
-  crop: [{ x: 0.0375, y: 0.0531 }, { x: 0.9632, y: 0.0531 }, { x: 0.9632, y: 0.9803 }, { x: 0.0375, y: 0.9803 }],
+  crop: rectToQuad({ x: GRID.left, y: GRID.top, width: GRID.right - GRID.left, height: GRID.bottom - GRID.top }),
   firstRowEdge: 'bottom',
   stitchNumberingSide: 'right',
   firstRowDirection: 'rtl',
@@ -33,7 +34,7 @@ async function snapshot(projectId: string) {
 
 async function sampleProject() {
   const project = await createProject('Светр «Жаба» 🐸', 'knitting')
-  const png = { blob: new Blob([samplePng], { type: 'image/png' }), mimeType: 'image/png', width: 2176, height: 2284 }
+  const png = { blob: new Blob([chartPng], { type: 'image/png' }), mimeType: 'image/png', width: CHART.width, height: CHART.height }
   const allBytes = new Blob([Uint8Array.from({ length: 70_000 }, (_, i) => i % 256)], { type: 'image/webp' })
   const first = await addChart(project.id, chart, png)
   await addChart(project.id, { ...chart, name: 'B', alternating: false, rowOffset: -3 }, { blob: allBytes, mimeType: 'image/webp', width: 10, height: 20 })
@@ -59,7 +60,7 @@ describe('export and import', () => {
     await importProject(file)
     const after = await snapshot(project.id)
     expect(after).toEqual(before)
-    expect(after.images.some((i) => i.bytes === samplePng.toString('base64'))).toBe(true)
+    expect(after.images.some((i) => i.bytes === chartPng.toString('base64'))).toBe(true)
     expect((await db.localState.get(project.id))?.lastExportedAt).toBe(exportedAt)
 
     const again = await exportProject(project.id)

@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
+import { GRID, generateChart } from '../test-support/chart'
 
-const SAMPLE = 'samples/chart_A_back_emblem.png'
+const png = (name: string, buffer: Buffer) => ({ name, mimeType: 'image/png', buffer })
 
 async function createChart(page: Page) {
   await page.goto('')
   await page.getByLabel('Project name').fill('Frog sweater')
   await page.getByRole('button', { name: 'Create' }).click()
   await page.getByRole('link', { name: 'Add chart' }).click()
-  await page.getByLabel('Chart image').setInputFiles(SAMPLE)
+  await page.getByLabel('Chart image').setInputFiles(png('Back.png', generateChart()))
   await expect(page.getByText('2,176 × 2,284').or(page.getByText('2176 × 2284'))).toBeVisible()
   await page.getByLabel('Stitches', { exact: true }).fill('72')
   await page.getByLabel('Rows', { exact: true }).fill('106')
@@ -15,7 +16,7 @@ async function createChart(page: Page) {
   await page.getByLabel('Garment stitches before chart stitch 1').fill('11')
 }
 
-test('track, undo, back up and restore the sample chart', async ({ page }, info) => {
+test('track, undo, back up and restore a chart', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await createChart(page)
@@ -29,7 +30,7 @@ test('track, undo, back up and restore the sample chart', async ({ page }, info)
     x: box.x + (box.width - 2176 * scale) / 2 + x * 2176 * scale,
     y: box.y + (box.height - 2284 * scale) / 2 + y * 2284 * scale,
   })
-  for (const [from, to] of [[at(0.05, 0.05), at(0.0375, 0.0531)], [at(0.95, 0.95), at(0.9632, 0.9803)]] as const) {
+  for (const [from, to] of [[at(0.05, 0.05), at(GRID.left, GRID.top)], [at(0.95, 0.95), at(GRID.right, GRID.bottom)]] as const) {
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
     await page.mouse.move(to.x, to.y, { steps: 4 })
@@ -84,7 +85,7 @@ test('track, undo, back up and restore the sample chart', async ({ page }, info)
 
   await page.getByRole('link', { name: 'Back' }).click()
   await page.getByRole('button', { name: 'Export backup' }).click()
-  await expect(page.getByText(/File size: 1\d\d kB/)).toBeVisible()
+  await expect(page.getByText(/File size: \d+ kB/)).toBeVisible()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save file' }).click()
   const file = info.outputPath('backup.json')
