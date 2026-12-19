@@ -69,3 +69,6 @@ export interface LocalState {
   lastExportedAt: number | null
   reminderSnoozedUntil: number
 }
+
+/** Largest accepted number of rows or stitches. */
+export const MAX_GRID = 2000

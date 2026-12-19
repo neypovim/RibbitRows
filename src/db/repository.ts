@@ -1,0 +1,136 @@
+import { fitProgress, initialProgress } from '../domain/progress/progress'
+import { TransferError, type ProjectBundle } from '../domain/transfer/format'
+import type { Chart, ChartImage, Craft, Progress, Project } from '../domain/types'
+import { db } from './db'
+
+const DAY = 24 * 60 * 60 * 1000
+
+/** Strictly increasing, so a change always counts as newer than the last one. */
+async function touch(projectId: string): Promise<void> {
+  await db.projects
+    .where('id')
+    .equals(projectId)
+    .modify((p) => {
+      p.updatedAt = Math.max(Date.now(), p.updatedAt + 1)
+    })
+}
+
+export async function createProject(name: string, craft: Craft): Promise<Project> {
+  const now = Date.now()
+  const project: Project = { id: crypto.randomUUID(), name, craft, createdAt: now, updatedAt: now }
+  await db.transaction('rw', db.projects, db.localState, async () => {
+    await db.projects.add(project)
+    await db.localState.add({ projectId: project.id, lastExportedAt: null, reminderSnoozedUntil: 0 })
+  })
+  return project
+}
+
+export async function renameProject(id: string, name: string): Promise<void> {
+  await db.transaction('rw', db.projects, async () => {
+    await db.projects.update(id, { name })
+    await touch(id)
+  })
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await db.transaction('rw', db.tables, async () => {
+    const chartIds = await db.charts.where('projectId').equals(id).primaryKeys()
+    await db.progress.bulkDelete(chartIds)
+    await db.charts.where('projectId').equals(id).delete()
+    await db.images.where('projectId').equals(id).delete()
+    await db.localState.delete(id)
+    await db.projects.delete(id)
+  })
+}
+
+export type NewChart = Omit<Chart, 'id' | 'projectId' | 'order' | 'imageId'>
+export type NewImage = Omit<ChartImage, 'id' | 'projectId'>
+
+export async function addChart(projectId: string, chart: NewChart, image: NewImage): Promise<string> {
+  const id = crypto.randomUUID()
+  const imageId = crypto.randomUUID()
+  await db.transaction('rw', db.projects, db.charts, db.images, db.progress, async () => {
+    const existing = await db.charts.where('projectId').equals(projectId).toArray()
+    const order = Math.max(-1, ...existing.map((c) => c.order)) + 1
+    await db.images.add({ ...image, id: imageId, projectId })
+    await db.charts.add({ ...chart, id, projectId, imageId, order })
+    await db.progress.add(initialProgress(id))
+    await touch(projectId)
+  })
+  return id
+}
+
+export async function updateChart(id: string, changes: NewChart): Promise<void> {
+  await db.transaction('rw', db.projects, db.charts, db.progress, async () => {
+    const chart = await db.charts.get(id)
+    const progress = await db.progress.get(id)
+    if (!chart || !progress) throw new Error('Chart not found')
+    const updated = { ...chart, ...changes }
+    await db.charts.put(updated)
+    await db.progress.put(fitProgress(progress, updated))
+    await touch(chart.projectId)
+  })
+}
+
+export async function deleteChart(id: string): Promise<void> {
+  await db.transaction('rw', db.projects, db.charts, db.images, db.progress, async () => {
+    const chart = await db.charts.get(id)
+    if (!chart) return
+    await db.images.delete(chart.imageId)
+    await db.progress.delete(id)
+    await db.charts.delete(id)
+    await touch(chart.projectId)
+  })
+}
+
+/**
+ * Applies a change to the stored progress, so quick taps never work from stale state.
+ * Returns the progress before the change, or null if nothing changed.
+ */
+export async function changeProgress(
+  chartId: string,
+  change: (progress: Progress, chart: Chart) => Progress,
+): Promise<Progress | null> {
+  return db.transaction('rw', db.projects, db.charts, db.progress, async () => {
+    const chart = await db.charts.get(chartId)
+    const before = await db.progress.get(chartId)
+    if (!chart || !before) return null
+    const after = change(before, chart)
+    if (after === before) return null
+    await db.progress.put(after)
+    await touch(chart.projectId)
+    return before
+  })
+}
+
+/** A consistent snapshot of everything that belongs to a project. */
+export async function readBundle(projectId: string): Promise<ProjectBundle> {
+  return db.transaction('r', db.projects, db.charts, db.images, db.progress, async () => {
+    const project = await db.projects.get(projectId)
+    if (!project) throw new Error('Project not found')
+    const charts = await db.charts.where('projectId').equals(projectId).toArray()
+    const images = await db.images.where('projectId').equals(projectId).toArray()
+    const progress = await db.progress.where('chartId').anyOf(charts.map((c) => c.id)).toArray()
+    return { project, charts, images, progress }
+  })
+}
+
+/** Adds an imported project. Never touches a project that is already here. */
+export async function addBundle(bundle: ProjectBundle, exportedAt: number): Promise<void> {
+  await db.transaction('rw', db.tables, async () => {
+    if (await db.projects.get(bundle.project.id)) throw new TransferError('exists')
+    await db.projects.add(bundle.project)
+    await db.charts.bulkAdd(bundle.charts)
+    await db.images.bulkAdd(bundle.images)
+    await db.progress.bulkAdd(bundle.progress)
+    await db.localState.add({ projectId: bundle.project.id, lastExportedAt: exportedAt, reminderSnoozedUntil: 0 })
+  })
+}
+
+export async function markExported(projectId: string, exportedAt: number): Promise<void> {
+  await db.localState.update(projectId, { lastExportedAt: exportedAt })
+}
+
+export async function snoozeReminder(projectId: string): Promise<void> {
+  await db.localState.update(projectId, { reminderSnoozedUntil: Date.now() + 3 * DAY })
+}
