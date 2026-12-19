@@ -6,6 +6,7 @@ import type { Project } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { Icon } from '../../ui/Icon'
 import { ProgressLine } from '../../ui/ProgressLine'
+import { ChartPicture } from './ChartPicture'
 import { yarnOf } from './yarn'
 
 /** Rows of V-shaped stitches. */
@@ -31,7 +32,7 @@ export function ProjectCard({ project, states }: { project: Project; states: Cha
   return (
     <article className={`project-card yarn-${yarnOf(project.id)}`}>
       <div className="project-yarn">
-        <KnitTexture />
+        {states[0] ? <ChartPicture {...states[0]} fallback={<KnitTexture />} /> : <KnitTexture />}
         <span className="chip">{plain(project.craft)}</span>
         {states.length > 0 && (
           <span className="percent">{finished ? <Icon name="check" size={28} /> : `${percent}%`}</span>

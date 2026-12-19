@@ -1,6 +1,6 @@
 .projects-inner { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 20px; }
 
-.hero { position: relative; overflow: hidden; background: var(--hero); color: var(--cream); padding: calc(20px + env(safe-area-inset-top)) 0 72px; }
+.hero { position: relative; overflow: hidden; background: var(--hero); color: var(--cream); padding: calc(20px + env(safe-area-inset-top)) 0 32px; }
 .hero-rings { position: absolute; top: -110px; right: -50px; width: 440px; height: 440px; fill: none; stroke: var(--hero-line); stroke-width: 3; }
 .hero .projects-inner { position: relative; display: grid; gap: 24px; }
 .hero-top { display: flex; align-items: center; gap: 12px; --frog-tile: var(--lime); --frog: var(--hero); }
@@ -18,8 +18,7 @@
   .hero-rings { top: -90px; right: -90px; width: 260px; height: 260px; }
 }
 
-/* The first block overlaps the hero band. */
-.projects-body { position: relative; display: grid; gap: 26px; margin-top: -44px; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+.projects-body { position: relative; display: grid; gap: 26px; margin-top: 32px; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
 
 .reminders { display: grid; gap: 18px; }
 .reminders:empty { display: none; }
@@ -60,6 +59,9 @@
 .project-yarn { position: relative; height: 124px; }
 .knit { display: block; border-radius: 21px 21px 0 0; background: var(--yarn); }
 .knit path { fill: none; stroke: var(--yarn-light); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.chart-picture, .chart-done { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 21px 21px 0 0; }
+.chart-picture { object-fit: cover; }
+.chart-done { fill: var(--done); }
 .chip { position: absolute; top: 14px; left: 14px; padding: 4px 13px; border: 2px solid var(--ink); border-radius: 99px; background: var(--card); font-size: 0.85rem; font-weight: 600; }
 .percent {
   position: absolute;
