@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { frogPng } from '../test-support/cells'
+import { encodePng } from '../test-support/chart'
 import { checkLayout } from './layout'
 
 const frog = () => ({ name: 'Frog.png', mimeType: 'image/png', buffer: frogPng() })
@@ -63,8 +64,16 @@ test('creates a project with a chart from a picture', async ({ page }, info) => 
   await expect(page.getByText('Colors used: 5')).toBeVisible()
   await page.getByLabel(/Number of colors/).fill('3')
   await expect(page.getByText('Colors used: 3')).toBeVisible()
+
+  // The frog has flat colors. The mode can be changed, and each has its own setting.
+  await expect(page.getByLabel('Illustration')).toBeChecked()
+  await expect(page.getByLabel(/Mix colors/)).toHaveCount(0)
+  await page.getByLabel(/^Detail/).fill('100')
+  await expect(page.getByText('covers 20% of a cell')).toBeVisible()
+  await page.getByText('Photo', { exact: true }).click()
+  await expect(page.getByLabel(/^Detail/)).toHaveCount(0)
   await page.getByLabel(/Mix colors/).check()
-  await page.getByLabel(/Mix colors/).uncheck()
+  await page.getByText('Illustration', { exact: true }).click()
   await page.getByLabel(/Number of colors/).fill('5')
   await expect(page.getByText('Colors used: 5')).toBeVisible()
   await expect(create).toBeDisabled()
@@ -83,6 +92,40 @@ test('creates a project with a chart from a picture', async ({ page }, info) => 
   expect(stored.data.map((n) => (n ? stored.palette[n - 1] : ''))).toEqual(frogData().map((n) => (n ? FROG_PALETTE[n - 1]!.color : '')))
   await page.goto('')
   await expect(page.locator('.chart-picture')).toBeVisible()
+})
+
+test('suggests the mode for each picture, and keeps thin lines', async ({ page }, info) => {
+  await page.goto('#/from-picture')
+  const file = page.getByLabel('Picture', { exact: true })
+  const status = page.locator('.adjuster').getByRole('status')
+  const png = (name: string, colour: (x: number, y: number) => number) => ({ name, mimeType: 'image/png', buffer: encodePng(600, 840, colour) })
+
+  // Two colors. One upright line, 4 pixels wide, inside cells of 10 pixels.
+  await file.setInputFiles(png('lines.png', (x, y) => ((x >= 203 && x < 207) || (x > 400 && y > 600) ? 0x2b2054 : 0xfaf4ec)))
+  await expect(page.getByLabel('Illustration')).toBeChecked()
+  await expect(status).toHaveText('Colors used: 2')
+  await page.getByText('Photo', { exact: true }).click()
+  await expect(status).not.toHaveText('Colors used: 2')
+
+  // The choice was for that picture only.
+  const wave = (n: number) => Math.round(128 + 110 * Math.sin(n))
+  await page.getByText('Illustration', { exact: true }).click()
+  await file.setInputFiles(png('photo.png', (x, y) => (wave(x / 80) << 16) | (wave(y / 100 + x / 240) << 8) | wave((x + y) / 120)))
+  await expect(page.getByLabel('Photo')).toBeChecked()
+  await expect(status).toHaveText('Colors used: 6')
+
+  await file.setInputFiles(png('lines.png', (x, y) => ((x >= 203 && x < 207) || (x > 400 && y > 600) ? 0x2b2054 : 0xfaf4ec)))
+  await expect(page.getByLabel('Illustration')).toBeChecked()
+  await expect(status).toHaveText('Colors used: 2')
+  await page.screenshot({ path: info.outputPath('mode.png') })
+  await page.getByLabel('Project name').fill('Lines')
+  await page.getByRole('button', { name: 'Create chart' }).click()
+  await expect(page.getByRole('link', { name: 'Done' })).toBeVisible()
+  const { chart, data, palette } = await storedCells(page)
+  expect(palette).toEqual(['#faf4ec', '#2b2054'])
+  expect([chart.stitches, chart.rows]).toEqual([60, 118])
+  expect(Array.from({ length: 118 }, (_, row) => data[row * 60 + 20])).toEqual(Array(118).fill(2))
+  expect([data[19], data[21]]).toEqual([1, 1])
 })
 
 test('adds a chart from a picture to a project, with its craft', async ({ page }) => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FROG, FROG_PALETTE, frogCell, frogData } from '../../../test-support/cells'
 import { hexToRgb, type Rgb } from '../cells/pixels'
 import type { Pixels } from '../grid/warp'
-import { analyse, DEFAULT_DETAIL, flatten, illustrate, MAX_DETAIL, suggestMode, threshold } from './illustration'
+import { analyse, convertIllustration, DEFAULT_DETAIL, flatten, MAX_DETAIL, suggestMode, threshold } from './illustration'
 
 function picture(width: number, height: number, colour: (x: number, y: number) => Rgb | [...Rgb, number]): Pixels {
   const data = new Uint8ClampedArray(width * height * 4)
@@ -13,7 +13,7 @@ function picture(width: number, height: number, colour: (x: number, y: number) =
   return { data, width, height }
 }
 const run = (pixels: Pixels, stitches: number, rows: number, { colours = 6, detail = DEFAULT_DETAIL, emptyBackground = false } = {}) =>
-  illustrate(flatten(analyse(pixels), colours), { stitches, rows, detail, emptyBackground })
+  convertIllustration((count) => flatten(analyse(pixels), count), { stitches, rows, colours, detail, emptyBackground })
 const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => Math.round(v + (b[i]! - v) * t)) as Rgb
 
 const PAPER: Rgb = [250, 244, 236]
@@ -99,8 +99,12 @@ it('finds the frog exactly, joins colors if fewer are wanted, and empties only t
     const n = frogCell(Math.floor(x / 14), Math.floor(y / 10))
     return n === 0 ? [255, 255, 255] : hexToRgb(FROG_PALETTE[n - 1]!.color)
   })
-  const { colours, data } = run(frog, FROG.stitches, FROG.rows, { emptyBackground: true })
+  // Five colors are enough: the background does not count.
+  const { colours, data } = run(frog, FROG.stitches, FROG.rows, { colours: 5, emptyBackground: true })
   expect(Array.from(data, (n) => (n ? colours[n - 1] : ''))).toEqual(frogData().map((n) => (n ? FROG_PALETTE[n - 1]!.color : '')))
+  // White inside a ring stays, so it does count.
+  const ring = picture(90, 90, (x, y) => (Math.max(Math.abs(x - 45), Math.abs(y - 45)) < 30 ? (x < 45 && y > 30 && y < 60 && x > 25 ? [255, 255, 255] : y < 45 ? RED : INK) : [255, 255, 255]))
+  expect(run(ring, 30, 30, { colours: 2, emptyBackground: true }).colours).toHaveLength(2)
   const three = run(frog, FROG.stitches, FROG.rows, { colours: 3 }).colours
   expect(three).toHaveLength(3)
   for (const c of three) expect(['#ffffff', ...FROG_PALETTE.map((e) => e.color)]).toContain(c)

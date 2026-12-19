@@ -1,11 +1,8 @@
-import type { Converted, ConvertSettings } from '../domain/convert/convert'
+import type { Converted, ConvertSettings, Mode } from '../domain/convert/convert'
 import type { Pixels } from '../domain/grid/warp'
 
 export type WorkerRequest = { kind: 'picture'; pixels: Pixels } | { kind: 'convert'; id: number; settings: ConvertSettings }
-export interface WorkerReply {
-  id: number
-  result: Converted
-}
+export type WorkerReply = { id: number; result: Converted } | { suggested: Mode }
 
 type WorkerLike = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror'>
 
@@ -21,9 +18,10 @@ export class Converter {
   private running = false
   private waiting: WorkerRequest | null = null
 
-  constructor(onResult: (result: Converted) => void, onError: () => void, start = startWorker) {
+  constructor(onResult: (result: Converted) => void, onError: () => void, start = startWorker, onSuggestion?: (mode: Mode) => void) {
     this.worker = start()
     this.worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+      if ('suggested' in data) return onSuggestion?.(data.suggested)
       this.running = false
       const next = this.waiting
       this.waiting = null

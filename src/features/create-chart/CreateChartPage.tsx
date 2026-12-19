@@ -4,7 +4,8 @@ import { goTo, paths } from '../../app/router'
 import { db } from '../../db/db'
 import { addCellsChart, createProjectWithCells } from '../../db/repository'
 import { ensureThumbnail } from '../../db/thumbnails'
-import { MAX_COLOURS, MIN_COLOURS, type ConvertSettings } from '../../domain/convert/convert'
+import { MAX_COLOURS, MIN_COLOURS, type Mode } from '../../domain/convert/convert'
+import { DEFAULT_DETAIL, MAX_DETAIL, threshold } from '../../domain/convert/illustration'
 import { defaultRatio, fitsLimits, gaugeRatio, MIN_CELLS_SIDE, rowsFor, startSize, stitchesFor } from '../../domain/convert/size'
 import type { Pixels } from '../../domain/grid/warp'
 import { DEFAULT_LAYOUT, MAX_CELLS, MAX_CELLS_SIDE, type Craft, type Project } from '../../domain/types'
@@ -17,6 +18,8 @@ import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import { NumberField, parseWhole } from '../grid-fit/LayoutFields'
 import { CraftField } from '../projects/CraftField'
 import { usePreview } from './usePreview'
+
+const MODES: Mode[] = ['illustration', 'photo']
 
 /** A positive number with a comma or a point, or NaN. */
 const parseDecimal = (s: string) => (/^\d{1,3}([.,]\d{1,2})?$/.test(s.trim()) ? Number(s.trim().replace(',', '.')) : NaN)
@@ -47,6 +50,9 @@ function CreateForm({ project }: { project?: Project }) {
   const [size, setSize] = useState({ stitches: '', rows: '', last: 'stitches' as 'stitches' | 'rows' })
   const [locked, setLocked] = useState(true)
   const [gauge, setGauge] = useState({ stitches: '', rows: '' })
+  /** Until the user chooses, the mode that suits the picture is used. */
+  const [chosenMode, setChosenMode] = useState<Mode | null>(null)
+  const [detail, setDetail] = useState(DEFAULT_DETAIL)
   const [colours, setColours] = useState(6)
   const [dither, setDither] = useState(false)
   const [emptyBackground, setEmptyBackground] = useState(false)
@@ -67,8 +73,10 @@ function CreateForm({ project }: { project?: Project }) {
   const stitches = parseWhole(shown.stitches)
   const rows = parseWhole(shown.rows)
   const sizeValid = fitsLimits(stitches, rows)
-  const settings: ConvertSettings | null = sizeValid ? { stitches, rows, colours, dither, emptyBackground } : null
-  const { preview, failed, current } = usePreview(pixels, settings)
+  const { preview, failed, current, suggested } = usePreview(pixels, (suggestion) =>
+    sizeValid ? { mode: chosenMode ?? suggestion, stitches, rows, colours, dither, detail, emptyBackground } : null,
+  )
+  const mode = chosenMode ?? suggested
 
   const picture = useMemo(
     () =>
@@ -94,6 +102,7 @@ function CreateForm({ project }: { project?: Project }) {
         const start = startSize(result, ratio)
         setSize({ stitches: String(start.stitches), rows: String(start.rows), last: 'stitches' })
         setLocked(start.keeps)
+        setChosenMode(null)
         setPixels(result)
         setStatus('idle')
       },
@@ -191,14 +200,31 @@ function CreateForm({ project }: { project?: Project }) {
               />
               {t('keepProportions')}
             </label>
+            <fieldset className="segments">
+              <legend>{t('mode')}</legend>
+              {MODES.map((m) => (
+                <label key={m}>
+                  <input type="radio" name="mode" checked={mode === m} onChange={() => setChosenMode(m)} />
+                  {t(`mode_${m}`)}
+                </label>
+              ))}
+            </fieldset>
+            <p className="muted">{t(mode === 'photo' ? 'modeHint_photo' : 'modeHint_illustration')}</p>
             <label className="field">
               {t('colourCount', { n: colours })}
               <input type="range" min={MIN_COLOURS} max={MAX_COLOURS} value={colours} onChange={(e) => setColours(Number(e.target.value))} />
             </label>
-            <label className="check">
-              <input type="checkbox" checked={dither} onChange={(e) => setDither(e.target.checked)} />
-              {t('dither')}
-            </label>
+            {mode === 'photo' ? (
+              <label className="check">
+                <input type="checkbox" checked={dither} onChange={(e) => setDither(e.target.checked)} />
+                {t('dither')}
+              </label>
+            ) : (
+              <label className="field">
+                {t('detail', { percent: Math.round(threshold(detail) * 100) })}
+                <input type="range" min={0} max={MAX_DETAIL} step={10} value={detail} onChange={(e) => setDetail(Number(e.target.value))} />
+              </label>
+            )}
             <label className="check">
               <input type="checkbox" checked={emptyBackground} onChange={(e) => setEmptyBackground(e.target.checked)} />
               {t('emptyBackground')}

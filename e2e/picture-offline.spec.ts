@@ -19,8 +19,7 @@ test('makes, edits, tracks and backs up a chart from a picture without a connect
   await page.getByRole('link', { name: 'Створити схему з картинки' }).tap()
   await page.getByLabel('Картинка', { exact: true }).setInputFiles({ name: 'Жабка.png', mimeType: 'image/png', buffer: frogPng() })
   await page.getByLabel('Залишити тло порожнім').check()
-  // All six: cells on the border between two colors are a mix of both.
-  await expect(page.locator('.adjuster').getByRole('status')).toHaveText('Використано кольорів: 6')
+  await expect(page.locator('.adjuster').getByRole('status')).toHaveText('Використано кольорів: 5')
   await page.getByLabel('Назва проєкту').fill('Светр')
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('offline-create.png') })

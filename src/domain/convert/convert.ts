@@ -7,11 +7,18 @@ import type { Rgb } from '../cells/pixels'
 export const MIN_COLOURS = 2
 export const MAX_COLOURS = 12
 
+/** Flat colors, or many shades. They need different ways to be converted. */
+export type Mode = 'illustration' | 'photo'
+
 export interface ConvertSettings {
+  mode: Mode
   stitches: number
   rows: number
   colours: number
+  /** Only for photos. */
   dither: boolean
+  /** Only for illustrations: how thin a line may be, from 0 to 100. */
+  detail: number
   emptyBackground: boolean
 }
 

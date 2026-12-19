@@ -12,12 +12,13 @@ function setup() {
   }
   const results: string[] = []
   const failed = vi.fn()
-  const converter = new Converter((r) => results.push(r.colours[0]!), failed, () => worker as never)
+  const suggested = vi.fn()
+  const converter = new Converter((r) => results.push(r.colours[0]!), failed, () => worker as never, suggested)
   const reply = (id: number) => worker.onmessage?.({ data: { id, result: { colours: [`result ${id}`], data: new Uint8Array() } } } as MessageEvent)
   const ids = () => sent.flatMap((m) => (m.kind === 'convert' ? [m.id] : []))
-  return { converter, worker, results, failed, reply, ids }
+  return { converter, worker, results, failed, suggested, reply, ids }
 }
-const settings = (colours: number): ConvertSettings => ({ stitches: 10, rows: 10, colours, dither: false, emptyBackground: false })
+const settings = (colours: number): ConvertSettings => ({ mode: 'photo', detail: 50, stitches: 10, rows: 10, colours, dither: false, emptyBackground: false })
 
 it('runs one conversion at a time, and only the newest waits', () => {
   const { converter, results, reply, ids } = setup()
@@ -39,6 +40,16 @@ it('drops results of the previous picture', () => {
   converter.convert(settings(2))
   reply(ids().at(-1)!)
   expect(results).toHaveLength(1)
+})
+
+it('passes on the suggested mode, without taking it for a result', () => {
+  const { converter, worker, results, suggested, reply } = setup()
+  converter.convert(settings(2))
+  worker.onmessage?.({ data: { suggested: 'illustration' } } as MessageEvent)
+  expect(suggested).toHaveBeenCalledWith('illustration')
+  expect(results).toEqual([])
+  reply(1)
+  expect(results).toEqual(['result 1'])
 })
 
 it('can be used again after an error', () => {

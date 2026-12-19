@@ -2,11 +2,9 @@ import type { Rgb } from '../cells/pixels'
 import type { Pixels } from '../grid/warp'
 import { spans } from './average'
 import { findBackground } from './background'
-import { byUse, type Converted } from './convert'
+import { byUse, type Converted, type ConvertSettings, type Mode } from './convert'
 import { distance, nearest, rgbToLab, type Lab } from './lab'
 import { chooseColours, mergeClose, type Weighted } from './quantize'
-
-export type Mode = 'illustration' | 'photo'
 
 /** More than anyone can ask for, so that small colors are found before similar ones are joined. */
 const CANDIDATES = 24
@@ -284,12 +282,7 @@ export const DEFAULT_DETAIL = 50
 /** The share of a cell that a thin line must cover to be kept: from 50% down to 20%. */
 export const threshold = (detail: number) => 0.5 - (0.3 * detail) / MAX_DETAIL
 
-interface GridSettings {
-  stitches: number
-  rows: number
-  detail: number
-  emptyBackground: boolean
-}
+type GridSettings = Pick<ConvertSettings, 'stitches' | 'rows' | 'detail' | 'emptyBackground'>
 
 /** Gives each cell the color that most of its pixels have, or the color of a thin line that crosses it. */
 export function illustrate({ width, height, palette, labels }: Flattened, { stitches, rows, detail, emptyBackground }: GridSettings): Converted {
@@ -337,4 +330,16 @@ export function illustrate({ width, height, palette, labels }: Flattened, { stit
     })
   }
   return byUse(palette, data)
+}
+
+/**
+ * Converts an illustration. A background that is left empty does not use up one of the colors,
+ * unless it also appears inside the picture.
+ */
+export function convertIllustration(flattened: (count: number) => Flattened, settings: GridSettings & Pick<ConvertSettings, 'colours'>): Converted {
+  if (settings.emptyBackground) {
+    const result = illustrate(flattened(settings.colours + 1), settings)
+    if (result.colours.length <= settings.colours) return result
+  }
+  return illustrate(flattened(settings.colours), settings)
 }
