@@ -63,6 +63,17 @@ export interface RowProgress {
 
 export type Progress = RowProgress
 
+/** A small picture of the grid area, for lists. Made from the image, so it is never exported. */
+export interface Thumbnail {
+  chartId: string
+  /** What it was made from. If the chart has changed since, the thumbnail is out of date. */
+  imageId: string
+  crop: Quad
+  blob: Blob
+  width: number
+  height: number
+}
+
 /** Per-device state. Never exported. */
 export interface LocalState {
   projectId: string

@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { goTo, paths } from '../../app/router'
 import { db } from '../../db/db'
 import { addChart, updateChart, type NewChart, type NewImage } from '../../db/repository'
+import { ensureThumbnail } from '../../db/thumbnails'
 import { rectToQuad } from '../../domain/grid/mapping'
 import { fitProgress } from '../../domain/progress/progress'
 import { MAX_GRID, type Chart, type ChartImage, type Craft, type Progress } from '../../domain/types'
@@ -133,11 +134,15 @@ function GridForm({ projectId, craft, existing }: FormProps) {
     try {
       if (existing) {
         await updateChart(existing.chart.id, chart, prepared)
+        void ensureThumbnail(existing.chart.id)
         // Undo steps from a different grid size may not fit any more.
         if (rows !== existing.chart.rows || stitches !== existing.chart.stitches) clearHistory(existing.chart.id)
         goTo(paths.chart(existing.chart.id))
       } else {
-        goTo(paths.chart(await addChart(projectId, chart, image)))
+        const id = await addChart(projectId, chart, image)
+        // Not awaited: it is only needed later, in the list.
+        void ensureThumbnail(id)
+        goTo(paths.chart(id))
       }
     } catch {
       setSaving(false)

@@ -40,6 +40,7 @@ export async function deleteProject(id: string): Promise<void> {
 async function removeAll(projectId: string): Promise<string[]> {
   const chartIds = await db.charts.where('projectId').equals(projectId).primaryKeys()
   await db.progress.bulkDelete(chartIds)
+  await db.thumbnails.bulkDelete(chartIds)
   await db.charts.where('projectId').equals(projectId).delete()
   await db.images.where('projectId').equals(projectId).delete()
   await db.localState.delete(projectId)
@@ -83,9 +84,10 @@ export async function updateChart(id: string, changes: NewChart, newImage?: NewI
 }
 
 export async function deleteChart(id: string): Promise<void> {
-  await db.transaction('rw', db.projects, db.charts, db.images, db.progress, async () => {
+  await db.transaction('rw', [db.projects, db.charts, db.images, db.progress, db.thumbnails], async () => {
     const chart = await db.charts.get(id)
     if (!chart) return
+    await db.thumbnails.delete(id)
     await db.images.delete(chart.imageId)
     await db.progress.delete(id)
     await db.charts.delete(id)

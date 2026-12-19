@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { importProject, keepBoth, takeImported, type ImportConflict } from '../../db/transfer'
+import { ensureProjectThumbnails } from '../../db/thumbnails'
 import { TransferError } from '../../domain/transfer/format'
+import type { Project } from '../../domain/types'
 import { useI18n, type MessageKey } from '../../i18n'
 import { requestPersistence } from '../../platform/storage'
 import { Icon } from '../../ui/Icon'
@@ -23,7 +25,8 @@ export function ImportButton({ onImported }: { onImported: () => void }) {
   const [conflict, setConflict] = useState<ImportConflict | null>(null)
 
   const fail = (error: unknown) => notify(t(error instanceof TransferError ? messages[error.code] : 'importFailed'))
-  const finish = async (name: string) => {
+  const finish = async ({ id, name }: Pick<Project, 'id' | 'name'>) => {
+    void ensureProjectThumbnails(id)
     notify(t('imported', { name }))
     await requestPersistence()
     onImported()
@@ -35,7 +38,7 @@ export function ImportButton({ onImported }: { onImported: () => void }) {
       const result = await importProject(file)
       if (result.status === 'conflict') setConflict(result.conflict)
       else if (result.status === 'same') notify(t('importSame'))
-      else await finish(result.project.name)
+      else await finish(result.project)
     } catch (error) {
       fail(error)
     } finally {
@@ -53,9 +56,9 @@ export function ImportButton({ onImported }: { onImported: () => void }) {
       } else if (choice === 'imported') {
         // Undo steps of the replaced version must not be applied to the imported one.
         for (const chartId of await takeImported(conflict)) clearHistory(chartId)
-        await finish(name)
+        await finish(conflict.bundle.project)
       } else {
-        await finish((await keepBoth(conflict, t('copyName', { name }))).name)
+        await finish(await keepBoth(conflict, t('copyName', { name })))
       }
     } catch (error) {
       fail(error)

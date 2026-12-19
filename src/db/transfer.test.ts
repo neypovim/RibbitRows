@@ -51,8 +51,13 @@ describe('export and import', () => {
   it('reproduces the project exactly', async () => {
     const { project } = await sampleProject()
     const before = await snapshot(project.id)
+    const { id: chartId, imageId, crop } = before.charts[0]!
+    const withoutThumbnail = (await exportProject(project.id)).file
+    await db.thumbnails.add({ chartId, imageId, crop, blob: new Blob(['small']), width: 1, height: 1 })
     const { file, exportedAt } = await exportProject(project.id)
     expect(await snapshot(project.id)).toEqual(before)
+    const parse = async (b: Blob) => ({ ...JSON.parse(await b.text()), exportedAt: 0 })
+    expect(await parse(file)).toEqual(await parse(withoutThumbnail))
 
     await deleteProject(project.id)
     for (const table of db.tables) expect(await table.count(), table.name).toBe(0)
