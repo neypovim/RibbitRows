@@ -15,10 +15,11 @@ import { useNotify } from '../../ui/Notice'
 import { ProgressLine } from '../../ui/ProgressLine'
 import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import { useBitmap } from '../../ui/useBitmap'
-import { DockedPanel } from './DockedPanel'
 import { AXES, drawAxes, drawProgress, nextStitchCentre, readColours } from './drawProgress'
+import { MovePanel } from './MovePanel'
 import './tracker.css'
 import { canUndo, remember, takeLast } from './undo'
+import { useDock } from './useDock'
 
 /** Comfortable width of a cell on screen when a chart is opened. */
 const CELL_WIDTH = 28
@@ -56,6 +57,8 @@ function Tracker({ chart, progress, craft, projectName, bitmap }: TrackerProps) 
   const t = forCraft(craft)
   const notify = useNotify()
   const canvas = useRef<ZoomCanvasHandle>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [dock, setDock] = useDock()
   const [undoable, setUndoable] = useState(() => canUndo(chart.id))
   const [colours] = useState(readColours)
   useWakeLock()
@@ -119,56 +122,56 @@ function Tracker({ chart, progress, craft, projectName, bitmap }: TrackerProps) 
         )}
       </p>
 
-      <DockedPanel
-        row={
-          <Counter tone="lime" label={t('counterRow')} value={progress.currentRow} total={t('ofTotal', { total: chart.rows })}
-          garment={chart.rowOffset !== 0 && t('garmentStitch', { stitch: progress.currentRow + chart.rowOffset })} />
-        }
-        stitch={
-          <Counter tone="cream" label={t('counterStitch')} value={finished ? chart.stitches : stitch} total={t('ofTotal', { total: chart.stitches })}
-          garment={chart.stitchOffset !== 0 && t('garmentStitch', { stitch: (finished ? chart.stitches : stitch) + chart.stitchOffset })} />
-        }
-        chart={
-          <div className="tracker-canvas">
-            <ZoomCanvas
-              ref={canvas}
-              bitmap={bitmap}
-              label={t('chartCanvas')}
-              insets={AXES}
-              start={{ point: next, minScale }}
-              draw={(ctx, view, size) => {
-                drawProgress(ctx, view, progress, chart, grid, colours)
-                drawAxes(ctx, view, size, progress, chart, grid, colours)
-              }}
-              onTap={tap}
-            />
-            <div className="zoom-buttons">
-              <button aria-label={t('zoomIn')} title={t('zoomIn')} onClick={() => canvas.current?.zoomBy(1.5)}>+</button>
-              <button aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}>−</button>
-              <button aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}>⤢</button>
-              <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}>◎</button>
-            </div>
+      <div className="workspace" data-dock={dock}>
+        <div ref={panel} className="panel">
+          <div className="counters">
+            <Counter tone="lime" label={t('counterRow')} value={progress.currentRow} total={t('ofTotal', { total: chart.rows })}
+              garment={chart.rowOffset !== 0 && t('garmentStitch', { stitch: progress.currentRow + chart.rowOffset })} />
+            <Counter tone="cream" label={t('counterStitch')} value={finished ? chart.stitches : stitch} total={t('ofTotal', { total: chart.stitches })}
+              garment={chart.stitchOffset !== 0 && t('garmentStitch', { stitch: (finished ? chart.stitches : stitch) + chart.stitchOffset })} />
           </div>
-        }
-      >
-        <div className="tracker-line">
-          <p aria-hidden="true">
-            {finished ? <strong>{t('chartFinished')}</strong> : (
-              <>
-                <span>{arrow} <span className="direction">{t(direction)}{side}</span></span>
-                <span>{t('doneInRow', { done: progress.stitchesDone, total: chart.stitches })}</span>
-              </>
-            )}
-          </p>
-          <ProgressLine fraction={chartFraction(progress, chart)} label={t('chartProgress')} />
+          <div className="tracker-line">
+            <p aria-hidden="true">
+              {finished ? <strong>{t('chartFinished')}</strong> : (
+                <>
+                  <span>{arrow} <span className="direction">{t(direction)}{side}</span></span>
+                  <span>{t('doneInRow', { done: progress.stitchesDone, total: chart.stitches })}</span>
+                </>
+              )}
+            </p>
+            <ProgressLine fraction={chartFraction(progress, chart)} label={t('chartProgress')} />
+          </div>
+          <div className="tools">
+            <MovePanel panel={panel} dock={dock} onDock={setDock} />
+          </div>
+          <div className="controls">
+            <button className="add" onClick={() => void change(addStitch)} disabled={finished}>{t('addStitch')}</button>
+            <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void undo()} disabled={!undoable}><Icon name="undo" size={28} /></button>
+            <button onClick={() => void change(removeStitch)}>{t('removeStitch')}</button>
+            <button className="finish" onClick={() => void change(finishRow)} disabled={finished}><Icon name="check" />{t('finishRow')}</button>
+          </div>
         </div>
-        <div className="controls">
-          <button className="add" onClick={() => void change(addStitch)} disabled={finished}>{t('addStitch')}</button>
-          <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void undo()} disabled={!undoable}><Icon name="undo" size={28} /></button>
-          <button onClick={() => void change(removeStitch)}>{t('removeStitch')}</button>
-          <button className="finish" onClick={() => void change(finishRow)} disabled={finished}><Icon name="check" />{t('finishRow')}</button>
+        <div className="tracker-canvas">
+          <ZoomCanvas
+            ref={canvas}
+            bitmap={bitmap}
+            label={t('chartCanvas')}
+            insets={AXES}
+            start={{ point: next, minScale }}
+            draw={(ctx, view, size) => {
+              drawProgress(ctx, view, progress, chart, grid, colours)
+              drawAxes(ctx, view, size, progress, chart, grid, colours)
+            }}
+            onTap={tap}
+          />
+          <div className="zoom-buttons">
+            <button aria-label={t('zoomIn')} title={t('zoomIn')} onClick={() => canvas.current?.zoomBy(1.5)}>+</button>
+            <button aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}>−</button>
+            <button aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}>⤢</button>
+            <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}>◎</button>
+          </div>
         </div>
-      </DockedPanel>
+      </div>
     </main>
   )
 }

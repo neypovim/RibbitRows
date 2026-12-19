@@ -2,12 +2,14 @@ import { expect, test, type Page } from '@playwright/test'
 import { checkLayout } from './layout'
 import { seed } from './seed'
 
-const DOCKS = ['top', 'bottom', 'left', 'right'] as const
-type Dock = (typeof DOCKS)[number]
+const SIDES = { top: 'Зверху', left: 'Ліворуч', right: 'Праворуч', bottom: 'Знизу' }
+type Dock = keyof typeof SIDES
+const DOCKS = Object.keys(SIDES) as Dock[]
 
-const workspace = (page: Page) => page.locator('.workspace')
-const grip = (page: Page) => page.getByRole('button', { name: 'Перемістити панель' })
-const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().length === 0)
+const move = (page: Page) => page.getByRole('button', { name: 'Перемістити панель' })
+const sides = (page: Page) => page.getByRole('group', { name: 'Куди поставити панель?' })
+const side = (page: Page, dock: Dock) => sides(page).getByRole('button', { name: SIDES[dock] })
+const status = (page: Page) => page.locator('.status')
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!
 
 async function open(page: Page, width: number, height: number) {
@@ -17,10 +19,11 @@ async function open(page: Page, width: number, height: number) {
   await expect(page.locator('.zoom-canvas')).toBeVisible()
 }
 
-/** The panel is on its side of the chart, they do not overlap, and everything fits on the screen. */
+/** The panel is on its side of the chart, they do not overlap, and everything fits. */
 async function checkDock(page: Page, dock: Dock) {
-  await expect(workspace(page)).toHaveAttribute('data-dock', dock)
-  await settled(page)
+  await expect(page.locator('.workspace')).toHaveAttribute('data-dock', dock)
+  await expect(sides(page)).toHaveCount(0)
+  await page.waitForFunction(() => document.getAnimations().length === 0)
   const panel = await box(page, '.panel')
   const chart = await box(page, '.tracker-canvas')
   const gap = {
@@ -29,143 +32,132 @@ async function checkDock(page: Page, dock: Dock) {
     left: chart.x - panel.x - panel.width,
     right: panel.x - chart.x - chart.width,
   }[dock]
-  expect(gap, `gap with the panel at the ${dock}`).toBeGreaterThanOrEqual(4)
   const { width, height } = page.viewportSize()!
-  const parts = await page.locator('.panel button, .counter, .tracker-line').evaluateAll((all) => all.map((e) => {
-    const { left, top, right, bottom } = e.getBoundingClientRect()
-    return { name: e.className || e.textContent, left, top, right, bottom }
-  }))
-  for (const a of parts) {
-    expect(a.left, a.name!).toBeGreaterThanOrEqual(0)
-    expect(a.top, a.name!).toBeGreaterThanOrEqual(0)
-    expect(a.right, a.name!).toBeLessThanOrEqual(width)
-    expect(a.bottom, a.name!).toBeLessThanOrEqual(height)
-    for (const b of parts)
-      if (a !== b)
-        expect(Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1, `${a.name} over ${b.name}`).toBe(false)
-  }
+  const at = `${dock} at ${width} x ${height}`
+  expect(gap, at).toBeGreaterThanOrEqual(4)
+  const problems = await page.locator('.panel button, .counter, .tracker-line').evaluateAll((all) => {
+    const name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent
+    const found: string[] = []
+    for (const a of all) {
+      const p = a.getBoundingClientRect()
+      if (p.left < 0 || p.top < 0 || p.right > innerWidth || p.bottom > innerHeight) found.push(`${name(a)} is off the screen`)
+      if (a.scrollWidth > a.clientWidth + 1) found.push(`${name(a)} does not fit its box`)
+      for (const b of all) {
+        const q = b.getBoundingClientRect()
+        if (a !== b && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1)
+          found.push(`${name(a)} overlaps ${name(b)}`)
+      }
+    }
+    return found
+  })
+  expect(problems, at).toEqual([])
   return chart
 }
 
-/** Where to drag from `start` so that the centre of the panel ends up near an edge. */
-async function destination(page: Page, start: { x: number; y: number }, dock: Dock) {
-  const area = await box(page, '.workspace')
-  const panel = await box(page, '.panel')
-  const [x, y] = { top: [0.5, 0.15], bottom: [0.5, 0.85], left: [0.1, 0.5], right: [0.9, 0.5] }[dock] as [number, number]
-  return {
-    x: start.x + area.x + area.width * x - panel.x - panel.width / 2,
-    y: start.y + area.y + area.height * y - panel.y - panel.height / 2,
-  }
-}
+for (const [width, height] of [[390, 844], [375, 720], [360, 640], [320, 568], [620, 900], [768, 1024], [568, 320], [844, 390], [1280, 828]] as const)
+  test(`moves to every side at ${width} x ${height}`, async ({ page }, info) => {
+    await open(page, width, height)
+    // Numbers of the garment take extra space in the counters.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('ribbit-rows')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const tx = open.result.transaction('charts', 'readwrite')
+            const get = tx.objectStore('charts').get('ca')
+            get.onsuccess = () => tx.objectStore('charts').put({ ...get.result, rowOffset: 62, stitchOffset: 11 })
+            tx.oncomplete = () => {
+              open.result.close()
+              resolve()
+            }
+          }
+        }),
+    )
+    await page.reload()
+    await expect(page.locator('.counter.lime')).toContainText('103')
+    const before = await status(page).textContent()
 
-test('every dock has a usable layout', async ({ page }, info) => {
-  await open(page, 390, 844)
-  for (const [width, height] of [[390, 844], [360, 640], [320, 568], [768, 1024], [844, 390], [1280, 828]] as const) {
-    await page.setViewportSize({ width, height })
     for (const dock of DOCKS) {
-      await grip(page).click()
+      const current = (await page.locator('.workspace').getAttribute('data-dock')) as Dock
+      await move(page).tap()
+      await expect(sides(page).getByRole('button')).toHaveCount(4)
+      await expect(sides(page).locator('[aria-current]')).toHaveText(`${SIDES[current]}Зараз тут`)
       await checkLayout(page)
-      const menu = await box(page, '.dock-menu')
-      expect(menu.x).toBeGreaterThanOrEqual(0)
-      expect(menu.y).toBeGreaterThanOrEqual(0)
-      expect(menu.x + menu.width).toBeLessThanOrEqual(width)
-      expect(menu.y + menu.height).toBeLessThanOrEqual(height)
-      await page.getByRole('menuitemradio').nth(DOCKS.indexOf(dock)).click()
+      // The Move button stays in reach, and does not hide a label.
+      const button = (await move(page).boundingBox())!
+      for (const label of await sides(page).locator('span').all()) {
+        const b = (await label.boundingBox())!
+        const apart = b.x >= button.x + button.width || b.x + b.width <= button.x || b.y >= button.y + button.height || b.y + b.height <= button.y
+        expect(apart, `${await label.textContent()} hidden with the panel at the ${current}`).toBe(true)
+      }
+      if (dock === 'top') await page.screenshot({ path: info.outputPath(`placing-${width}.png`) })
+
+      await side(page, dock).tap()
       const chart = await checkDock(page, dock)
       await checkLayout(page)
-      if (width >= 360) {
-        expect(chart.width, `${dock} at ${width} x ${height}`).toBeGreaterThan(200)
-        expect(chart.height, `${dock} at ${width} x ${height}`).toBeGreaterThan(170)
-      }
-      await page.getByRole('button', { name: 'Поточна петля' }).click()
+      expect(chart.width, dock).toBeGreaterThan(width < 360 ? 160 : 200)
+      expect(chart.height, dock).toBeGreaterThan(Math.min(width, height) < 360 ? 110 : 165)
       await page.screenshot({ path: info.outputPath(`dock-${width}-${dock}.png`) })
     }
-  }
-})
+    expect(await status(page).textContent()).toBe(before)
+  })
 
-test('drags with the mouse, snaps and remembers', async ({ page }, info) => {
+test('remembers the side on this device, and keeps the middle of the chart', async ({ page }) => {
   await open(page, 390, 844)
   await checkDock(page, 'bottom')
-  // The cell in the middle of the chart, found by tapping it.
   const tapMiddle = async () => {
     const chart = await box(page, '.zoom-canvas')
     await page.locator('.zoom-canvas').tap({ position: { x: chart.width / 2, y: chart.height / 2 } })
   }
-  await tapMiddle()
   // Tapping a cell marks it as done.
-  const status = page.locator('.status')
-  await expect(status).toContainText('петлі: 12 / 72')
-  const before = await status.textContent()
-
-  for (const [dock, handle] of [['top', '.dock-grip'], ['right', '.counter.lime'], ['left', '.counter.cream'], ['bottom', '.dock-grip']] as const) {
-    const from = await box(page, handle)
-    const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
-    const end = await destination(page, start, dock)
-    await page.mouse.move(start.x, start.y)
-    await page.mouse.down()
-    await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2, { steps: 4 })
-    await page.mouse.move(end.x, end.y, { steps: 4 })
-    await expect(page.locator('.drop-edge')).toHaveCount(4)
-    await expect(page.locator('.drop-edge.active')).toHaveClass(`drop-edge ${dock} active`)
-    if (dock === 'right') await page.screenshot({ path: info.outputPath('dragging.png') })
-    await page.mouse.up()
-    await expect(page.locator('.drop-edge')).toHaveCount(0)
+  await tapMiddle()
+  await expect(status(page)).toContainText('петлі: 12 / 72')
+  const before = await status(page).textContent()
+  for (const dock of ['top', 'left', 'bottom', 'right'] as const) {
+    await move(page).tap()
+    await side(page, dock).tap()
     await checkDock(page, dock)
-    // Letting go of the grip is not a tap on it.
-    await expect(page.getByRole('menu')).toHaveCount(0)
-    // The same cell is still in the middle.
-    await page.getByRole('button', { name: '+1 петля' }).click()
-    await expect(status).not.toHaveText(before!)
+    await page.getByRole('button', { name: '+1 петля' }).tap()
+    await expect(status(page)).not.toHaveText(before!)
     await tapMiddle()
-    await expect(status).toHaveText(before!)
+    await expect(status(page)).toHaveText(before!)
   }
-
-  await grip(page).press('ArrowRight')
-  await checkDock(page, 'right')
   await page.reload()
   await checkDock(page, 'right')
-  const stored = await page.evaluate(() => localStorage.getItem('tracker-dock'))
-  expect(stored).toBe('right')
+  expect(await page.evaluate(() => localStorage.getItem('tracker-dock'))).toBe('right')
 })
 
-test('drags with a finger, but never by a button', async ({ page }) => {
-  await open(page, 390, 844)
-  const client = await page.context().newCDPSession(page)
-  const swipe = async (selector: string, dock: Dock, finish: 'touchEnd' | 'touchCancel' = 'touchEnd') => {
-    const from = await box(page, selector)
-    const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
-    const end = await destination(page, start, dock)
-    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
-    for (const part of [0.25, 0.5, 0.75, 1])
-      await client.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [{ x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part }],
-      })
-    await client.send('Input.dispatchTouchEvent', { type: finish, touchPoints: [] })
-  }
-  await swipe('.controls .add', 'top')
-  await checkDock(page, 'bottom')
-  await swipe('.counter.lime', 'top', 'touchCancel')
-  await checkDock(page, 'bottom')
-  await swipe('.counter.lime', 'top')
-  await checkDock(page, 'top')
-  await swipe('.dock-grip', 'left')
-  await checkDock(page, 'left')
+for (const [width, height] of [[390, 844], [1280, 828]] as const)
+  test(`cancels without marking stitches at ${width} x ${height}`, async ({ page }) => {
+    await open(page, width, height)
+    await move(page).click()
+    await side(page, 'right').click()
+    await checkDock(page, 'right')
+    const before = await status(page).textContent()
+    const chart = await box(page, '.zoom-canvas')
+    const middle = { x: width / 2, y: (66 + height) / 2 }
+    expect(middle.x).toBeLessThan(chart.x + chart.width)
 
-  await expect(page.locator('.counter.cream')).toContainText('12')
-  await page.getByRole('button', { name: '+1 петля' }).tap()
-  await expect(page.locator('.counter.cream')).toContainText('13')
-
-  // A quick pan of the chart does not swallow the next tap either.
-  await swipe('.zoom-canvas', 'top')
-  await page.getByRole('button', { name: '+1 петля' }).tap()
-  await expect(page.locator('.counter.cream')).toContainText('14')
-
-  const touchAction = (selector: string) => page.locator(selector).evaluate((e) => getComputedStyle(e).touchAction)
-  expect(await touchAction('.counters')).toBe('none')
-  expect(await touchAction('.panel')).toBe('auto')
-  expect(await touchAction('.controls .add')).toBe('manipulation')
-})
+    const cancels = [
+      () => move(page).click(),
+      () => page.keyboard.press('Escape'),
+      () => page.mouse.click(middle.x, middle.y),
+      () => page.touchscreen.tap(middle.x, middle.y),
+      // The header, beside its links.
+      () => page.touchscreen.tap(width / 2, 30),
+    ]
+    for (const cancel of cancels) {
+      await move(page).click()
+      await expect(sides(page)).toBeVisible()
+      await cancel()
+      await checkDock(page, 'right')
+      expect(await status(page).textContent()).toBe(before)
+    }
+    // Afterwards the chart takes taps again.
+    await page.touchscreen.tap(middle.x, middle.y)
+    await expect(status(page)).not.toHaveText(before!)
+  })
 
 test('works with the keyboard, less motion, and blocked storage', async ({ page }) => {
   await page.addInitScript(() => {
@@ -178,24 +170,46 @@ test('works with the keyboard, less motion, and blocked storage', async ({ page 
   })
   await open(page, 1280, 828)
   await checkDock(page, 'left')
+
+  const animations = () => page.locator('.panel').evaluate((e) => e.getAnimations().length)
+  await move(page).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(side(page, 'top')).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect(await animations()).toBe(1)
+  await checkDock(page, 'top')
+  await expect(move(page)).toBeFocused()
+
   await page.emulateMedia({ reducedMotion: 'reduce' })
-
-  await grip(page).focus()
-  for (const [key, dock] of [['ArrowUp', 'top'], ['ArrowRight', 'right'], ['ArrowDown', 'bottom'], ['ArrowLeft', 'left']] as const) {
-    await page.keyboard.press(key)
-    await expect(workspace(page)).toHaveAttribute('data-dock', dock)
-    expect(await page.locator('.panel').evaluate((e) => e.getAnimations().length)).toBe(0)
-    await expect(grip(page)).toBeFocused()
-  }
-
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('menuitemradio', { name: 'Панель: ліворуч' })).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect(grip(page)).toBeFocused()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
+  await expect(side(page, 'right')).toBeFocused()
   await page.keyboard.press('Enter')
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
+  expect(await animations()).toBe(0)
   await checkDock(page, 'right')
-  await expect(grip(page)).toBeFocused()
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  await checkDock(page, 'right')
+  await expect(move(page)).toBeFocused()
+
+  // Tabbing past the last side leaves the mode too.
+  await page.keyboard.press('Enter')
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab')
+  await checkDock(page, 'right')
+})
+
+test('a quick pan of the chart does not swallow the next tap', async ({ page }) => {
+  await open(page, 390, 844)
+  const chart = await box(page, '.zoom-canvas')
+  const x = chart.x + chart.width / 2
+  const y = chart.y + chart.height / 2
+  const client = await page.context().newCDPSession(page)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (const part of [1, 2, 3, 4]) await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - part * 30 }] })
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.getByRole('button', { name: '+1 петля' }).tap()
+  await expect(page.locator('.counter.cream')).toContainText('13')
 })

@@ -30,30 +30,36 @@
 .workspace[data-dock='right'] { grid-template: 'chart panel' minmax(0, 1fr) / minmax(0, 1fr) var(--side); }
 .workspace:is([data-dock='left'], [data-dock='right']) { --side: clamp(240px, 40vw, 400px); column-gap: 16px; }
 
-.panel { grid-area: panel; position: relative; z-index: 2; display: grid; gap: var(--gap); align-content: start; min-width: 0; }
-.workspace:is([data-dock='left'], [data-dock='right']) .panel { grid-template: 'counters' auto 'line' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); align-content: stretch; }
-.panel.dragging { border-radius: 24px; background: var(--night); box-shadow: 0 0 0 8px var(--night), 0 0 0 10px var(--night-ring); opacity: 0.92; }
+/* Above the chart, because it contains the sides to choose from. */
+.panel { grid-area: panel; position: relative; z-index: 1; display: grid; grid-template: 'counters' auto 'line' auto 'tools' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); gap: var(--gap); min-width: 0; }
+.counters { grid-area: counters; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 
-.drop-edge { position: absolute; z-index: 1; border: 3px dashed var(--night-muted); border-radius: 18px; background: color-mix(in srgb, var(--night) 70%, transparent); pointer-events: none; }
-.drop-edge.active { border: 3px solid var(--lime); background: color-mix(in srgb, var(--lime) 45%, transparent); }
-.drop-edge.top, .drop-edge.bottom { left: 0; right: 0; height: 56px; }
-.drop-edge.left, .drop-edge.right { top: 64px; bottom: 64px; width: 56px; }
-.drop-edge.top { top: 0; }
-.drop-edge.bottom { bottom: 0; }
-.drop-edge.left { left: 0; }
-.drop-edge.right { right: 0; }
+.tools { grid-area: tools; display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 5px; }
+.tools > button, .move-panel > button { display: grid; place-items: center; width: 100%; min-height: 44px; padding: 0; border-color: var(--night-ring); border-radius: 14px; background: none; box-shadow: none; color: var(--cream); }
+.tools > button:active:not(:disabled), .move-panel > button:active:not(:disabled) { transform: none; box-shadow: none; background: var(--night-ring); }
+/* Stays above the sides, so that a second tap cancels. */
+.move-panel > button[aria-expanded='true'] { position: relative; z-index: 3; border-color: var(--ink); background: var(--yellow); color: var(--ink); }
 
-/* Dragged by the app. Everywhere else the browser keeps its own gestures. */
-.counters { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.dragging .counters { cursor: grabbing; }
-.dock-grip { position: relative; display: grid; }
-.dock-grip > button { display: grid; place-items: center; min-height: 44px; padding: 0; border: 2px solid var(--night-ring); border-radius: 16px; background: none; box-shadow: none; color: var(--cream); cursor: inherit; touch-action: none; }
-.dock-grip > button:active { transform: none; background: var(--night-ring); }
-.dock-menu { position: absolute; z-index: 3; top: calc(100% + 6px); left: 50%; display: grid; width: 190px; margin-left: -95px; padding: 6px; border: 2px solid var(--ink); border-radius: 18px; background: var(--cream); box-shadow: 0 0 0 2px var(--night-ring); touch-action: manipulation; cursor: default; }
-.workspace[data-dock='bottom'] .dock-menu { top: auto; bottom: calc(100% + 6px); }
-.dock-menu button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; box-shadow: none; text-align: left; }
-.dock-menu button[aria-checked='true'] { background: var(--lime); }
-.dock-menu :focus-visible { outline-color: var(--focus); outline-offset: -3px; }
+/* Covers the screen. The sides start below the header. */
+.placement {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template: 'top top top' minmax(0, 1fr) 'left . right' minmax(0, 1.3fr) 'bottom bottom bottom' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 0.5fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: calc(66px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--night) 55%, transparent);
+}
+.placement button { display: grid; place-items: center; min-height: 44px; padding: 4px; border: 3px dashed var(--cream); border-radius: 22px; background: color-mix(in srgb, var(--cream) 22%, transparent); box-shadow: none; }
+.placement button:active:not(:disabled) { transform: none; box-shadow: none; background: color-mix(in srgb, var(--lime) 70%, transparent); }
+.placement button[aria-current] { border: 3px solid var(--lime); background: color-mix(in srgb, var(--lime) 40%, transparent); }
+.placement .top { grid-area: top; }
+.placement .left { grid-area: left; }
+.placement .right { grid-area: right; }
+.placement .bottom { grid-area: bottom; }
+.placement span { display: grid; padding: 6px 12px; border-radius: 12px; background: var(--night); color: var(--cream); line-height: 1.2; text-align: center; }
+.placement small { color: var(--lime); font-size: 0.8rem; }
 
 .counter { container-type: inline-size; display: grid; align-content: start; padding: 10px 14px; border-radius: 24px; color: var(--ink); font-weight: 600; }
 .counter.lime { background: var(--lime); }
@@ -71,7 +77,7 @@
 .zoom-buttons { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
 .zoom-buttons button { pointer-events: auto; width: 44px; min-height: 44px; padding: 0; border-color: var(--night); border-radius: 50%; background: var(--cream); box-shadow: none; font-size: 1.25rem; }
 
-.controls { display: grid; grid-template-columns: 64px 1fr 1.3fr; gap: 14px 10px; }
+.controls { grid-area: controls; display: grid; align-content: end; grid-template-columns: 64px 1fr 1.3fr; gap: 14px 10px; }
 .controls button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; padding: 4px 8px; border: 0; border-radius: 20px; background: var(--cream); --shadow: var(--cream-shadow); line-height: 1.15; }
 .controls .add { grid-column: 1 / -1; min-height: 84px; border-radius: 28px; background: var(--lime); box-shadow: 0 6px 0 var(--lime-shadow); font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; }
 .controls .add:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--lime-shadow); }
@@ -87,16 +93,25 @@
   .controls { row-gap: 10px; }
   .controls .add { min-height: 68px; }
 }
+@media (max-width: 599px) and (max-height: 620px) {
+  .tracker { --numeral: 40px; }
+  .tracker-line p { font-size: 0.85rem; }
+  .controls .add { min-height: 56px; font-size: 1.5rem; }
+  .controls button { min-height: 48px; }
+}
 /* Room for a strip along the top or bottom. */
 @media (min-width: 600px) {
-  .workspace:is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters controls' auto 'line controls' auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
-  .counters { grid-area: counters; }
-  .tracker-line { grid-area: line; }
-  .controls { grid-area: controls; align-content: end; }
+  :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters controls' auto 'line controls' auto 'tools tools' auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
+}
+@media (min-width: 760px), (orientation: landscape) and (max-height: 560px) {
+  :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters controls tools' auto 'line controls tools' auto / minmax(0, 1fr) minmax(0, 1.2fr) 148px; column-gap: 16px; }
+  :is([data-dock='top'], [data-dock='bottom']) .tools { grid-template-columns: repeat(3, 44px); gap: 8px; align-content: center; }
 }
 @media (min-width: 1000px) {
-  .workspace:is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters line controls' auto / minmax(0, 380px) minmax(0, 1fr) minmax(0, 420px); align-items: center; }
+  :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters line controls' auto 'counters tools controls' auto / minmax(0, 380px) minmax(252px, 1fr) minmax(0, 420px); align-items: center; }
+  :is([data-dock='top'], [data-dock='bottom']) .tools { grid-template-columns: repeat(5, 48px); justify-content: center; }
 }
+/* Phones on their side. */
 @media (orientation: landscape) and (max-height: 560px) {
   .tracker { --gap: 5px; padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); --numeral: 30px; }
   .counter { padding: 4px 14px; border-radius: 16px; }
@@ -106,27 +121,43 @@
   .controls .add { min-height: 52px; font-size: 1.4rem; }
   .controls button { min-height: 46px; }
 }
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 759px) {
+  .controls { grid-template-columns: 46px 1fr 1.3fr; column-gap: 6px; }
+  .controls button { padding: 2px 4px; font-size: 0.9rem; }
+  .controls .finish .icon { display: none; }
+  :is([data-dock='top'], [data-dock='bottom']) .panel { column-gap: 10px; }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .counter { display: flex; flex-wrap: wrap; align-items: baseline; container-type: normal; gap: 0 8px; }
+  .counter-value { font-size: 24px; }
+  :is([data-dock='left'], [data-dock='right']) .progress-line { display: none; }
+  .counter { padding: 4px 8px; }
+  .counter-total span + span, :is([data-dock='top'], [data-dock='bottom']) .direction { display: none; }
+}
 /* A phone held upright with the panel at the side: one narrow column, so most of the width is left for the chart. */
 @media (max-width: 599px) and (orientation: portrait) {
   .workspace:is([data-dock='left'], [data-dock='right']) { --side: 104px; column-gap: 8px; --numeral: 46px; }
-  :is([data-dock='left'], [data-dock='right']) .counters { grid-template-columns: minmax(0, 1fr); }
-  :is([data-dock='left'], [data-dock='right']) .dock-grip { order: -1; }
+  :is([data-dock='left'], [data-dock='right']) .counters { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   :is([data-dock='left'], [data-dock='right']) .counter { padding: 6px 12px; border-radius: 18px; }
   :is([data-dock='left'], [data-dock='right']) .direction { display: none; }
   :is([data-dock='left'], [data-dock='right']) .tracker-line p { justify-content: center; gap: 0 6px; }
-  :is([data-dock='left'], [data-dock='right']) .controls { grid-template-columns: minmax(0, 1fr); row-gap: 10px; align-content: end; }
-  :is([data-dock='left'], [data-dock='right']) .controls button { min-height: 52px; padding: 4px; }
+  :is([data-dock='left'], [data-dock='right']) .tools { grid-template-columns: 1fr 1fr; }
+  /* At the top, where the Move button does not hide the label of its own side. */
+  :is([data-dock='left'], [data-dock='right']) .panel { grid-template: 'tools' auto 'counters' auto 'line' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); }
+  :is([data-dock='left'], [data-dock='right']) .move-panel { grid-column: 1 / -1; order: -1; }
+  :is([data-dock='left'], [data-dock='right']) .controls { grid-template-columns: 44px minmax(0, 1fr); gap: 10px 5px; }
+  :is([data-dock='left'], [data-dock='right']) .controls button { min-height: 52px; padding: 0; border-radius: 16px; font-size: 0.9rem; }
   :is([data-dock='left'], [data-dock='right']) .controls .add { min-height: 84px; border-radius: 22px; font-size: 1.25rem; }
+  :is([data-dock='left'], [data-dock='right']) .controls .finish { grid-column: 1 / -1; font-size: 1rem; }
   :is([data-dock='left'], [data-dock='right']) .controls .finish .icon { display: none; }
-  [data-dock='left'] .dock-menu { left: 0; margin-left: 0; }
-  [data-dock='right'] .dock-menu { left: auto; right: 0; margin-left: 0; }
 }
-@media (max-width: 599px) and (max-height: 740px) and (orientation: portrait) {
-  .workspace:is([data-dock='left'], [data-dock='right']) { --numeral: 34px; }
+/* Not tall enough for the counters on top of each other. */
+@media (max-width: 599px) and (max-height: 780px) and (orientation: portrait) {
+  :is([data-dock='left'], [data-dock='right']) .counters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  :is([data-dock='left'], [data-dock='right']) .counter { padding: 6px 4px; border-radius: 12px; text-align: center; }
+  :is([data-dock='left'], [data-dock='right']) .counter-label { display: none; }
+  :is([data-dock='left'], [data-dock='right']) .counter-total { justify-content: center; font-size: 0.8rem; }
   :is([data-dock='left'], [data-dock='right']) .controls { row-gap: 8px; }
   :is([data-dock='left'], [data-dock='right']) .controls .add { min-height: 56px; }
-  :is([data-dock='left'], [data-dock='right']) .controls button { min-height: 44px; }
-}
-@media (max-width: 599px) and (max-height: 620px) and (orientation: portrait) {
-  :is([data-dock='left'], [data-dock='right']) .counter-label { display: none; }
+  :is([data-dock='left'], [data-dock='right']) .controls button { min-height: 46px; }
 }

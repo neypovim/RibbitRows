@@ -1,5 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
-import { DOCKS, type Dock } from '../../domain/dock/snap'
+
+export const DOCKS = ['top', 'left', 'right', 'bottom'] as const
+export type Dock = (typeof DOCKS)[number]
 
 /** Belongs to this device, so it is kept out of the projects and their backups. */
 const STORAGE_KEY = 'tracker-dock'
