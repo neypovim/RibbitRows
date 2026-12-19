@@ -143,3 +143,48 @@ test('zooms to an edge, hides the overlay, and moves corners independently', asy
   await tracker.tap({ position: { x: area.width / 2, y: area.height / 2 } })
   await expect(page.locator('.status')).toContainText('Row 2 · 1 / 72')
 })
+
+test('resets the grid to how it was when the screen opened', async ({ page }) => {
+  await openGridFit(page)
+  const reset = page.getByRole('button', { name: 'Reset to original' })
+  const nudge = page.getByRole('button', { name: 'Left edge: move right' })
+  const rows = page.getByLabel('Rows', { exact: true })
+  const stitches = page.getByLabel('Stitches', { exact: true })
+  const answer = (accept: boolean) => page.once('dialog', (d) => void (accept ? d.accept() : d.dismiss()))
+
+  // A new chart goes back to the starting shape, but keeps the counts that were typed.
+  await expect(reset).toBeDisabled()
+  await nudge.click()
+  answer(true)
+  await reset.click()
+  await expect(reset).toBeDisabled()
+  await expect(rows).toHaveValue('106')
+  await nudge.click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('.status')).toContainText('0 / 72')
+  const saved = await storedCrop(page)
+  expect(saved[0]!.x).toBeCloseTo(0.05 + 1 / CHART.width, 10)
+
+  // A saved chart goes back to the saved shape and counts, not to the defaults.
+  await page.getByRole('link', { name: 'Back' }).click()
+  await page.getByRole('link', { name: 'Grid settings' }).click()
+  await expect(reset).toBeDisabled()
+  await page.getByLabel('Move corners independently').check()
+  await page.getByRole('button', { name: 'Top left: move down' }).click()
+  await stitches.fill('70')
+  await rows.fill('100')
+
+  answer(false)
+  await reset.click()
+  await expect(rows).toHaveValue('100')
+
+  answer(true)
+  await reset.click()
+  await expect(rows).toHaveValue('106')
+  await expect(stitches).toHaveValue('72')
+  await expect(page.getByLabel('Move corners independently')).not.toBeChecked()
+  await expect(reset).toBeDisabled()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('.status')).toContainText('0 / 72')
+  expect(await storedCrop(page)).toEqual(saved)
+})

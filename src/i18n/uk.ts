@@ -63,6 +63,8 @@ export const uk: Messages = {
   pixels: '{n} пікс.',
   showGrid: 'Показувати накладену сітку',
   gridOpacity: 'Непрозорість сітки',
+  resetGrid: 'Повернути початкову сітку',
+  confirmResetGrid: 'Повернути сітку до стану, який був під час відкриття цього екрана?',
   freeCorners: 'Рухати кути незалежно (для фото)',
   stitches: 'Петлі',
   rows: 'Ряди',

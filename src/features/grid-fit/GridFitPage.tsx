@@ -66,6 +66,7 @@ function GridForm({ projectId, craft, existing }: FormProps) {
     rowOffset: String(form.rowOffset),
     stitchOffset: String(form.stitchOffset),
   }))
+  const [original] = useState(() => ({ crop: form.crop, rows: numbers.rows, stitches: numbers.stitches }))
   const [file, setFile] = useState<File | null>(null)
   const [kind, setKind] = useState<ImageKind>('chart')
   const [prepared, setPrepared] = useState<NewImage>()
@@ -102,6 +103,13 @@ function GridForm({ projectId, craft, existing }: FormProps) {
   const stitchOffset = parse(numbers.stitchOffset)
   const gridValid = [rows, stitches].every((n) => n >= 1 && n <= MAX_GRID)
   const offsetsValid = !Number.isNaN(rowOffset) && !Number.isNaN(stitchOffset)
+  const sameCrop = form.crop.every((p, i) => p.x === original.crop[i]!.x && p.y === original.crop[i]!.y)
+  const sameCounts = numbers.rows === original.rows && numbers.stitches === original.stitches
+  const resetGrid = () => {
+    set({ crop: original.crop })
+    // A new chart has no original counts, only placeholders, so typed ones are kept.
+    if (existing) setNumbers((n) => ({ ...n, rows: original.rows, stitches: original.stitches }))
+  }
   const back = paths.project(projectId)
 
   const save = async (e: FormEvent) => {
@@ -201,6 +209,9 @@ function GridForm({ projectId, craft, existing }: FormProps) {
             stitchNumberingSide={form.stitchNumberingSide}
             t={t}
             onChange={(crop) => set({ crop })}
+            originalCrop={original.crop}
+            changed={!sameCrop || (existing !== undefined && !sameCounts)}
+            onReset={resetGrid}
           />
 
           <label className="field">

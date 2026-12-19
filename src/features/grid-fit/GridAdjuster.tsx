@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cropRect } from '../../domain/grid/mapping'
 import { CORNERS, EDGES, isRectangle, moveHandle, pointOnHandle, toRectangle, type Corner, type Handle } from '../../domain/grid/quad'
+import type { Quad } from '../../domain/types'
 import type { MessageKey, Translate } from '../../i18n'
 import type { ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import { CropCanvas, type GridOverlayProps, type LoupeTarget } from './CropCanvas'
@@ -18,7 +19,15 @@ const STEPS = [1, 5, 20]
 /** Width of a cell on screen after jumping to an edge. */
 const CELL_WIDTH = 28
 
-export function GridAdjuster({ t, ...overlay }: GridOverlayProps & { t: Translate }) {
+interface Props extends GridOverlayProps {
+  t: Translate
+  /** The shape of the grid when the screen was opened. */
+  originalCrop: Quad
+  changed: boolean
+  onReset: () => void
+}
+
+export function GridAdjuster({ t, originalCrop, changed, onReset, ...overlay }: Props) {
   const { bitmap, crop, stitches, onChange } = overlay
   const canvas = useRef<ZoomCanvasHandle>(null)
   const loupeTimer = useRef(0)
@@ -49,6 +58,13 @@ export function GridAdjuster({ t, ...overlay }: GridOverlayProps & { t: Translat
     const p = pointOnHandle(crop, handle, 0.5)
     const cell = cropRect(crop, bitmap).width / (stitches || 50)
     canvas.current?.centre({ x: p.x * bitmap.width, y: p.y * bitmap.height }, CELL_WIDTH / cell)
+  }
+
+  const reset = () => {
+    if (!confirm(t('confirmResetGrid'))) return
+    setFree(!isRectangle(originalCrop))
+    showLoupe(null)
+    onReset()
   }
 
   const nudgeRow = (handle: Handle, name: MessageKey, directions: Direction[]) => (
@@ -128,6 +144,7 @@ export function GridAdjuster({ t, ...overlay }: GridOverlayProps & { t: Translat
           {nudgeRow(corner, `corner_${corner}`, ALL)}
         </>
       )}
+      <button type="button" disabled={!changed} onClick={reset}>{t('resetGrid')}</button>
     </section>
   )
 }

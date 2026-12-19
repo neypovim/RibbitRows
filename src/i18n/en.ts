@@ -61,6 +61,8 @@ export const en = {
   pixels: '{n} px',
   showGrid: 'Show the overlay',
   gridOpacity: 'Overlay opacity',
+  resetGrid: 'Reset to original',
+  confirmResetGrid: 'Put the grid back to how it was when you opened this screen?',
   freeCorners: 'Move corners independently (for photos)',
   stitches: 'Stitches',
   rows: 'Rows',
