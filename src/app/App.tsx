@@ -1,12 +1,31 @@
+import { EditGridPage, NewChartPage } from '../features/grid-fit/GridFitPage'
+import { ProjectPage } from '../features/projects/ProjectPage'
+import { ProjectsPage } from '../features/projects/ProjectsPage'
+import { TrackerPage } from '../features/tracker/TrackerPage'
+import { I18nProvider } from '../i18n'
+import { NoticeProvider } from '../ui/Notice'
 import { UpdatePrompt } from './UpdatePrompt'
+import { useRoute } from './router'
+
+function Page() {
+  const [section, id, page] = useRoute()
+  // Keys reset page state when only the id changes.
+  if (section === 'project' && id) {
+    return page === 'new-chart' ? <NewChartPage key={id} projectId={id} /> : <ProjectPage key={id} projectId={id} />
+  }
+  if (section === 'chart' && id) {
+    return page === 'grid' ? <EditGridPage key={id} chartId={id} /> : <TrackerPage key={id} chartId={id} />
+  }
+  return <ProjectsPage />
+}
 
 export function App() {
   return (
-    <>
-      <main className="page">
-        <h1>Ribbit Rows</h1>
-      </main>
-      <UpdatePrompt />
-    </>
+    <I18nProvider>
+      <NoticeProvider>
+        <Page />
+        <UpdatePrompt />
+      </NoticeProvider>
+    </I18nProvider>
   )
 }
