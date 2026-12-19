@@ -86,7 +86,7 @@ export function drawProgress(ctx: CanvasRenderingContext2D, view: View, p: Progr
 /** Every nth label, so that labels are at least `space` pixels apart. */
 const labelStep = (cell: number, space: number) => [1, 2, 5, 10, 20, 50, 100].find((n) => cell * n >= space) ?? 200
 
-/** Numbers along the top and right, read on the current row and stitch, as on a printed chart. */
+/** Stitch numbers along the top, and row numbers right next to the grid, or at the edge of the screen if the grid continues past it. */
 export function drawAxes(
   ctx: CanvasRenderingContext2D, view: View, size: Size, p: Progress, chart: Chart, grid: GridTransform, colours: TrackerColours,
 ): void {
@@ -97,11 +97,20 @@ export function drawAxes(
   const columnX = (column: number) => grid.toImage((column + 0.5) / chart.stitches, v).x * view.scale + view.x
   const lineY = (line: number) => grid.toImage(u, (line + 0.5) / chart.rows).y * view.scale + view.y
   const right = size.width - AXES.right
+  const corner = (v: number) => {
+    const p = grid.toImage(1, v)
+    return { x: p.x * view.scale + view.x, y: p.y * view.scale + view.y }
+  }
+  const from = corner(0)
+  const to = corner(1)
+  /** Where the row numbers start at this height. The side of the grid is slanted on a tilted photo. */
+  const edgeX = (y: number) => Math.min(right, Math.max(0, from.x + ((to.x - from.x) * (y - from.y)) / (to.y - from.y)))
 
   ctx.save()
   ctx.fillStyle = colours.night
+  const bottom = Math.min(size.height, to.y)
+  for (let y = Math.max(0, from.y); y < bottom; y += 8) ctx.fillRect(edgeX(y), y, AXES.right, Math.min(8, bottom - y) + 0.5)
   ctx.fillRect(0, 0, size.width, AXES.top)
-  ctx.fillRect(right, 0, AXES.right, size.height)
   ctx.font = `600 12px ${colours.font}`
   ctx.textBaseline = 'middle'
 
@@ -134,7 +143,7 @@ export function drawAxes(
     if (y < AXES.top + 6 || y > size.height - 6) continue
     if (!isCurrent && (row % lineStep !== 0 || (!finished && Math.abs(y - currentY) < 17))) continue
     ctx.fillStyle = isCurrent ? colours.coral : colours.muted
-    ctx.fillText(`${row} ${rowDirection(chart, row) === 'rtl' ? '←' : '→'}`, right + 8, y)
+    ctx.fillText(`${row} ${rowDirection(chart, row) === 'rtl' ? '←' : '→'}`, edgeX(y) + 8, y)
   }
   ctx.restore()
 }
