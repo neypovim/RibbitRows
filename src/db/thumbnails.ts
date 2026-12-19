@@ -2,25 +2,27 @@ import type { Chart, Thumbnail } from '../domain/types'
 import { renderThumbnail } from '../platform/thumbnail'
 import { db } from './db'
 
-/** Was it made from the image and the grid area that the chart has now? */
-export function isCurrent(thumbnail: Thumbnail, chart: Chart): boolean {
-  return (
-    thumbnail.imageId === chart.imageId &&
-    thumbnail.crop.every((p, i) => p.x === chart.crop[i]!.x && p.y === chart.crop[i]!.y)
-  )
+/** Changes whenever the thumbnail of a chart has to be made again. */
+export function sourceKey(chart: Chart): string {
+  return chart.source === 'image'
+    ? `${chart.imageId} ${chart.crop.map(({ x, y }) => `${x},${y}`).join(' ')}`
+    : `${chart.cellsRevision} ${chart.cellRatio}`
 }
+
+export const isCurrent = (thumbnail: Thumbnail, chart: Chart): boolean => thumbnail.sourceKey === sourceKey(chart)
 
 async function build(chartId: string): Promise<void> {
   const chart = await db.charts.get(chartId)
   if (!chart) return
   const existing = await db.thumbnails.get(chartId)
   if (existing && isCurrent(existing, chart)) return
+  if (chart.source !== 'image') return
   const image = await db.images.get(chart.imageId)
   if (!image) return
 
   const picture = await renderThumbnail(image.blob, chart.crop)
   await db.transaction('rw', db.charts, db.thumbnails, async () => {
-    const thumbnail = { chartId, imageId: chart.imageId, crop: chart.crop, ...picture }
+    const thumbnail = { chartId, sourceKey: sourceKey(chart), ...picture }
     // The chart may have been changed or deleted in the meantime.
     const latest = await db.charts.get(chartId)
     if (latest && isCurrent(thumbnail, latest)) await db.thumbnails.put(thumbnail)

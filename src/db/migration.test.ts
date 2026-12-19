@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
-import { expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
 import { db } from './db'
 import { changeProgress, readBundle } from './repository'
 import { addStitch } from '../domain/progress/progress'
 
-/** The schema as released in version 1. Must stay as it is. */
+/** The schemas as released. They must stay as they are. */
 const V1 = {
   projects: 'id, updatedAt',
   charts: 'id, projectId',
@@ -13,10 +13,14 @@ const V1 = {
   progress: 'chartId',
   localState: 'projectId',
 }
+const V2 = { thumbnails: 'chartId' }
 
-it('opens a version 1 database without losing anything', async () => {
+beforeEach(() => db.delete())
+
+it.each([1, 2])('opens a version %i database without losing anything', async (version) => {
   const old = new Dexie('ribbit-rows')
   old.version(1).stores(V1)
+  if (version === 2) old.version(2).stores(V2)
   const crop = [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.9 }, { x: 0.1, y: 0.9 }]
   const chart = (id: string, projectId: string, order: number) => ({
     id, projectId, imageId: `image-${id}`, name: `Chart ${id}`, order, rows: 20, stitches: 10, crop,
@@ -38,15 +42,18 @@ it('opens a version 1 database without losing anything', async () => {
   const bytes = Uint8Array.from({ length: 300 }, (_, i) => i % 256)
   for (const id of ['c1', 'c2'])
     await old.table('images').add({ id: `image-${id}`, projectId: 'p1', blob: new Blob([bytes], { type: 'image/png' }), mimeType: 'image/png', width: 10, height: 20 })
+  if (version === 2) await old.table('thumbnails').add({ chartId: 'c1', imageId: 'image-c1', crop, blob: new Blob(['old']), width: 1, height: 1 })
   old.close()
 
   await db.open()
-  expect(db.verno).toBe(2)
+  expect(db.verno).toBe(3)
+  before.charts = before.charts!.map((c) => ({ ...c, source: 'image' }))
   for (const [table, rows] of Object.entries(before)) expect(await db.table(table).toArray(), table).toEqual(rows)
   const images = await db.images.toArray()
   expect(images).toHaveLength(2)
   for (const image of images) expect(new Uint8Array(await image.blob.arrayBuffer())).toEqual(bytes)
   expect(await db.thumbnails.count()).toBe(0)
+  expect(await db.cells.count()).toBe(0)
 
   // And it can still be used.
   await changeProgress('c1', addStitch)

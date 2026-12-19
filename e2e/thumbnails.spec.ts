@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { generateChart } from '../test-support/chart'
 import { seed } from './seed'
 
-interface Stored { chartId: string; imageId: string; type: string; bytes: number; width: number }
+interface Stored { chartId: string; sourceKey: string; type: string; bytes: number; width: number }
 
 const storedThumbnails = (page: Page) =>
   page.evaluate(
@@ -14,7 +14,7 @@ const storedThumbnails = (page: Page) =>
           const all = open.result.transaction('thumbnails').objectStore('thumbnails').getAll()
           all.onsuccess = () => {
             open.result.close()
-            resolve(all.result.map(({ chartId, imageId, blob, width }) => ({ chartId, imageId, type: blob.type, bytes: blob.size, width })))
+            resolve(all.result.map(({ chartId, sourceKey, blob, width }) => ({ chartId, sourceKey, type: blob.type, bytes: blob.size, width })))
           }
         }
       }),
@@ -116,7 +116,7 @@ test('follows a replaced image, and shows knitting without a chart', async ({ pa
   await expect.poll(async () => (await storedThumbnails(page))[0]?.type).toBe('image/webp')
   const after = await storedThumbnails(page)
   expect(after).toHaveLength(1)
-  expect(after[0]!.imageId).not.toBe(first!.imageId)
+  expect(after[0]!.sourceKey).not.toBe(first!.sourceKey)
 
   await page.getByRole('link', { name: 'Back' }).click()
   await page.getByRole('link', { name: 'Back' }).click()

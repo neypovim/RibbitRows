@@ -4,8 +4,10 @@ import { CHART, GRID, generateChart } from '../../test-support/chart'
 import { rectToQuad } from '../domain/grid/mapping'
 import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
+import type { Chart } from '../domain/types'
 import { db } from './db'
-import { addChart, changeProgress, createProject, deleteProject, readBundle, updateChart, type NewChart } from './repository'
+import { addCellsChart, addChart, changeProgress, createProject, deleteChart, deleteProject, readBundle, updateChart, type NewChart } from './repository'
+import { sourceKey } from './thumbnails'
 import { exportProject, importProject, keepBoth, takeImported, type ImportConflict } from './transfer'
 
 const chartPng = generateChart()
@@ -21,6 +23,8 @@ const chart: NewChart = {
   rowOffset: 62,
   stitchOffset: 11,
 }
+
+const imageOf = (c: Chart) => (c.source === 'image' ? c.imageId : undefined)
 
 async function snapshot(projectId: string) {
   const { images, ...rest } = await readBundle(projectId)
@@ -51,9 +55,9 @@ describe('export and import', () => {
   it('reproduces the project exactly', async () => {
     const { project } = await sampleProject()
     const before = await snapshot(project.id)
-    const { id: chartId, imageId, crop } = before.charts[0]!
+    const chartId = before.charts[0]!.id
     const withoutThumbnail = (await exportProject(project.id)).file
-    await db.thumbnails.add({ chartId, imageId, crop, blob: new Blob(['small']), width: 1, height: 1 })
+    await db.thumbnails.add({ chartId, sourceKey: sourceKey(before.charts[0]!), blob: new Blob(['small']), width: 1, height: 1 })
     const { file, exportedAt } = await exportProject(project.id)
     expect(await snapshot(project.id)).toEqual(before)
     const parse = async (b: Blob) => ({ ...JSON.parse(await b.text()), exportedAt: 0 })
@@ -157,7 +161,7 @@ describe('import conflicts', () => {
       s.charts
         .map((c) => ({
           ...c, id: '', projectId: '', imageId: '',
-          image: s.images.find((i) => i.id === c.imageId)?.bytes,
+          image: s.images.find((i) => i.id === imageOf(c))?.bytes,
           progress: { ...s.progress.find((p) => p.chartId === c.id), chartId: '' },
         }))
         .sort((x, y) => x.order - y.order)
@@ -181,8 +185,8 @@ describe('repository', () => {
     const progress = await db.progress.get(first)
     const image = { blob: new Blob(['new'], { type: 'image/png' }), mimeType: 'image/png', width: 5, height: 6 }
     await updateChart(first, chart, image)
-    const { imageId } = (await db.charts.get(first))!
-    expect(await (await db.images.get(imageId))!.blob.text()).toBe('new')
+    const imageId = imageOf((await db.charts.get(first))!)
+    expect(await (await db.images.get(imageId!))!.blob.text()).toBe('new')
     expect(await db.images.where('projectId').equals(project.id).count()).toBe(2)
     expect(await db.progress.get(first)).toEqual(progress)
   })
@@ -205,4 +209,31 @@ it('reminds about a backup only when it is due', () => {
   expect(needsBackup(project, { ...local, reminderSnoozedUntil: 16 * day }, 15 * day)).toBe(false)
   expect(needsBackup(project, { ...local, lastExportedAt: 6 * day }, 30 * day)).toBe(false)
   expect(needsBackup(project, { ...local, lastExportedAt: 4 * day }, 30 * day)).toBe(true)
+})
+
+describe('charts made of cells', () => {
+  const { crop: _crop, ...layout } = chart
+  const cellsChart = { ...layout, rows: 3, stitches: 2, cellRatio: 1.4 }
+  const cells = { palette: [{ id: 'a', name: '', color: '#9bd36a' }], data: Uint8Array.from([0, 1, 1, 0, 1, 1]) }
+
+  it('are stored with their cells and progress, and deleted with them', async () => {
+    const { project } = await sampleProject()
+    const id = await addCellsChart(project.id, cellsChart, cells)
+    expect(await db.charts.get(id)).toMatchObject({ ...cellsChart, source: 'cells', order: 2 })
+    expect(await db.cells.get(id)).toEqual({ ...cells, chartId: id, projectId: project.id })
+    expect(await db.progress.get(id)).toMatchObject({ completedRows: [], currentRow: 1 })
+    await deleteChart(id)
+    expect(await db.cells.count()).toBe(0)
+    expect(await db.images.count()).toBe(2)
+
+    await addCellsChart(project.id, cellsChart, cells)
+    await deleteProject(project.id)
+    for (const table of db.tables) expect(await table.count(), table.name).toBe(0)
+  })
+
+  it('must have exactly one value per cell', async () => {
+    const { project } = await sampleProject()
+    await expect(addCellsChart(project.id, { ...cellsChart, rows: 4 }, cells)).rejects.toThrow()
+    expect(await db.charts.count()).toBe(2)
+  })
 })

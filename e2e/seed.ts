@@ -23,7 +23,7 @@ export async function seed(page: Page) {
         tx.objectStore('localState').add({ projectId: id, lastExportedAt: id === 'a' ? now - 15 * day : now, reminderSnoozedUntil: 0 })
         tx.objectStore('images').add({ id: `i${id}`, projectId: id, blob, mimeType: 'image/png', width: 2176, height: 2284 })
         tx.objectStore('charts').add({
-          id: `c${id}`, projectId: id, imageId: `i${id}`, name: 'Схема A', order: 0, rows, stitches,
+          source: 'image', id: `c${id}`, projectId: id, imageId: `i${id}`, name: 'Схема A', order: 0, rows, stitches,
           crop: [{ x: grid.left, y: grid.top }, { x: grid.right, y: grid.top }, { x: grid.right, y: grid.bottom }, { x: grid.left, y: grid.bottom }],
           firstRowEdge: 'bottom', stitchNumberingSide: 'right', firstRowDirection: 'rtl', alternating: true, rowOffset: 0, stitchOffset: 0,
         })

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ReactNode } from 'react'
 import { db } from '../../db/db'
-import { ensureThumbnail, isCurrent } from '../../db/thumbnails'
+import { ensureThumbnail, isCurrent, sourceKey } from '../../db/thumbnails'
 import { rowToLine } from '../../domain/grid/layout'
 import type { ChartState } from '../../domain/progress/summary'
 
@@ -23,7 +23,7 @@ export function ChartPicture({ chart, progress, dimmed, fallback }: Props) {
   // Charts from before thumbnails existed get theirs the first time they are listed.
   useEffect(() => {
     if (outdated) void ensureThumbnail(chart.id)
-  }, [outdated, chart.id, chart.imageId, chart.crop])
+  }, [outdated, chart.id, sourceKey(chart)])
 
   useEffect(() => {
     if (!blob) return

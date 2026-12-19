@@ -1,5 +1,6 @@
 import { isValidQuad } from '../grid/quad'
-import type { Chart, ChartImage, Point, Progress, Project, Quad } from '../types'
+import type { ChartImage, ImageChart, Point, Progress, Project, Quad } from '../types'
+import type { Chart } from '../types'
 import { MAX_GRID } from '../types'
 
 export const SCHEMA_VERSION = 1
@@ -142,10 +143,11 @@ export function parseProject(json: string): { bundle: ProjectBundle; exportedAt:
     }
   })
 
-  const charts = list(file.charts, 'charts').map((c): Chart => {
+  const charts = list(file.charts, 'charts').map((c): ImageChart => {
     check(c.projectId === project.id, 'chart project')
     check(images.some((i) => i.id === c.imageId), 'chart image')
     return {
+      source: 'image',
       id: text(c, 'id'),
       projectId: project.id,
       name: text(c, 'name'),

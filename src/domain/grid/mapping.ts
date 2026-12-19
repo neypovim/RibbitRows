@@ -1,4 +1,4 @@
-import type { GridLayout, Point, Quad } from '../types'
+import type { Chart, GridLayout, Point, Quad } from '../types'
 import { columnToStitch, lineToRow } from './layout'
 
 export interface Rect {
@@ -35,6 +35,11 @@ export function rectToQuad(r: Rect): Quad {
     { x: r.x, y: bottom },
   ]
 }
+
+const WHOLE = rectToQuad({ x: 0, y: 0, width: 1, height: 1 })
+
+/** The part of the chart's picture that the grid covers. */
+export const gridArea = (chart: Chart): Quad => (chart.source === 'image' ? chart.crop : WHOLE)
 
 /** Bounding rectangle in image pixels. */
 export function cropRect(crop: Quad, image: Size): Rect {

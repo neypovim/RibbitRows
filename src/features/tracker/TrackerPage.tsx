@@ -4,7 +4,7 @@ import { paths } from '../../app/router'
 import { db } from '../../db/db'
 import { changeProgress } from '../../db/repository'
 import { rowDirection } from '../../domain/grid/layout'
-import { cellAt, cropRect, gridTransform } from '../../domain/grid/mapping'
+import { cellAt, cropRect, gridArea, gridTransform } from '../../domain/grid/mapping'
 import { addStitch, finishRow, isFinished, jumpTo, nextStitch, removeStitch } from '../../domain/progress/progress'
 import { chartFraction } from '../../domain/progress/summary'
 import type { Chart, Craft, Point, Progress } from '../../domain/types'
@@ -34,7 +34,7 @@ export function TrackerPage({ chartId }: { chartId: string }) {
     return chart && progress && project ? { chart, progress, craft: project.craft, projectName: project.name } : null
   }, [chartId])
   // A separate query, so that a tap does not read the image again.
-  const imageId = data?.chart.imageId
+  const imageId = data?.chart.source === 'image' ? data.chart.imageId : undefined
   const image = useLiveQuery(async () => (imageId ? ((await db.images.get(imageId)) ?? null) : undefined), [imageId])
   const { bitmap, failed } = useBitmap(image?.blob)
   const picture = useMemo(() => bitmap && imagePicture(bitmap), [bitmap])
@@ -65,9 +65,9 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const [colours] = useState(readColours)
   useWakeLock()
 
-  const grid = gridTransform(chart.crop, picture)
+  const grid = gridTransform(gridArea(chart), picture)
   const next = nextStitchCentre(progress, chart, grid)
-  const minScale = CELL_WIDTH / (cropRect(chart.crop, picture).width / chart.stitches)
+  const minScale = CELL_WIDTH / (cropRect(gridArea(chart), picture).width / chart.stitches)
   const finished = isFinished(progress, chart)
 
   useEffect(() => canvas.current?.reveal(next), [next.x, next.y])

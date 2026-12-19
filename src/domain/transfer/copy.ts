@@ -11,7 +11,9 @@ export function copyBundle(bundle: ProjectBundle, name: string): ProjectBundle {
   }
   return {
     project: { ...bundle.project, id: projectId, name },
-    charts: bundle.charts.map((c) => ({ ...c, id: newId(c.id), projectId, imageId: newId(c.imageId) })),
+    charts: bundle.charts.map((c) =>
+      c.source === 'image' ? { ...c, id: newId(c.id), projectId, imageId: newId(c.imageId) } : { ...c, id: newId(c.id), projectId },
+    ),
     images: bundle.images.map((i) => ({ ...i, id: newId(i.id), projectId })),
     progress: bundle.progress.map((p) => ({ ...p, chartId: newId(p.chartId) })),
   }

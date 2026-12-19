@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest'
 import { gridTransform, rectToQuad } from '../../domain/grid/mapping'
-import type { Chart, Progress } from '../../domain/types'
+import type { ImageChart, Progress } from '../../domain/types'
 import { AXES, drawAxes } from './drawProgress'
 
-const chart: Chart = {
+const chart: ImageChart = {
+  source: 'image',
   id: 'c', projectId: 'p', imageId: 'i', name: '', order: 0, rows: 10, stitches: 10,
   crop: rectToQuad({ x: 0.1, y: 0.1, width: 0.8, height: 0.8 }),
   firstRowEdge: 'bottom', stitchNumberingSide: 'right', firstRowDirection: 'rtl', alternating: true, rowOffset: 0, stitchOffset: 0,

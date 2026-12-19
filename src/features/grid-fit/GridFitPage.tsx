@@ -6,7 +6,7 @@ import { addChart, updateChart, type NewChart, type NewImage } from '../../db/re
 import { ensureThumbnail } from '../../db/thumbnails'
 import { rectToQuad } from '../../domain/grid/mapping'
 import { fitProgress } from '../../domain/progress/progress'
-import { MAX_GRID, type Chart, type ChartImage, type Craft, type Progress } from '../../domain/types'
+import { MAX_GRID, type Chart, type ChartImage, type Craft, type ImageChart, type Progress } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { guessKind, prepareImage, type ImageKind } from '../../platform/images'
 import { useNotify } from '../../ui/Notice'
@@ -26,10 +26,11 @@ export function EditGridPage({ chartId }: { chartId: string }) {
   const { t } = useI18n()
   const data = useLiveQuery(async () => {
     const chart = await db.charts.get(chartId)
-    const image = chart && (await db.images.get(chart.imageId))
+    if (chart?.source !== 'image') return null
+    const image = await db.images.get(chart.imageId)
     const progress = await db.progress.get(chartId)
-    const project = chart && (await db.projects.get(chart.projectId))
-    return chart && image && progress && project ? { chart, image, progress, project } : null
+    const project = await db.projects.get(chart.projectId)
+    return image && progress && project ? { chart, image, progress, project } : null
   }, [chartId])
   if (data === undefined) return <p className="page">{t('loading')}</p>
   if (data === null) return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
@@ -39,7 +40,7 @@ export function EditGridPage({ chartId }: { chartId: string }) {
 interface FormProps {
   projectId: string
   craft: Craft
-  existing?: { chart: Chart; image: ChartImage; progress: Progress }
+  existing?: { chart: ImageChart; image: ChartImage; progress: Progress }
 }
 
 const DEFAULTS: NewChart = {

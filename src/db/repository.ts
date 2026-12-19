@@ -1,6 +1,6 @@
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
-import type { Chart, ChartImage, Craft, Progress, Project } from '../domain/types'
+import type { CellsChart, Chart, ChartCells, ChartImage, Craft, ImageChart, Progress, Project } from '../domain/types'
 import { db } from './db'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -43,22 +43,42 @@ async function removeAll(projectId: string): Promise<string[]> {
   await db.thumbnails.bulkDelete(chartIds)
   await db.charts.where('projectId').equals(projectId).delete()
   await db.images.where('projectId').equals(projectId).delete()
+  await db.cells.where('projectId').equals(projectId).delete()
   await db.localState.delete(projectId)
   await db.projects.delete(projectId)
   return chartIds
 }
 
-export type NewChart = Omit<Chart, 'id' | 'projectId' | 'order' | 'imageId'>
+export type NewChart = Omit<ImageChart, 'id' | 'projectId' | 'order' | 'source' | 'imageId'>
 export type NewImage = Omit<ChartImage, 'id' | 'projectId'>
+export type NewCellsChart = Omit<CellsChart, 'id' | 'projectId' | 'order' | 'source' | 'cellsRevision'>
+export type NewCells = Pick<ChartCells, 'palette' | 'data'>
+
+async function nextOrder(projectId: string): Promise<number> {
+  const existing = await db.charts.where('projectId').equals(projectId).toArray()
+  return Math.max(-1, ...existing.map((c) => c.order)) + 1
+}
 
 export async function addChart(projectId: string, chart: NewChart, image: NewImage): Promise<string> {
   const id = crypto.randomUUID()
   const imageId = crypto.randomUUID()
   await db.transaction('rw', db.projects, db.charts, db.images, db.progress, async () => {
-    const existing = await db.charts.where('projectId').equals(projectId).toArray()
-    const order = Math.max(-1, ...existing.map((c) => c.order)) + 1
+    const order = await nextOrder(projectId)
     await db.images.add({ ...image, id: imageId, projectId })
-    await db.charts.add({ ...chart, id, projectId, imageId, order })
+    await db.charts.add({ ...chart, source: 'image', id, projectId, imageId, order })
+    await db.progress.add(initialProgress(id))
+    await touch(projectId)
+  })
+  return id
+}
+
+export async function addCellsChart(projectId: string, chart: NewCellsChart, cells: NewCells): Promise<string> {
+  if (cells.data.length !== chart.rows * chart.stitches) throw new Error('The cells do not fit the grid')
+  const id = crypto.randomUUID()
+  await db.transaction('rw', db.projects, db.charts, db.cells, db.progress, async () => {
+    const order = await nextOrder(projectId)
+    await db.charts.add({ ...chart, source: 'cells', cellsRevision: crypto.randomUUID(), id, projectId, order })
+    await db.cells.add({ ...cells, chartId: id, projectId })
     await db.progress.add(initialProgress(id))
     await touch(projectId)
   })
@@ -70,7 +90,7 @@ export async function updateChart(id: string, changes: NewChart, newImage?: NewI
   await db.transaction('rw', db.projects, db.charts, db.images, db.progress, async () => {
     const chart = await db.charts.get(id)
     const progress = await db.progress.get(id)
-    if (!chart || !progress) throw new Error('Chart not found')
+    if (chart?.source !== 'image' || !progress) throw new Error('Chart not found')
     const updated = { ...chart, ...changes }
     if (newImage) {
       updated.imageId = crypto.randomUUID()
@@ -84,11 +104,12 @@ export async function updateChart(id: string, changes: NewChart, newImage?: NewI
 }
 
 export async function deleteChart(id: string): Promise<void> {
-  await db.transaction('rw', [db.projects, db.charts, db.images, db.progress, db.thumbnails], async () => {
+  await db.transaction('rw', [db.projects, db.charts, db.images, db.cells, db.progress, db.thumbnails], async () => {
     const chart = await db.charts.get(id)
     if (!chart) return
     await db.thumbnails.delete(id)
-    await db.images.delete(chart.imageId)
+    if (chart.source === 'image') await db.images.delete(chart.imageId)
+    await db.cells.delete(id)
     await db.progress.delete(id)
     await db.charts.delete(id)
     await touch(chart.projectId)

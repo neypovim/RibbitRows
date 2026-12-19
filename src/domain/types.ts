@@ -29,16 +29,51 @@ export interface GridLayout {
   alternating: boolean
 }
 
-export interface Chart extends GridLayout {
+interface ChartBase extends GridLayout {
   id: string
   projectId: string
   name: string
   order: number
-  imageId: string
-  crop: Quad
   /** Garment row = chart row + rowOffset; garment stitch = chart stitch + stitchOffset. */
   rowOffset: number
   stitchOffset: number
+}
+
+/** A grid laid over an uploaded image. */
+export interface ImageChart extends ChartBase {
+  source: 'image'
+  imageId: string
+  crop: Quad
+}
+
+/** A chart whose cells are known, so the app draws it itself. */
+export interface CellsChart extends ChartBase {
+  source: 'cells'
+  /** Width of a cell divided by its height. Knitted stitches are wider than they are tall. */
+  cellRatio: number
+  /** A new id every time the cells change. */
+  cellsRevision: string
+}
+
+export type Chart = ImageChart | CellsChart
+
+/** Has a color, a symbol, or both. */
+export interface PaletteEntry {
+  id: string
+  /** May be empty. */
+  name: string
+  /** Lowercase, like #9bd36a. */
+  color?: string
+  symbol?: string
+}
+
+/** Stored apart from the chart, so that a tap does not rewrite them. */
+export interface ChartCells {
+  chartId: string
+  projectId: string
+  palette: PaletteEntry[]
+  /** One byte per cell, line by line from the top left: 0 is empty, n is the nth palette entry. */
+  data: Uint8Array<ArrayBuffer>
 }
 
 export interface ChartImage {
@@ -63,12 +98,11 @@ export interface RowProgress {
 
 export type Progress = RowProgress
 
-/** A small picture of the grid area, for lists. Made from the image, so it is never exported. */
+/** A small picture of the grid area, for lists. Made from the chart, so it is never exported. */
 export interface Thumbnail {
   chartId: string
   /** What it was made from. If the chart has changed since, the thumbnail is out of date. */
-  imageId: string
-  crop: Quad
+  sourceKey: string
   blob: Blob
   width: number
   height: number
@@ -83,3 +117,8 @@ export interface LocalState {
 
 /** Largest accepted number of rows or stitches. */
 export const MAX_GRID = 2000
+/** Charts made of cells are redrawn and edited, so they are smaller. */
+export const MAX_CELLS_SIDE = 300
+export const MAX_CELLS = 60_000
+/** Cells are stored in one byte, and 0 is taken. */
+export const MAX_PALETTE = 255
