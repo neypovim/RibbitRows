@@ -27,7 +27,7 @@ const countRows = (progress: Progress[]) => progress.reduce((sum, p) => sum + p.
 
 /** Adds a new project. If it is already here in another version, changes nothing and reports the conflict. */
 export async function importProject(file: Blob): Promise<ImportResult> {
-  const { bundle, exportedAt } = parseProject(await file.text())
+  const { bundle, exportedAt } = await parseProject(await file.text())
   const local = await db.projects.get(bundle.project.id)
   if (!local) {
     await addBundle(bundle, exportedAt)

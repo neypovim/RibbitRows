@@ -138,13 +138,14 @@ export async function changeProgress(
 
 /** A consistent snapshot of everything that belongs to a project. */
 export async function readBundle(projectId: string): Promise<ProjectBundle> {
-  return db.transaction('r', db.projects, db.charts, db.images, db.progress, async () => {
+  return db.transaction('r', db.projects, db.charts, db.images, db.progress, db.cells, async () => {
     const project = await db.projects.get(projectId)
     if (!project) throw new Error('Project not found')
     const charts = await db.charts.where('projectId').equals(projectId).toArray()
     const images = await db.images.where('projectId').equals(projectId).toArray()
     const progress = await db.progress.where('chartId').anyOf(charts.map((c) => c.id)).toArray()
-    return { project, charts, images, progress }
+    const cells = await db.cells.where('projectId').equals(projectId).toArray()
+    return { project, charts, images, progress, cells }
   })
 }
 
@@ -156,6 +157,7 @@ export async function addBundle(bundle: ProjectBundle, exportedAt: number): Prom
     await db.charts.bulkAdd(bundle.charts)
     await db.images.bulkAdd(bundle.images)
     await db.progress.bulkAdd(bundle.progress)
+    await db.cells.bulkAdd(bundle.cells)
     await db.localState.add({ projectId: bundle.project.id, lastExportedAt: exportedAt, reminderSnoozedUntil: 0 })
   })
 }

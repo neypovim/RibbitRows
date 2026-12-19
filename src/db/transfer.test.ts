@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CHART, GRID, generateChart } from '../../test-support/chart'
 import { rectToQuad } from '../domain/grid/mapping'
 import { needsBackup } from '../domain/transfer/reminder'
@@ -24,6 +24,14 @@ const chart: NewChart = {
   stitchOffset: 11,
 }
 
+/** Large enough for compression to pay off. */
+const { crop: _crop, ...layout } = chart
+const cellsChart = { ...layout, name: 'Cells', rows: 30, stitches: 20, cellRatio: 1.4 }
+const cells = {
+  palette: [{ id: 'a', name: '', color: '#9bd36a' }, { id: 'b', name: 'Knot', symbol: '●' }, { id: 'c', name: 'Both', color: '#1d2a1f', symbol: 'x' }],
+  data: Uint8Array.from({ length: 600 }, (_, i) => (i * 7) % 4),
+}
+
 const imageOf = (c: Chart) => (c.source === 'image' ? c.imageId : undefined)
 
 async function snapshot(projectId: string) {
@@ -42,9 +50,18 @@ async function sampleProject() {
   const allBytes = new Blob([Uint8Array.from({ length: 70_000 }, (_, i) => i % 256)], { type: 'image/webp' })
   const first = await addChart(project.id, chart, png)
   await addChart(project.id, { ...chart, name: 'B', alternating: false, rowOffset: -3 }, { blob: allBytes, mimeType: 'image/webp', width: 10, height: 20 })
+  const third = await addCellsChart(project.id, cellsChart, cells)
+  await changeProgress(third, finishRow)
   await changeProgress(first, finishRow)
   await changeProgress(first, (p, g) => jumpTo(p, g, { row: 40, stitch: 12 }))
   return { project, first }
+}
+
+/** The exported file, with image charts first: the order of records depends on their random ids. */
+async function exportedJson(projectId: string) {
+  const file = JSON.parse(await (await exportProject(projectId)).file.text())
+  file.charts.sort((a: Chart, b: Chart) => a.order - b.order)
+  return file
 }
 
 beforeEach(async () => {
@@ -79,15 +96,15 @@ describe('export and import', () => {
 
   it('rejects damaged and newer files without storing anything', async () => {
     const { project } = await sampleProject()
-    const good = JSON.parse(await (await exportProject(project.id)).file.text())
+    const good = await exportedJson(project.id)
     await deleteProject(project.id)
     const bad: [unknown, string][] = [
       ['nonsense', 'invalid'],
-      [{ ...good, schemaVersion: 2 }, 'newer'],
+      [{ ...good, schemaVersion: 3 }, 'newer'],
       [{ ...good, images: [] }, 'invalid'],
       [{ ...good, progress: [] }, 'invalid'],
-      [{ ...good, charts: [{ ...good.charts[0], crop: [...good.charts[0].crop].reverse() }, good.charts[1]] }, 'invalid'],
-      [{ ...good, charts: [{ ...good.charts[0], rows: 0 }, good.charts[1]] }, 'invalid'],
+      [{ ...good, charts: [{ ...good.charts[0], crop: [...good.charts[0].crop].reverse() }, ...good.charts.slice(1)] }, 'invalid'],
+      [{ ...good, charts: [{ ...good.charts[0], rows: 0 }, ...good.charts.slice(1)] }, 'invalid'],
       [{ ...good, images: good.images.map((i: object) => ({ ...i, mimeType: 'image/svg+xml' })) }, 'invalid'],
     ]
     for (const [content, code] of bad)
@@ -120,7 +137,7 @@ describe('import conflicts', () => {
     expect(await snapshot(project.id)).toEqual(local)
     expect(conflict.local.updatedAt).toBeGreaterThan(exported.project.updatedAt)
     expect(conflict.bundle.project.updatedAt).toBe(exported.project.updatedAt)
-    expect([conflict.localRows, conflict.importedRows]).toEqual([1, 1])
+    expect([conflict.localRows, conflict.importedRows]).toEqual([2, 2])
   })
 
   it('takes the imported version exactly', async () => {
@@ -163,6 +180,7 @@ describe('import conflicts', () => {
           ...c, id: '', projectId: '', imageId: '',
           image: s.images.find((i) => i.id === imageOf(c))?.bytes,
           progress: { ...s.progress.find((p) => p.chartId === c.id), chartId: '' },
+          cells: { ...s.cells.find((x) => x.chartId === c.id), chartId: '', projectId: '' },
         }))
         .sort((x, y) => x.order - y.order)
     expect(contents(stored)).toEqual(contents(exported))
@@ -212,18 +230,14 @@ it('reminds about a backup only when it is due', () => {
 })
 
 describe('charts made of cells', () => {
-  const { crop: _crop, ...layout } = chart
-  const cellsChart = { ...layout, rows: 3, stitches: 2, cellRatio: 1.4 }
-  const cells = { palette: [{ id: 'a', name: '', color: '#9bd36a' }], data: Uint8Array.from([0, 1, 1, 0, 1, 1]) }
-
   it('are stored with their cells and progress, and deleted with them', async () => {
     const { project } = await sampleProject()
     const id = await addCellsChart(project.id, cellsChart, cells)
-    expect(await db.charts.get(id)).toMatchObject({ ...cellsChart, source: 'cells', order: 2 })
+    expect(await db.charts.get(id)).toMatchObject({ ...cellsChart, source: 'cells', order: 3 })
     expect(await db.cells.get(id)).toEqual({ ...cells, chartId: id, projectId: project.id })
     expect(await db.progress.get(id)).toMatchObject({ completedRows: [], currentRow: 1 })
     await deleteChart(id)
-    expect(await db.cells.count()).toBe(0)
+    expect(await db.cells.count()).toBe(1)
     expect(await db.images.count()).toBe(2)
 
     await addCellsChart(project.id, cellsChart, cells)
@@ -234,6 +248,90 @@ describe('charts made of cells', () => {
   it('must have exactly one value per cell', async () => {
     const { project } = await sampleProject()
     await expect(addCellsChart(project.id, { ...cellsChart, rows: 4 }, cells)).rejects.toThrow()
-    expect(await db.charts.count()).toBe(2)
+    expect(await db.charts.count()).toBe(3)
+  })
+
+  const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
+
+  it('are stored compressed in the backup, or as they are if the browser cannot compress', async () => {
+    const { project } = await sampleProject()
+    const before = await snapshot(project.id)
+    const compressed = await exportedJson(project.id)
+    expect(compressed.schemaVersion).toBe(2)
+    expect(compressed.cells[0].encoding).toBe('deflate')
+    expect(compressed.cells[0].data.length).toBeLessThan(200)
+
+    vi.stubGlobal('CompressionStream', undefined)
+    const raw = await exportedJson(project.id).finally(() => vi.unstubAllGlobals())
+    expect(raw.cells[0]).toMatchObject({ encoding: 'raw', data: Buffer.from(cells.data).toString('base64') })
+
+    for (const file of [compressed, raw]) {
+      await deleteProject(project.id)
+      expect((await load(file)).status).toBe('added')
+      expect(await snapshot(project.id)).toEqual(before)
+    }
+  })
+
+  it('reads backups of version 1, which only had images', async () => {
+    const { project } = await sampleProject()
+    const { cells: _cells, ...file } = await exportedJson(project.id)
+    const before = await snapshot(project.id)
+    const isImage = (id: string) => before.charts.find((c) => c.id === id)?.source === 'image'
+    await deleteProject(project.id)
+    const old = {
+      ...file,
+      schemaVersion: 1,
+      charts: file.charts.filter((c: Chart) => isImage(c.id)).map(({ source: _, ...c }: Chart) => c),
+      progress: file.progress.filter((p: { chartId: string }) => isImage(p.chartId)),
+    }
+    expect((await load(old)).status).toBe('added')
+    const after = await snapshot(project.id)
+    expect(after.charts).toEqual(before.charts.filter((c) => isImage(c.id)))
+    expect(after.progress).toEqual(before.progress.filter((p) => isImage(p.chartId)))
+    expect(after.images).toEqual(before.images)
+  })
+
+  it('are rejected if anything about them is wrong', async () => {
+    const { project } = await sampleProject()
+    const good = await exportedJson(project.id)
+    await deleteProject(project.id)
+    const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
+    const withCells = (changes: object) => ({ ...good, cells: [{ ...good.cells[0], ...changes }] })
+    const withChart = (changes: object) => ({ ...good, charts: good.charts.map((c: Chart) => (c.source === 'cells' ? { ...c, ...changes } : c)) })
+    const entry = (changes: object) => withCells({ palette: [{ ...cells.palette[0], ...changes }, ...cells.palette.slice(1)] })
+    const deflate = async (bytes: Uint8Array<ArrayBuffer>) =>
+      base64(new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()))
+
+    const bad: Record<string, unknown> = {
+      'no cells': { ...good, cells: [] },
+      'no list of cells': { ...good, cells: undefined },
+      'cells twice': { ...good, cells: [good.cells[0], good.cells[0]] },
+      'cells of an unknown chart': withCells({ chartId: 'nobody' }),
+      'cells of an image chart': withCells({ chartId: good.charts[0].id }),
+      'cells of another project': withCells({ projectId: 'other' }),
+      'too few cells': withCells({ encoding: 'raw', data: base64(cells.data.slice(1)) }),
+      'too many cells': withCells({ encoding: 'raw', data: base64(new Uint8Array(601)) }),
+      'too few cells, compressed': withCells({ data: await deflate(cells.data.slice(1)) }),
+      'far too many cells, compressed': withCells({ data: await deflate(new Uint8Array(5_000_000)) }),
+      'damaged compression': withCells({ data: base64(new Uint8Array(40)) }),
+      'text instead of base64': withCells({ encoding: 'raw', data: '%%%' }),
+      'unknown encoding': withCells({ encoding: 'zip' }),
+      'a color outside the palette': withCells({ palette: cells.palette.slice(1) }),
+      'a palette that is too large': withCells({ palette: Array.from({ length: 256 }, (_, i) => ({ id: String(i), name: '', color: '#000000' })) }),
+      'a repeated palette id': entry({ id: 'b' }),
+      'a bad color': entry({ color: 'red' }),
+      'an entry without color and symbol': entry({ color: undefined }),
+      'a long symbol': entry({ symbol: '123456789' }),
+      'no palette name': entry({ name: undefined }),
+      'another grid size': withChart({ rows: 31 }),
+      'a side that is too long': withChart({ rows: 301 }),
+      'too many cells in the grid': withChart({ rows: 300, stitches: 300 }),
+      'a bad cell shape': withChart({ cellRatio: 0 }),
+      'an unknown kind of chart': withChart({ source: 'drawing' }),
+      'no kind of chart': withChart({ source: undefined }),
+    }
+    for (const [what, content] of Object.entries(bad)) await expect(load(content), what).rejects.toMatchObject({ code: 'invalid' })
+    for (const table of db.tables) expect(await table.count()).toBe(0)
+    expect((await load(good)).status).toBe('added')
   })
 })

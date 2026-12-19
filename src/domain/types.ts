@@ -120,5 +120,8 @@ export const MAX_GRID = 2000
 /** Charts made of cells are redrawn and edited, so they are smaller. */
 export const MAX_CELLS_SIDE = 300
 export const MAX_CELLS = 60_000
+/** Width of a cell divided by its height. */
+export const MIN_RATIO = 0.2
+export const MAX_RATIO = 5
 /** Cells are stored in one byte, and 0 is taken. */
 export const MAX_PALETTE = 255
