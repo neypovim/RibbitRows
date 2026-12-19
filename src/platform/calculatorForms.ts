@@ -50,18 +50,36 @@ export function parseForm(saved: string | null): CalculatorForm {
 
 export const serializeForm = (form: CalculatorForm): string => JSON.stringify({ version: VERSION, form })
 
-export function loadForm(): CalculatorForm {
+function load(key: string): CalculatorForm | null {
   try {
-    return parseForm(localStorage.getItem(STORAGE_KEY))
+    const saved = localStorage.getItem(key)
+    return saved === null ? null : parseForm(saved)
   } catch {
-    return EMPTY_FORM
+    return null
   }
 }
 
-export function saveForm(form: CalculatorForm): void {
+function save(key: string, form: CalculatorForm): void {
   try {
-    localStorage.setItem(STORAGE_KEY, serializeForm(form))
+    localStorage.setItem(key, serializeForm(form))
   } catch {
     // Storage may be blocked or full. The calculator still works, but only until the page is closed.
+  }
+}
+
+/** The last inputs of the calculator that belongs to no project. */
+export const loadForm = (): CalculatorForm => load(STORAGE_KEY) ?? EMPTY_FORM
+export const saveForm = (form: CalculatorForm): void => save(STORAGE_KEY, form)
+
+/** Changes to a saved calculation that are not saved yet, so that closing the app does not lose them. */
+const draftKey = (calculationId: string) => `${STORAGE_KEY}.draft.${calculationId}`
+export const loadDraft = (calculationId: string): CalculatorForm | null => load(draftKey(calculationId))
+export const saveDraft = (calculationId: string, form: CalculatorForm): void => save(draftKey(calculationId), form)
+
+export function removeDrafts(calculationIds: string[]): void {
+  try {
+    for (const id of calculationIds) localStorage.removeItem(draftKey(id))
+  } catch {
+    // Blocked storage has no drafts.
   }
 }

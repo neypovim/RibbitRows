@@ -1,3 +1,5 @@
+import type { CalculatorForm } from './calc/form'
+
 export type Craft = 'knitting' | 'embroidery'
 
 export interface Project {
@@ -108,6 +110,18 @@ export interface RowProgress {
 
 export type Progress = RowProgress
 
+/** A yarn calculation of a project. Only what was typed is stored, and the result is calculated when it is shown. */
+export interface SavedCalculation {
+  id: string
+  projectId: string
+  name: string
+  order: number
+  inputs: CalculatorForm
+  /** The formulas it was last saved with. May be newer than this app, if it came from a backup. */
+  formulaVersion: number
+  updatedAt: number
+}
+
 /** A small picture of the grid area, for lists. Made from the chart, so it is never exported. */
 export interface Thumbnail {
   chartId: string
@@ -125,6 +139,8 @@ export interface LocalState {
   reminderSnoozedUntil: number
 }
 
+/** Longest name of a saved calculation. */
+export const MAX_CALCULATION_NAME = 100
 /** Largest accepted number of rows or stitches. */
 export const MAX_GRID = 2000
 /** Charts made of cells are redrawn and edited, so they are smaller. */

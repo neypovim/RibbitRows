@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  calculate, calculatePiece, estimatedStitch, isPlausible, relativeFactor, skeinsFor, swatchRatio,
+  calculate, calculatePiece, estimatedStitch, FORMULA_VERSION, formulaAge, isPlausible, relativeFactor, skeinsFor, swatchRatio,
   type Calculation, type Pattern, type Piece, type Swatch,
 } from './yarn'
 
@@ -147,6 +147,10 @@ it('adds up all pieces, with their copies', () => {
   expect(all.pieces[0]!.minimum.grams).toBeCloseTo(2 * one.minimum.grams, 6)
   expect(all.minimum.grams).toBeCloseTo(340.5714, 4)
   expect(all.minimum.skeins).toBe(8)
+})
+
+it('knows whether a calculation was saved with other formulas', () => {
+  expect([FORMULA_VERSION - 1, FORMULA_VERSION, FORMULA_VERSION + 1].map(formulaAge)).toEqual(['older', 'current', 'newer'])
 })
 
 it('refuses rib without a gauge for it', () => {

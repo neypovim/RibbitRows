@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
-import type { Chart, ChartCells, ChartImage, LocalState, Progress, Project, Thumbnail } from '../domain/types'
+import type { Chart, ChartCells, ChartImage, LocalState, Progress, Project, SavedCalculation, Thumbnail } from '../domain/types'
 
 export const db = new Dexie('ribbit-rows') as Dexie & {
   projects: EntityTable<Project, 'id'>
@@ -10,6 +10,7 @@ export const db = new Dexie('ribbit-rows') as Dexie & {
   localState: EntityTable<LocalState, 'projectId'>
   thumbnails: EntityTable<Thumbnail, 'chartId'>
   cells: EntityTable<ChartCells, 'chartId'>
+  calculations: EntityTable<SavedCalculation, 'id'>
 }
 
 // Never edit a released version: add a new one instead.
@@ -32,3 +33,6 @@ db.version(3)
     // They remember what they were made from in a new way. New ones are made when they are needed.
     await tx.table('thumbnails').clear()
   })
+
+// Yarn calculations of a project. There were none before, so there is nothing to upgrade.
+db.version(4).stores({ calculations: 'id, projectId' })

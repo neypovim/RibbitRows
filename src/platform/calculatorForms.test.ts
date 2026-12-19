@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { stubStorage } from '../../test-support/storage'
 import { EMPTY_FORM, type CalculatorForm } from '../domain/calc/form'
-import { loadForm, parseForm, saveForm, serializeForm } from './calculatorForms'
+import { loadDraft, loadForm, parseForm, removeDrafts, saveDraft, saveForm, serializeForm } from './calculatorForms'
 
 const form: CalculatorForm = {
   yarn: { grams: '50', meters: '100' },
@@ -29,11 +30,22 @@ it('repairs damaged data and keeps the rest', () => {
   expect(new Set(parsed.pieces.map((p) => p.id)).size).toBe(2)
 })
 
+it('keeps drafts apart from each other and from the calculator without a project', () => {
+  stubStorage()
+  saveForm(form)
+  saveDraft('a', { ...form, margin: '1' })
+  saveDraft('b', { ...form, margin: '2' })
+  expect([loadForm().margin, loadDraft('a')?.margin, loadDraft('b')?.margin]).toEqual(['15', '1', '2'])
+  removeDrafts(['a', 'unknown'])
+  expect([loadForm().margin, loadDraft('a'), loadDraft('b')?.margin]).toEqual(['15', null, '2'])
+})
+
 it('works without storage', () => {
   const blocked = () => {
     throw new Error('blocked')
   }
-  vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked })
+  vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, removeItem: blocked })
   expect(loadForm()).toEqual(EMPTY_FORM)
-  expect(() => saveForm(form)).not.toThrow()
+  expect(loadDraft('a')).toBeNull()
+  expect(() => { saveForm(form); saveDraft('a', form); removeDrafts(['a']) }).not.toThrow()
 })

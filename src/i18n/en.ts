@@ -30,7 +30,7 @@ export const en = {
   knitting: 'Knitting',
   embroidery: 'Embroidery',
   create: 'Create',
-  confirmDeleteProject: 'Delete “{name}” with all its charts and progress? This cannot be undone.',
+  confirmDeleteProject: 'Delete “{name}” with all its charts, progress and yarn calculations? This cannot be undone.',
   storageProtected: 'Storage is protected: the browser will not clear your projects on its own.',
   storageUnprotected: 'The browser may clear your projects if the device runs low on space. Export backups regularly.',
 

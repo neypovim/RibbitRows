@@ -1,5 +1,17 @@
 import { density, measure, type Gauge, type Measures, type Shape } from './shapes'
 
+/**
+ * To be raised whenever the same inputs would give another result than before.
+ * New kinds of inputs also need a new version of the backup file.
+ */
+export const FORMULA_VERSION = 1
+
+/** How the formulas that a calculation was saved with compare with the ones of this app. */
+export function formulaAge(version: number): 'older' | 'current' | 'newer' {
+  if (version === FORMULA_VERSION) return 'current'
+  return version < FORMULA_VERSION ? 'older' : 'newer'
+}
+
 export const PATTERNS = ['plain', 'rib', 'cables', 'stranded'] as const
 export type Pattern = (typeof PATTERNS)[number]
 

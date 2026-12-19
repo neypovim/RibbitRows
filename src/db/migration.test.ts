@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeEach, expect, it } from 'vitest'
 import { db } from './db'
-import { changeProgress, readBundle } from './repository'
+import { addCalculation, changeProgress, readBundle } from './repository'
+import { EMPTY_FORM } from '../domain/calc/form'
 import { addStitch } from '../domain/progress/progress'
 
 /** The schemas as released. They must stay as they are. */
@@ -14,13 +15,15 @@ const V1 = {
   localState: 'projectId',
 }
 const V2 = { thumbnails: 'chartId' }
+const V3 = { cells: 'chartId, projectId' }
 
 beforeEach(() => db.delete())
 
-it.each([1, 2])('opens a version %i database without losing anything', async (version) => {
+it.each([1, 2, 3])('opens a version %i database without losing anything', async (version) => {
   const old = new Dexie('ribbit-rows')
   old.version(1).stores(V1)
-  if (version === 2) old.version(2).stores(V2)
+  if (version >= 2) old.version(2).stores(V2)
+  if (version >= 3) old.version(3).stores(V3)
   const crop = [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.9 }, { x: 0.1, y: 0.9 }]
   const chart = (id: string, projectId: string, order: number) => ({
     id, projectId, imageId: `image-${id}`, name: `Chart ${id}`, order, rows: 20, stitches: 10, crop,
@@ -38,6 +41,14 @@ it.each([1, 2])('opens a version %i database without losing anything', async (ve
     ],
     localState: [{ projectId: 'p1', lastExportedAt: 4, reminderSnoozedUntil: 9 }, { projectId: 'p2', lastExportedAt: null, reminderSnoozedUntil: 0 }],
   }
+  const cells = { chartId: 'c3', projectId: 'p2', palette: [{ id: 'a', name: 'Зелений', color: '#9bd36a' }], data: Uint8Array.from({ length: 200 }, (_, i) => i % 2) }
+  if (version === 3) {
+    const { imageId: _, crop: _crop, ...cellsChart } = chart('c3', 'p2', 0)
+    before.charts = [...before.charts!.map((c) => ({ ...c, source: 'image' })), { ...cellsChart, source: 'cells', cellRatio: 1.4, cellsRevision: 'r1' }]
+    before.progress!.push({ chartId: 'c3', kind: 'rows', completedRows: [1], currentRow: 2, stitchesDone: 7 })
+    before.cells = [cells]
+    before.thumbnails = [{ chartId: 'c3', sourceKey: 'r1 1.4', width: 1, height: 1 }]
+  }
   for (const [table, rows] of Object.entries(before)) await old.table(table).bulkAdd(rows)
   const bytes = Uint8Array.from({ length: 300 }, (_, i) => i % 256)
   for (const id of ['c1', 'c2'])
@@ -46,16 +57,19 @@ it.each([1, 2])('opens a version %i database without losing anything', async (ve
   old.close()
 
   await db.open()
-  expect(db.verno).toBe(3)
-  before.charts = before.charts!.map((c) => ({ ...c, source: 'image' }))
+  expect(db.verno).toBe(4)
+  if (version < 3) before.charts = before.charts!.map((c) => ({ ...c, source: 'image' }))
   for (const [table, rows] of Object.entries(before)) expect(await db.table(table).toArray(), table).toEqual(rows)
   const images = await db.images.toArray()
   expect(images).toHaveLength(2)
   for (const image of images) expect(new Uint8Array(await image.blob.arrayBuffer())).toEqual(bytes)
-  expect(await db.thumbnails.count()).toBe(0)
-  expect(await db.cells.count()).toBe(0)
+  expect(await db.thumbnails.count()).toBe(version === 3 ? 1 : 0)
+  expect(await db.cells.count()).toBe(version === 3 ? 1 : 0)
+  expect(await db.calculations.count()).toBe(0)
 
   // And it can still be used.
   await changeProgress('c1', addStitch)
   expect((await readBundle('p1')).progress.find((p) => p.chartId === 'c1')).toMatchObject({ completedRows: [1, 2, 5], stitchesDone: 5 })
+  const id = await addCalculation('p1', 'Yarn', EMPTY_FORM)
+  expect(await db.calculations.where('projectId').equals('p1').primaryKeys()).toEqual([id])
 })

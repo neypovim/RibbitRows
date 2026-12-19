@@ -1,6 +1,9 @@
+import type { CalculatorForm } from '../domain/calc/form'
+import { FORMULA_VERSION } from '../domain/calc/yarn'
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
-import type { CellsChart, Chart, ChartCells, ChartImage, Craft, ImageChart, Progress, Project } from '../domain/types'
+import { MAX_CALCULATION_NAME, type CellsChart, type Chart, type ChartCells, type ChartImage, type Craft, type ImageChart, type Progress, type Project, type SavedCalculation } from '../domain/types'
+import { removeDrafts } from '../platform/calculatorForms'
 import { db } from './db'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -33,20 +36,28 @@ export async function renameProject(id: string, name: string): Promise<void> {
 }
 
 export async function deleteProject(id: string): Promise<void> {
-  await db.transaction('rw', db.tables, () => removeAll(id))
+  const { calculationIds } = await db.transaction('rw', db.tables, () => removeAll(id))
+  removeDrafts(calculationIds)
 }
 
-/** Must run inside a transaction. Returns the ids of the removed charts. */
-async function removeAll(projectId: string): Promise<string[]> {
+interface Removed {
+  chartIds: string[]
+  calculationIds: string[]
+}
+
+/** Must run inside a transaction. The drafts of the calculations have to be removed after it has succeeded. */
+async function removeAll(projectId: string): Promise<Removed> {
   const chartIds = await db.charts.where('projectId').equals(projectId).primaryKeys()
   await db.progress.bulkDelete(chartIds)
   await db.thumbnails.bulkDelete(chartIds)
   await db.charts.where('projectId').equals(projectId).delete()
   await db.images.where('projectId').equals(projectId).delete()
   await db.cells.where('projectId').equals(projectId).delete()
+  const calculationIds = await db.calculations.where('projectId').equals(projectId).primaryKeys()
+  await db.calculations.bulkDelete(calculationIds)
   await db.localState.delete(projectId)
   await db.projects.delete(projectId)
-  return chartIds
+  return { chartIds, calculationIds }
 }
 
 export type NewChart = Omit<ImageChart, 'id' | 'projectId' | 'order' | 'source' | 'imageId'>
@@ -172,6 +183,71 @@ export async function changeProgress(
   })
 }
 
+/** Saves a new calculation at the end of the list of a project. Returns its id. */
+export async function addCalculation(projectId: string, name: string, inputs: CalculatorForm): Promise<string> {
+  const id = crypto.randomUUID()
+  await db.transaction('rw', db.projects, db.calculations, async () => {
+    if (!(await db.projects.get(projectId))) throw new Error('Project not found')
+    const existing = await db.calculations.where('projectId').equals(projectId).toArray()
+    const order = Math.max(-1, ...existing.map((c) => c.order)) + 1
+    await db.calculations.add({ id, projectId, name: calculationName(name), order, inputs, formulaVersion: FORMULA_VERSION, updatedAt: Date.now() })
+    await touch(projectId)
+  })
+  return id
+}
+
+function calculationName(name: string): string {
+  const trimmed = name.trim().slice(0, MAX_CALCULATION_NAME)
+  if (!trimmed) throw new Error('A calculation needs a name')
+  return trimmed
+}
+
+/** A new project with its first calculation: both are created, or neither. Returns the id of the calculation. */
+export async function createProjectWithCalculation(projectName: string, craft: Craft, name: string, inputs: CalculatorForm): Promise<string> {
+  return db.transaction('rw', db.tables, async () => {
+    const project = await createProject(projectName, craft)
+    return addCalculation(project.id, name, inputs)
+  })
+}
+
+async function changeCalculation(id: string, changes: Partial<Pick<SavedCalculation, 'name' | 'inputs' | 'formulaVersion'>>): Promise<void> {
+  await db.transaction('rw', db.projects, db.calculations, async () => {
+    const calculation = await db.calculations.get(id)
+    if (!calculation) throw new Error('Calculation not found')
+    await db.calculations.put({ ...calculation, ...changes, updatedAt: Date.now() })
+    await touch(calculation.projectId)
+  })
+}
+
+/** Saves changed inputs. They were calculated with the formulas of this app, whatever they were saved with before. */
+export async function updateCalculation(id: string, inputs: CalculatorForm): Promise<void> {
+  await changeCalculation(id, { inputs, formulaVersion: FORMULA_VERSION })
+  removeDrafts([id])
+}
+
+export const renameCalculation = (id: string, name: string): Promise<void> => changeCalculation(id, { name: calculationName(name) })
+
+/** Copies what is saved, without unsaved changes. Returns the id of the copy. */
+export async function duplicateCalculation(id: string, name: string): Promise<string> {
+  return db.transaction('rw', db.projects, db.calculations, async () => {
+    const original = await db.calculations.get(id)
+    if (!original) throw new Error('Calculation not found')
+    const copyId = await addCalculation(original.projectId, name, original.inputs)
+    await db.calculations.update(copyId, { formulaVersion: original.formulaVersion })
+    return copyId
+  })
+}
+
+export async function deleteCalculation(id: string): Promise<void> {
+  await db.transaction('rw', db.projects, db.calculations, async () => {
+    const calculation = await db.calculations.get(id)
+    if (!calculation) return
+    await db.calculations.delete(id)
+    await touch(calculation.projectId)
+  })
+  removeDrafts([id])
+}
+
 /** A consistent snapshot of everything that belongs to a project. */
 export async function readBundle(projectId: string): Promise<ProjectBundle> {
   return db.transaction('r', db.projects, db.charts, db.images, db.progress, db.cells, async () => {
@@ -201,15 +277,19 @@ export async function addBundle(bundle: ProjectBundle, exportedAt: number): Prom
 /**
  * Replaces a project with its imported version, or changes nothing if any step fails.
  * Refuses if the project has changed since the user compared the two versions.
+ * Returns the ids of the replaced charts.
  */
 export async function replaceBundle(bundle: ProjectBundle, exportedAt: number, expectedUpdatedAt: number): Promise<string[]> {
-  return db.transaction('rw', db.tables, async () => {
+  const { chartIds, calculationIds } = await db.transaction('rw', db.tables, async () => {
     const local = await db.projects.get(bundle.project.id)
     if (local?.updatedAt !== expectedUpdatedAt) throw new TransferError('changed')
     const removed = await removeAll(bundle.project.id)
     await addBundle(bundle, exportedAt)
     return removed
   })
+  // Unsaved changes belong to the replaced version, even if the imported one has the same id.
+  removeDrafts(calculationIds)
+  return chartIds
 }
 
 export async function markExported(projectId: string, exportedAt: number): Promise<void> {
