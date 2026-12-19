@@ -4,7 +4,7 @@ import { paths } from '../../app/router'
 import { db } from '../../db/db'
 import { changeProgress } from '../../db/repository'
 import { rowDirection, stitchAt } from '../../domain/grid/layout'
-import { cellAt, cropRect } from '../../domain/grid/mapping'
+import { cellAt, cropRect, gridTransform } from '../../domain/grid/mapping'
 import { addStitch, finishRow, isFinished, jumpTo, removeStitch } from '../../domain/progress/progress'
 import type { Chart, Craft, Point, Progress } from '../../domain/types'
 import { useI18n } from '../../i18n'
@@ -53,9 +53,9 @@ function Tracker({ chart, progress, craft, bitmap }: TrackerProps) {
   const [undoable, setUndoable] = useState(() => canUndo(chart.id))
   useWakeLock()
 
-  const crop = cropRect(chart.crop, bitmap)
-  const next = nextStitchCentre(progress, chart, crop)
-  const minScale = CELL_WIDTH / (crop.width / chart.stitches)
+  const grid = gridTransform(chart.crop, bitmap)
+  const next = nextStitchCentre(progress, chart, grid)
+  const minScale = CELL_WIDTH / (cropRect(chart.crop, bitmap).width / chart.stitches)
   const finished = isFinished(progress, chart)
 
   useEffect(() => canvas.current?.reveal(next), [next.x, next.y])
@@ -81,7 +81,7 @@ function Tracker({ chart, progress, craft, bitmap }: TrackerProps) {
     setUndoable(canUndo(chart.id))
   }
   const tap = (p: Point) => {
-    const cell = cellAt(p, chart, crop)
+    const cell = cellAt(p, chart, grid)
     if (cell) void change((current, c) => jumpTo(current, c, cell))
   }
 
@@ -100,7 +100,7 @@ function Tracker({ chart, progress, craft, bitmap }: TrackerProps) {
           bitmap={bitmap}
           label={t('chartCanvas')}
           start={{ point: next, minScale }}
-          draw={(ctx, view) => drawProgress(ctx, view, progress, chart, crop)}
+          draw={(ctx, view) => drawProgress(ctx, view, progress, chart, grid)}
           onTap={tap}
         />
         <div className="zoom-buttons">

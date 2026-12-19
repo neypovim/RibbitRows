@@ -1,3 +1,4 @@
+import { isValidQuad } from '../grid/quad'
 import type { Chart, ChartImage, Point, Progress, Project, Quad } from '../types'
 import { MAX_GRID } from '../types'
 
@@ -86,7 +87,7 @@ function parseCrop(v: unknown): Quad {
     return { x, y }
   })
   check(points.length === 4, 'crop')
-  for (const axis of ['x', 'y'] as const) check(new Set(points.map((p) => p[axis])).size > 1, 'crop')
+  check(isValidQuad(points as Quad), 'crop')
   return points as Quad
 }
 

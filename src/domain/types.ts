@@ -14,7 +14,7 @@ export interface Point {
   y: number
 }
 
-/** Top-left, top-right, bottom-right, bottom-left. Stage 1 only produces rectangles. */
+/** Top-left, top-right, bottom-right, bottom-left. A rectangle, or any convex shape for photos. */
 export type Quad = [Point, Point, Point, Point]
 
 /** How rows and stitches are numbered and worked. Rows and stitches are 1-based. */

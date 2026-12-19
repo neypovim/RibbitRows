@@ -77,6 +77,7 @@ describe('export and import', () => {
       [{ ...good, schemaVersion: 2 }, 'newer'],
       [{ ...good, images: [] }, 'invalid'],
       [{ ...good, progress: [] }, 'invalid'],
+      [{ ...good, charts: [{ ...good.charts[0], crop: [...good.charts[0].crop].reverse() }, good.charts[1]] }, 'invalid'],
       [{ ...good, charts: [{ ...good.charts[0], rows: 0 }, good.charts[1]] }, 'invalid'],
       [{ ...good, images: good.images.map((i: object) => ({ ...i, mimeType: 'image/svg+xml' })) }, 'invalid'],
     ]

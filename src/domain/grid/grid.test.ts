@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GridLayout } from '../types'
 import { columnToStitch, lineToRow, rowDirection, rowToLine, stitchAt, stitchToColumn, workIndex } from './layout'
-import { cellAt, cropRect, rectToQuad, screenToImage, zoomAt } from './mapping'
+import { cellAt, cropRect, gridTransform, rectToQuad, screenToImage, zoomAt } from './mapping'
 
 /** Numbered like a flat-knitted chart: from the bottom right, changing direction every row. */
 const flat: GridLayout = {
@@ -63,26 +63,27 @@ describe('row direction', () => {
 describe('tap-to-cell mapping', () => {
   // 1.4:1 cells: 28 x 20 px, with the grid starting at (80, 120).
   const crop = { x: 80, y: 120, width: 72 * 28, height: 106 * 20 }
+  const grid = gridTransform(rectToQuad(crop), { width: 1, height: 1 })
 
   it('finds the corner cells', () => {
-    expect(cellAt({ x: 81, y: 121 }, flat, crop)).toEqual({ row: 106, stitch: 72 })
-    expect(cellAt({ x: 80 + crop.width - 1, y: 120 + crop.height - 1 }, flat, crop)).toEqual({ row: 1, stitch: 1 })
+    expect(cellAt({ x: 81, y: 121 }, flat, grid)).toEqual({ row: 106, stitch: 72 })
+    expect(cellAt({ x: 80 + crop.width - 1, y: 120 + crop.height - 1 }, flat, grid)).toEqual({ row: 1, stitch: 1 })
   })
 
   it('counts rows from the top when the chart does', () => {
-    expect(cellAt({ x: 81, y: 121 }, { ...flat, firstRowEdge: 'top' }, crop)).toEqual({ row: 1, stitch: 72 })
+    expect(cellAt({ x: 81, y: 121 }, { ...flat, firstRowEdge: 'top' }, grid)).toEqual({ row: 1, stitch: 72 })
   })
 
   it('assigns a shared border to the cell after it', () => {
-    expect(cellAt({ x: 80 + 27.9, y: 121 }, flat, crop)?.stitch).toBe(72)
-    expect(cellAt({ x: 80 + 28, y: 121 }, flat, crop)?.stitch).toBe(71)
-    expect(cellAt({ x: 81, y: 120 + 20 }, flat, crop)?.row).toBe(105)
+    expect(cellAt({ x: 80 + 27.9, y: 121 }, flat, grid)?.stitch).toBe(72)
+    expect(cellAt({ x: 80 + 28, y: 121 }, flat, grid)?.stitch).toBe(71)
+    expect(cellAt({ x: 81, y: 120 + 20 }, flat, grid)?.row).toBe(105)
   })
 
   it('ignores taps outside the crop', () => {
     const { x, y, width, height } = crop
     for (const p of [{ x: x - 1, y: y + 5 }, { x: x + 5, y: y - 1 }, { x: x + width, y: y + 5 }, { x: x + 5, y: y + height }])
-      expect(cellAt(p, flat, crop)).toBeNull()
+      expect(cellAt(p, flat, grid)).toBeNull()
   })
 
   it('maps every cell centre back to itself through zoom and pan', () => {
@@ -91,7 +92,7 @@ describe('tap-to-cell mapping', () => {
       for (let column = 0; column < 72; column += 5) {
         const image = { x: 80 + (column + 0.5) * 28, y: 120 + (line + 0.5) * 20 }
         const screen = { x: image.x * view.scale + view.x, y: image.y * view.scale + view.y }
-        expect(cellAt(screenToImage(screen, view), flat, crop)).toEqual({ row: 106 - line, stitch: 72 - column })
+        expect(cellAt(screenToImage(screen, view), flat, grid)).toEqual({ row: 106 - line, stitch: 72 - column })
       }
   })
 

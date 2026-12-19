@@ -1,26 +1,27 @@
 import { rowToLine, stitchAt, stitchToColumn } from '../../domain/grid/layout'
-import type { Rect, View } from '../../domain/grid/mapping'
+import type { GridTransform, View } from '../../domain/grid/mapping'
 import { isFinished } from '../../domain/progress/progress'
 import type { Chart, Point, Progress } from '../../domain/types'
 
 const DONE = '#ffffffb8'
 
 /** Centre of the next stitch to work, in image pixels. */
-export function nextStitchCentre(p: Progress, chart: Chart, crop: Rect): Point {
+export function nextStitchCentre(p: Progress, chart: Chart, grid: GridTransform): Point {
   const n = Math.min(p.stitchesDone + 1, chart.stitches)
   const column = stitchToColumn(chart, stitchAt(chart, p.currentRow, n))
-  return {
-    x: crop.x + ((column + 0.5) * crop.width) / chart.stitches,
-    y: crop.y + ((rowToLine(chart, p.currentRow) + 0.5) * crop.height) / chart.rows,
-  }
+  return grid.toImage((column + 0.5) / chart.stitches, (rowToLine(chart, p.currentRow) + 0.5) / chart.rows)
 }
 
-export function drawProgress(ctx: CanvasRenderingContext2D, view: View, p: Progress, chart: Chart, crop: Rect): void {
-  const x = crop.x * view.scale + view.x
-  const y = crop.y * view.scale + view.y
-  const width = crop.width * view.scale
-  const cellWidth = width / chart.stitches
-  const cellHeight = (crop.height * view.scale) / chart.rows
+export function drawProgress(ctx: CanvasRenderingContext2D, view: View, p: Progress, chart: Chart, grid: GridTransform): void {
+  /** Outlines a block of cells, from one column and line up to another. */
+  const block = (column: number, line: number, endColumn: number, endLine: number) => {
+    ctx.beginPath()
+    for (const [c, l] of [[column, line], [endColumn, line], [endColumn, endLine], [column, endLine]] as const) {
+      const point = grid.toImage(c / chart.stitches, l / chart.rows)
+      ctx.lineTo(point.x * view.scale + view.x, point.y * view.scale + view.y)
+    }
+    ctx.closePath()
+  }
 
   // Neighbouring rows are filled as one block, so no seams show between them.
   ctx.fillStyle = DONE
@@ -28,28 +29,32 @@ export function drawProgress(ctx: CanvasRenderingContext2D, view: View, p: Progr
   for (let i = 0; i < lines.length; ) {
     let end = i + 1
     while (end < lines.length && lines[end] === lines[end - 1]! + 1) end++
-    ctx.fillRect(x, y + lines[i]! * cellHeight, width, (end - i) * cellHeight)
+    block(0, lines[i]!, chart.stitches, lines[end - 1]! + 1)
+    ctx.fill()
     i = end
   }
   if (isFinished(p, chart)) return
 
-  const top = y + rowToLine(chart, p.currentRow) * cellHeight
+  const line = rowToLine(chart, p.currentRow)
   if (p.stitchesDone > 0) {
     const a = stitchToColumn(chart, stitchAt(chart, p.currentRow, 1))
     const b = stitchToColumn(chart, stitchAt(chart, p.currentRow, p.stitchesDone))
-    ctx.fillRect(x + Math.min(a, b) * cellWidth, top, (Math.abs(a - b) + 1) * cellWidth, cellHeight)
+    block(Math.min(a, b), line, Math.max(a, b) + 1, line + 1)
+    ctx.fill()
   }
 
   // White under a colour stays visible on both dark and light charts.
-  const outline = (left: number, w: number, colour: string, line: number) => {
+  const outline = (colour: string, width: number) => {
     ctx.strokeStyle = '#fff'
-    ctx.lineWidth = line + 2
-    ctx.strokeRect(left, top, w, cellHeight)
+    ctx.lineWidth = width + 2
+    ctx.stroke()
     ctx.strokeStyle = colour
-    ctx.lineWidth = line
-    ctx.strokeRect(left, top, w, cellHeight)
+    ctx.lineWidth = width
+    ctx.stroke()
   }
-  outline(x, width, '#0057d9', 2)
+  block(0, line, chart.stitches, line + 1)
+  outline('#0057d9', 2)
   const next = stitchToColumn(chart, stitchAt(chart, p.currentRow, p.stitchesDone + 1))
-  outline(x + next * cellWidth, cellWidth, '#d6006c', 3)
+  block(next, line, next + 1, line + 1)
+  outline('#d6006c', 3)
 }
