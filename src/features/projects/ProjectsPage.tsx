@@ -1,22 +1,46 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { goTo, paths } from '../../app/router'
 import { db } from '../../db/db'
 import { createProject } from '../../db/repository'
+import type { ChartState } from '../../domain/progress/summary'
 import type { Craft } from '../../domain/types'
-import { useI18n, type Language } from '../../i18n'
+import { useI18n, type Language, type MessageKey } from '../../i18n'
 import { isPersisted, requestPersistence } from '../../platform/storage'
+import { Frog } from '../../ui/Frog'
+import { Icon } from '../../ui/Icon'
 import { useNotify } from '../../ui/Notice'
 import { BackupReminder } from '../backup/BackupReminder'
 import { ImportButton } from '../backup/ImportButton'
+import { ProjectCard } from './ProjectCard'
+import './projects.css'
+
+const CRAFTS: Craft[] = ['knitting', 'embroidery']
+
+async function loadProjects() {
+  const projects = await db.projects.orderBy('updatedAt').reverse().toArray()
+  const charts = await db.charts.toArray()
+  const progress = new Map((await db.progress.toArray()).map((p) => [p.chartId, p]))
+  return projects.map((project) => ({
+    project,
+    states: charts
+      .filter((c) => c.projectId === project.id)
+      .sort((a, b) => a.order - b.order)
+      .flatMap((chart): ChartState[] => {
+        const p = progress.get(chart.id)
+        return p ? [{ chart, progress: p }] : []
+      }),
+  }))
+}
 
 export function ProjectsPage() {
-  const { t, language, setLanguage, formatDate } = useI18n()
+  const { t, language, setLanguage } = useI18n()
   const notify = useNotify()
-  const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray())
+  const projects = useLiveQuery(loadProjects)
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [name, setName] = useState('')
   const [craft, setCraft] = useState<Craft>('knitting')
+  const nameInput = useRef<HTMLInputElement>(null)
 
   const checkStorage = () => void isPersisted().then(setPersisted)
   useEffect(checkStorage, [])
@@ -33,49 +57,65 @@ export function ProjectsPage() {
       notify(t('saveFailed'))
     }
   }
+  const count = (n: number) => t(`projectCount_${new Intl.PluralRules(language).select(n)}` as MessageKey, { n })
 
   return (
-    <main className="page">
-      <div className="bar">
-        <h1>Ribbit Rows</h1>
-        <select aria-label={t('language')} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-          <option value="uk">Українська</option>
-          <option value="en">English</option>
-        </select>
-      </div>
-      <BackupReminder />
-
-      <h2>{t('projects')}</h2>
-      {projects?.length === 0 && <p className="muted">{t('noProjects')}</p>}
-      {projects?.map((p) => (
-        <article key={p.id} className="card">
-          <a href={paths.project(p.id)}>{p.name}</a>
-          <p className="muted">{t(p.craft)} · {formatDate(p.updatedAt)}</p>
-        </article>
-      ))}
-
-      <form className="card" onSubmit={create}>
-        <h2>{t('newProject')}</h2>
-        <div className="fields">
-          <label className="field">
-            {t('projectName')}
-            <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="field">
-            {t('craft')}
-            <select value={craft} onChange={(e) => setCraft(e.target.value as Craft)}>
-              <option value="knitting">{t('knitting')}</option>
-              <option value="embroidery">{t('embroidery')}</option>
+    <main>
+      <header className="hero">
+        <svg className="hero-rings" viewBox="0 0 440 440" aria-hidden="true">
+          {[70, 120, 170, 218].map((r) => <circle key={r} cx="220" cy="220" r={r} />)}
+        </svg>
+        <div className="projects-inner">
+          <div className="hero-top">
+            <Frog size={44} />
+            <h1>Ribbit Rows</h1>
+            <select aria-label={t('language')} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+              <option value="uk">Українська</option>
+              <option value="en">English</option>
             </select>
-          </label>
+          </div>
+          <div className="hero-main">
+            <div>
+              <h2>{t('projects')}</h2>
+              <p>{projects && `${count(projects.length)} · `}{t('onlyHere')}</p>
+            </div>
+            <div className="hero-actions">
+              <ImportButton onImported={checkStorage} />
+              <button className="primary" onClick={() => nameInput.current?.focus()}><Icon name="plus" />{t('newProject')}</button>
+            </div>
+          </div>
         </div>
-        <button className="primary" disabled={!name.trim()}>{t('create')}</button>
-      </form>
+      </header>
 
-      <ImportButton onImported={checkStorage} />
-      {projects && projects.length > 0 && persisted !== null && (
-        <p className="muted">{t(persisted ? 'storageProtected' : 'storageUnprotected')}</p>
-      )}
+      <div className="projects-inner projects-body">
+        <div className="reminders"><BackupReminder /></div>
+        {projects?.length === 0 && <p className="card">{t('noProjects')}</p>}
+        <div className="project-grid">
+          {projects?.map(({ project, states }) => <ProjectCard key={project.id} project={project} states={states} />)}
+
+          <form className="new-project" onSubmit={create}>
+            <h3>{t('newProject')}</h3>
+            <label className="field">
+              {t('projectName')}
+              <input ref={nameInput} value={name} maxLength={100} placeholder={t('projectNameExample')} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <fieldset className="segments">
+              <legend>{t('craft')}</legend>
+              {CRAFTS.map((c) => (
+                <label key={c}>
+                  <input type="radio" name="craft" checked={craft === c} onChange={() => setCraft(c)} />
+                  {t(c)}
+                </label>
+              ))}
+            </fieldset>
+            <button className="primary" disabled={!name.trim()}>{t('create')}</button>
+          </form>
+        </div>
+
+        {projects && projects.length > 0 && persisted !== null && (
+          <p className="storage"><Icon name={persisted ? 'shield' : 'clock'} size={18} />{t(persisted ? 'storageProtected' : 'storageUnprotected')}</p>
+        )}
+      </div>
     </main>
   )
 }

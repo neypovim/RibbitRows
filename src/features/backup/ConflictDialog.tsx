@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { ImportConflict } from '../../db/transfer'
 import { useI18n } from '../../i18n'
 
@@ -30,7 +31,8 @@ export function ConflictDialog({ conflict, busy, onChoose }: Props) {
     </div>
   )
 
-  return (
+  // Outside the page, so it does not pick up the styles of the place that opened it.
+  return createPortal(
     <dialog
       ref={dialog}
       aria-labelledby="conflict-title"
@@ -47,6 +49,7 @@ export function ConflictDialog({ conflict, busy, onChoose }: Props) {
       <button disabled={busy} onClick={() => onChoose('both')}>{t('keepBoth')}</button>
       <button className="danger" disabled={busy} onClick={() => onChoose('imported')}>{t('takeImported')}</button>
       <p className="muted">{t('takeImportedHint')}</p>
-    </dialog>
+    </dialog>,
+    document.body,
   )
 }

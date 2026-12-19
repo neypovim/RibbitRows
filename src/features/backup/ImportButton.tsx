@@ -3,6 +3,7 @@ import { importProject, keepBoth, takeImported, type ImportConflict } from '../.
 import { TransferError } from '../../domain/transfer/format'
 import { useI18n, type MessageKey } from '../../i18n'
 import { requestPersistence } from '../../platform/storage'
+import { Icon } from '../../ui/Icon'
 import { useNotify } from '../../ui/Notice'
 import { clearHistory } from '../tracker/undo'
 import { ConflictDialog, type ConflictChoice } from './ConflictDialog'
@@ -66,7 +67,7 @@ export function ImportButton({ onImported }: { onImported: () => void }) {
 
   return (
     <>
-      <button disabled={busy} onClick={() => input.current?.click()}>{t('importProject')}</button>
+      <button className="outline" disabled={busy} onClick={() => input.current?.click()}><Icon name="download" />{t('importProject')}</button>
       <input
         ref={input}
         hidden

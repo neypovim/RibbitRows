@@ -1,0 +1,28 @@
+.icon { flex: none; }
+
+.frog { display: block; }
+.frog-tile { fill: var(--frog-tile, var(--hero)); }
+.frog-skin { fill: var(--frog, var(--lime)); }
+.frog-eye { fill: var(--card); }
+.frog-pupil { fill: var(--ink); }
+.frog-mouth { fill: none; stroke: var(--ink); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+
+.progress-line {
+  --frog-size: 28px;
+  --at: calc(var(--fraction) * (100% - var(--frog-size)));
+  position: relative;
+  height: var(--frog-size);
+}
+.progress-line::before, .progress-line::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 2px);
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+}
+.progress-line::before { right: 0; background: repeating-linear-gradient(to left, var(--line-rest, var(--dash)) 0 12px, transparent 12px 22px); }
+.progress-line::after { width: calc(var(--at) + var(--frog-size) / 2); background: var(--line-done, var(--hero)); transition: width 200ms; }
+.progress-line.finished::before { display: none; }
+.progress-line.finished::after { width: 100%; }
+.progress-frog { position: absolute; z-index: 1; top: 0; left: var(--at); transition: left 200ms; }

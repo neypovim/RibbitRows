@@ -4,6 +4,7 @@ import { db } from '../../db/db'
 import { snoozeReminder } from '../../db/repository'
 import { needsBackup } from '../../domain/transfer/reminder'
 import { useI18n } from '../../i18n'
+import { Icon } from '../../ui/Icon'
 
 export function BackupReminder() {
   const { t } = useI18n()
@@ -17,10 +18,11 @@ export function BackupReminder() {
   })
 
   return due?.map((project) => (
-    <section key={project.id} className="card" role="status">
-      <p>{t('reminder', { name: project.name })}</p>
-      <div className="bar">
-        <a className="button" href={paths.project(project.id)}>{t('backup')}</a>
+    <section key={project.id} className="reminder" role="status">
+      <Icon name="clock" size={26} />
+      <p><strong>{t('reminder', { name: project.name })}</strong> {t('reminderHint')}</p>
+      <div>
+        <a className="button" href={paths.project(project.id)}>{t('exportProject')}</a>
         <button onClick={() => void snoozeReminder(project.id)}>{t('remindLater')}</button>
       </div>
     </section>

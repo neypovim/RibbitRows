@@ -164,6 +164,10 @@ test('offers three ways to resolve an import conflict', async ({ page }, info) =
   await expect(dialog.locator('.version').first()).toContainText('Newer')
   await expect(dialog.locator('.version').first()).toContainText('Completed rows: 2')
   await expect(dialog.locator('.version').last()).toContainText('Completed rows: 1')
+  // The dialog has its own look, not that of the header it is opened from.
+  const size = (selector: string) => dialog.locator(selector).evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
+  expect(await size('h2')).toBeLessThan(24)
+  expect(await dialog.locator('.muted').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(76, 93, 79)')
   await page.screenshot({ path: info.outputPath('conflict.png') })
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()

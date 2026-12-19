@@ -1,5 +1,5 @@
 import type { GridLayout, RowProgress } from '../types'
-import { workIndex } from '../grid/layout'
+import { stitchAt, workIndex } from '../grid/layout'
 import type { CellRef } from '../grid/mapping'
 
 export function initialProgress(chartId: string): RowProgress {
@@ -20,6 +20,11 @@ function nextIncomplete(rows: number, completed: number[], row: number): number 
 
 export function isFinished(p: RowProgress, g: GridLayout): boolean {
   return p.completedRows.length >= g.rows
+}
+
+/** Number of the next stitch to work. On a finished chart, the last one worked. */
+export function nextStitch(p: RowProgress, g: GridLayout): number {
+  return stitchAt(g, p.currentRow, Math.min(p.stitchesDone + 1, g.stitches))
 }
 
 /** Completes the current row and moves on. On a finished chart this does nothing. */
