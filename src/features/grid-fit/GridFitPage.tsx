@@ -11,7 +11,7 @@ import { guessKind, prepareImage, type ImageKind } from '../../platform/images'
 import { useNotify } from '../../ui/Notice'
 import { useBitmap } from '../../ui/useBitmap'
 import { clearHistory } from '../tracker/undo'
-import { CropCanvas } from './CropCanvas'
+import { GridAdjuster } from './GridAdjuster'
 
 export function NewChartPage({ projectId }: { projectId: string }) {
   const { t } = useI18n()
@@ -192,18 +192,16 @@ function GridForm({ projectId, craft, existing }: FormProps) {
             {t('storedSize', { size: formatSize(image.blob.size), width: image.width, height: image.height })}
           </p>
           <p>{t('cropHint')}</p>
-          <div className="crop-area">
-            <CropCanvas
-              bitmap={bitmap}
-              crop={form.crop}
-              rows={gridValid ? rows : 0}
-              stitches={gridValid ? stitches : 0}
-              firstRowEdge={form.firstRowEdge}
-              stitchNumberingSide={form.stitchNumberingSide}
-              label={t('cropCanvas')}
-              onChange={(crop) => set({ crop })}
-            />
-          </div>
+          <GridAdjuster
+            bitmap={bitmap}
+            crop={form.crop}
+            rows={gridValid ? rows : 0}
+            stitches={gridValid ? stitches : 0}
+            firstRowEdge={form.firstRowEdge}
+            stitchNumberingSide={form.stitchNumberingSide}
+            t={t}
+            onChange={(crop) => set({ crop })}
+          />
 
           <label className="field">
             {t('chartName')}

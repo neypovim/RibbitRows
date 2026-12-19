@@ -36,3 +36,19 @@ it('does not tap after a pinch or a long press', () => {
   g.up(3, 900)
   expect(handlers.onTap).not.toHaveBeenCalled()
 })
+
+it('ends a grabbed drag once, on release or when a second finger starts a pinch', () => {
+  const grab = { ...handlers, onGrab: () => true, onGrabMove: vi.fn(), onGrabEnd: vi.fn() }
+  g = new Gestures(grab)
+  g.down(1, { x: 0, y: 0 }, 0, true)
+  g.move(1, { x: 2, y: 0 })
+  g.up(1, 100)
+  expect(grab.onGrabMove).toHaveBeenCalledWith({ x: 2, y: 0 })
+  expect(grab.onGrabEnd).toHaveBeenCalledTimes(1)
+  g.down(1, { x: 0, y: 0 }, 200, true)
+  g.down(2, { x: 50, y: 0 }, 210, true)
+  g.up(2, 300)
+  g.up(1, 310)
+  expect(grab.onGrabEnd).toHaveBeenCalledTimes(2)
+  expect(handlers.onTap).not.toHaveBeenCalled()
+})

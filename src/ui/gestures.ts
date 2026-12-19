@@ -7,6 +7,7 @@ export interface GestureHandlers {
   /** Return true to take over the drag, for example on a crop handle. */
   onGrab?(p: Point): boolean
   onGrabMove?(p: Point): void
+  onGrabEnd?(): void
 }
 
 const LONG_PRESS = 600
@@ -23,6 +24,7 @@ export class Gestures {
     if (this.pointers.size >= 2) return
     this.pointers.set(id, p)
     if (this.pointers.size === 2) {
+      if (this.mode === 'grab') this.handlers.onGrabEnd?.()
       this.mode = 'pinch'
       return
     }
@@ -56,12 +58,15 @@ export class Gestures {
   up(id: number, time: number): void {
     if (!this.pointers.delete(id)) return
     if (this.mode === 'pending' && this.start && time - this.start.time < LONG_PRESS) this.handlers.onTap(this.start.p)
+    if (this.mode === 'grab') this.handlers.onGrabEnd?.()
     // Lifting one finger of a pinch continues as a pan, never as a tap.
     this.mode = this.pointers.size > 0 ? 'pan' : 'idle'
   }
 
   cancel(id: number): void {
-    if (this.pointers.delete(id)) this.mode = this.pointers.size > 0 ? 'pan' : 'idle'
+    if (!this.pointers.delete(id)) return
+    if (this.mode === 'grab') this.handlers.onGrabEnd?.()
+    this.mode = this.pointers.size > 0 ? 'pan' : 'idle'
   }
 
   private pinch(): { centre: Point; distance: number } {

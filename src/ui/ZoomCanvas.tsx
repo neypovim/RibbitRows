@@ -12,17 +12,22 @@ export interface ZoomCanvasHandle {
   reveal(p: Point): void
 }
 
+export interface Drag {
+  move(image: Point): void
+  end(): void
+}
+
 interface Props {
   ref?: Ref<ZoomCanvasHandle>
   bitmap: ImageBitmap
   label: string
   /** Draws over the image, in screen pixels. */
-  draw: (ctx: CanvasRenderingContext2D, view: View) => void
+  draw: (ctx: CanvasRenderingContext2D, view: View, size: Size) => void
   /** Where to start. Shows the whole image if not set. */
   start?: { point: Point; minScale: number }
   onTap?: (image: Point) => void
-  /** Returns a drag handler if something draggable is under the pointer. */
-  onGrab?: (screen: Point, view: View) => ((image: Point) => void) | null
+  /** Starts a drag if something draggable is under the pointer. */
+  onGrab?: (screen: Point, view: View, size: Size) => Drag | null
 }
 
 const PADDING = 20
@@ -52,7 +57,7 @@ export function ZoomCanvas({ ref, bitmap, label, draw, start, onTap, onGrab }: P
     // Sharp cells when zoomed in, smooth when zoomed out.
     ctx.imageSmoothingEnabled = v.scale * ratio < 2
     if (image.width > 0) ctx.drawImage(image, v.x, v.y, image.width * v.scale, image.height * v.scale)
-    overlay(ctx, v)
+    overlay(ctx, v, size.current)
   }
   const schedule = () => {
     if (!frame.current) frame.current = requestAnimationFrame(render)
@@ -127,16 +132,20 @@ export function ZoomCanvas({ ref, bitmap, label, draw, start, onTap, onGrab }: P
     })
     observer.observe(canvas)
 
-    let drag: ((image: Point) => void) | null = null
+    let drag: Drag | null = null
     const gestures = new Gestures({
       onTap: (p) => view.current && latest.current.onTap?.(screenToImage(p, view.current)),
       onPan: (dx, dy) => view.current && setView({ ...view.current, x: view.current.x + dx, y: view.current.y + dy }),
       onPinch: zoom,
       onGrab: (p) => {
-        drag = view.current ? (latest.current.onGrab?.(p, view.current) ?? null) : null
+        drag = view.current ? (latest.current.onGrab?.(p, view.current, size.current) ?? null) : null
         return drag !== null
       },
-      onGrabMove: (p) => view.current && drag?.(screenToImage(p, view.current)),
+      onGrabMove: (p) => view.current && drag?.move(screenToImage(p, view.current)),
+      onGrabEnd: () => {
+        drag?.end()
+        drag = null
+      },
     })
     const at = (e: MouseEvent): Point => {
       const box = canvas.getBoundingClientRect()
