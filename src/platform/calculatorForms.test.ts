@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { EMPTY_FORM, type CalculatorForm } from './form'
-import { loadForm, parseForm, saveForm, serializeForm } from './savedForm'
+import { EMPTY_FORM, type CalculatorForm } from '../domain/calc/form'
+import { loadForm, parseForm, saveForm, serializeForm } from './calculatorForms'
 
 const form: CalculatorForm = {
   yarn: { grams: '50', meters: '100' },

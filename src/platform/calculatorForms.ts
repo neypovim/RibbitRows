@@ -1,12 +1,11 @@
-import { PATTERNS } from '../../domain/calc/yarn'
-import { EMPTY_FORM, MAX_PIECES, type CalculatorForm, type PieceForm } from './form'
+import { EMPTY_FORM, MAX_PIECES, type CalculatorForm, type PieceForm } from '../domain/calc/form'
+import { KINDS } from '../domain/calc/shapes'
+import { PATTERNS } from '../domain/calc/yarn'
 
 /** Belongs to this device, so it is kept out of the projects and their backups. */
 const STORAGE_KEY = 'yarn-calculator'
 /** To be raised when the form changes in a way that old inputs do not fit. */
 const VERSION = 1
-
-const KINDS = ['rectangle', 'trapezoid', 'tube'] as const
 
 type Fields = Record<string, unknown>
 const fields = (value: unknown): Fields => (typeof value === 'object' && value !== null ? (value as Fields) : {})

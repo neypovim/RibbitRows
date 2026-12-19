@@ -1,7 +1,9 @@
+export const KINDS = ['rectangle', 'tube', 'trapezoid'] as const
+
 /** All sizes are in centimetres. */
 export interface Shape {
   /** A tube is knitted in the round. A tapered tube, like a sleeve, is a trapezoid. */
-  kind: 'rectangle' | 'trapezoid' | 'tube'
+  kind: (typeof KINDS)[number]
   /** At the cast-on edge. For a tube, the way around it. */
   width: number
   /** The width at the other end. Only for a trapezoid, and 0 for a point. */

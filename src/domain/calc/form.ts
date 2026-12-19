@@ -1,9 +1,9 @@
-import { measure, type Measures, type Shape } from '../../domain/calc/shapes'
+import { measure, type Measures, type Shape } from './shapes'
 import {
   calculate, calculatePiece, isPlausible, swatchRatio,
   type Calculation, type Pattern, type Piece, type PieceResult, type Result,
-} from '../../domain/calc/yarn'
-import { parseDecimal } from '../../i18n/decimal'
+} from './yarn'
+import { parseDecimal } from '../decimal'
 
 /** Everything as typed, so that half a number is not lost. */
 export interface PieceForm {

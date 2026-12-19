@@ -1,8 +1,9 @@
+import { KINDS } from '../../domain/calc/shapes'
 import { FACTORS, PATTERNS, type Pattern } from '../../domain/calc/yarn'
 import { useI18n } from '../../i18n'
-import { parseDecimal } from '../../i18n/decimal'
+import { parseDecimal } from '../../domain/decimal'
 import { DecimalField, SelectField } from './fields'
-import { hasFactor, type Evaluation, type PieceForm } from './form'
+import { hasFactor, type Evaluation, type PieceForm } from '../../domain/calc/form'
 
 interface Props {
   piece: PieceForm
@@ -15,8 +16,6 @@ interface Props {
   onCopy: () => void
   onDelete: () => void
 }
-
-const KINDS = ['rectangle', 'tube', 'trapezoid'] as const
 
 export function PieceCard({ piece, evaluated: { measures, result }, swatch, open, onToggle, onChange, onCopy, onDelete }: Props) {
   const { t, language } = useI18n()

@@ -1,4 +1,4 @@
-import { isWrong } from './form'
+import { isWrong } from '../../domain/calc/form'
 
 interface DecimalProps {
   label: string

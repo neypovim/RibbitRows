@@ -5,9 +5,9 @@ import { FACTORS, PATTERNS, type Purchase } from '../../domain/calc/yarn'
 import { useI18n } from '../../i18n'
 import './calculators.css'
 import { DecimalField, SelectField } from './fields'
-import { EMPTY_FORM, evaluate, MAX_PIECES, type CalculatorForm, type Evaluation, type PieceForm } from './form'
+import { EMPTY_FORM, evaluate, MAX_PIECES, type CalculatorForm, type Evaluation, type PieceForm } from '../../domain/calc/form'
 import { PieceCard } from './PieceCard'
-import { loadForm, saveForm } from './savedForm'
+import { loadForm, saveForm } from '../../platform/calculatorForms'
 import { TemplatePanel } from './TemplatePanel'
 
 export function YarnCalculatorPage() {

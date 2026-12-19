@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { EASE, HANDS, HEADS, MEN, middle, WOMEN, type Fit } from '../../domain/calc/sizes'
 import { hat, mittens, scarf, sweater, type PieceDraft } from '../../domain/calc/templates'
 import { useI18n } from '../../i18n'
-import { parseDecimal } from '../../i18n/decimal'
+import { parseDecimal } from '../../domain/decimal'
 import { DecimalField, SelectField } from './fields'
-import { isWrong } from './form'
+import { isWrong } from '../../domain/calc/form'
 
 const TEMPLATES = ['sweater', 'hat', 'mittens', 'scarf'] as const
 type Template = (typeof TEMPLATES)[number]

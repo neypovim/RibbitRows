@@ -10,7 +10,7 @@ import { defaultRatio, fitsLimits, gaugeRatio, MIN_CELLS_SIDE, rowsFor, startSiz
 import type { Pixels } from '../../domain/grid/warp'
 import { DEFAULT_LAYOUT, MAX_CELLS, MAX_CELLS_SIDE, type Craft, type Project } from '../../domain/types'
 import { useI18n } from '../../i18n'
-import { parseDecimal } from '../../i18n/decimal'
+import { parseDecimal } from '../../domain/decimal'
 import { readPixels } from '../../platform/pixels'
 import { requestPersistence } from '../../platform/storage'
 import { cellsPicture } from '../../ui/cellsPicture'
