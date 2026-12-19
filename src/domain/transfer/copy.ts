@@ -1,0 +1,18 @@
+import type { ProjectBundle } from './format'
+
+/** The same project under new ids, so it can live next to the original. */
+export function copyBundle(bundle: ProjectBundle, name: string): ProjectBundle {
+  const projectId = crypto.randomUUID()
+  const ids = new Map([...bundle.charts, ...bundle.images].map(({ id }) => [id, crypto.randomUUID() as string]))
+  const newId = (id: string) => {
+    const value = ids.get(id)
+    if (!value) throw new Error(`Unknown id ${id}`)
+    return value
+  }
+  return {
+    project: { ...bundle.project, id: projectId, name },
+    charts: bundle.charts.map((c) => ({ ...c, id: newId(c.id), projectId, imageId: newId(c.imageId) })),
+    images: bundle.images.map((i) => ({ ...i, id: newId(i.id), projectId })),
+    progress: bundle.progress.map((p) => ({ ...p, chartId: newId(p.chartId) })),
+  }
+}

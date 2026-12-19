@@ -1,14 +1,17 @@
 import { useRef, useState } from 'react'
-import { importProject } from '../../db/transfer'
+import { importProject, keepBoth, takeImported, type ImportConflict } from '../../db/transfer'
 import { TransferError } from '../../domain/transfer/format'
 import { useI18n, type MessageKey } from '../../i18n'
 import { requestPersistence } from '../../platform/storage'
 import { useNotify } from '../../ui/Notice'
+import { clearHistory } from '../tracker/undo'
+import { ConflictDialog, type ConflictChoice } from './ConflictDialog'
 
 const messages: Record<TransferError['code'], MessageKey> = {
   invalid: 'importInvalid',
   newer: 'importNewer',
   exists: 'importExists',
+  changed: 'importChanged',
 }
 
 export function ImportButton({ onImported }: { onImported: () => void }) {
@@ -16,17 +19,47 @@ export function ImportButton({ onImported }: { onImported: () => void }) {
   const notify = useNotify()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [conflict, setConflict] = useState<ImportConflict | null>(null)
+
+  const fail = (error: unknown) => notify(t(error instanceof TransferError ? messages[error.code] : 'importFailed'))
+  const finish = async (name: string) => {
+    notify(t('imported', { name }))
+    await requestPersistence()
+    onImported()
+  }
 
   const load = async (file: File) => {
     setBusy(true)
     try {
-      const project = await importProject(file)
-      notify(t('imported', { name: project.name }))
-      await requestPersistence()
-      onImported()
+      const result = await importProject(file)
+      if (result.status === 'conflict') setConflict(result.conflict)
+      else if (result.status === 'same') notify(t('importSame'))
+      else await finish(result.project.name)
     } catch (error) {
-      notify(t(error instanceof TransferError ? messages[error.code] : 'importFailed'))
+      fail(error)
     } finally {
+      setBusy(false)
+    }
+  }
+
+  const resolve = async (choice: ConflictChoice) => {
+    if (!conflict) return
+    setBusy(true)
+    try {
+      const { name } = conflict.bundle.project
+      if (choice === 'mine') {
+        notify(t('keptMine'))
+      } else if (choice === 'imported') {
+        // Undo steps of the replaced version must not be applied to the imported one.
+        for (const chartId of await takeImported(conflict)) clearHistory(chartId)
+        await finish(name)
+      } else {
+        await finish((await keepBoth(conflict, t('copyName', { name }))).name)
+      }
+    } catch (error) {
+      fail(error)
+    } finally {
+      setConflict(null)
       setBusy(false)
     }
   }
@@ -46,6 +79,7 @@ export function ImportButton({ onImported }: { onImported: () => void }) {
           if (file) void load(file)
         }}
       />
+      {conflict && <ConflictDialog conflict={conflict} busy={busy} onChoose={(choice) => void resolve(choice)} />}
     </>
   )
 }

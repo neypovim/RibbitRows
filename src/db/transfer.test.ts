@@ -6,7 +6,7 @@ import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
 import { db } from './db'
 import { addChart, changeProgress, createProject, deleteProject, readBundle, updateChart, type NewChart } from './repository'
-import { exportProject, importProject } from './transfer'
+import { exportProject, importProject, keepBoth, takeImported, type ImportConflict } from './transfer'
 
 const chartPng = generateChart()
 const chart: NewChart = {
@@ -57,7 +57,7 @@ describe('export and import', () => {
     await deleteProject(project.id)
     for (const table of db.tables) expect(await table.count(), table.name).toBe(0)
 
-    await importProject(file)
+    expect((await importProject(file)).status).toBe('added')
     const after = await snapshot(project.id)
     expect(after).toEqual(before)
     expect(after.images.some((i) => i.bytes === chartPng.toString('base64'))).toBe(true)
@@ -66,15 +66,6 @@ describe('export and import', () => {
     const again = await exportProject(project.id)
     const content = async (b: Blob) => ({ ...JSON.parse(await b.text()), exportedAt: 0 })
     expect(await content(again.file)).toEqual(await content(file))
-  })
-
-  it('refuses a project that is already here and changes nothing', async () => {
-    const { project, first } = await sampleProject()
-    const { file } = await exportProject(project.id)
-    await changeProgress(first, addStitch)
-    const before = await snapshot(project.id)
-    await expect(importProject(file)).rejects.toMatchObject({ code: 'exists' })
-    expect(await snapshot(project.id)).toEqual(before)
   })
 
   it('rejects damaged and newer files without storing anything', async () => {
@@ -92,6 +83,82 @@ describe('export and import', () => {
     for (const [content, code] of bad)
       await expect(importProject(new Blob([JSON.stringify(content)]))).rejects.toMatchObject({ code })
     for (const table of db.tables) expect(await table.count()).toBe(0)
+  })
+})
+
+describe('import conflicts', () => {
+  /** An export, followed by one more stitch on this device. */
+  async function conflicting() {
+    const { project, first } = await sampleProject()
+    const { file, exportedAt } = await exportProject(project.id)
+    const exported = await snapshot(project.id)
+    await changeProgress(first, addStitch)
+    const local = await snapshot(project.id)
+    const result = await importProject(file)
+    if (result.status !== 'conflict') throw new Error('Expected a conflict')
+    return { project, first, exportedAt, exported, local, conflict: result.conflict as ImportConflict }
+  }
+
+  it('recognises an identical project', async () => {
+    const { project } = await sampleProject()
+    const { file } = await exportProject(project.id)
+    expect((await importProject(file)).status).toBe('same')
+  })
+
+  it('reports both versions and changes nothing', async () => {
+    const { project, exported, local, conflict } = await conflicting()
+    expect(await snapshot(project.id)).toEqual(local)
+    expect(conflict.local.updatedAt).toBeGreaterThan(exported.project.updatedAt)
+    expect(conflict.bundle.project.updatedAt).toBe(exported.project.updatedAt)
+    expect([conflict.localRows, conflict.importedRows]).toEqual([1, 1])
+  })
+
+  it('takes the imported version exactly', async () => {
+    const { project, exported, exportedAt, conflict } = await conflicting()
+    expect((await takeImported(conflict)).sort()).toEqual(exported.charts.map((c) => c.id).sort())
+    expect(await snapshot(project.id)).toEqual(exported)
+    expect((await db.localState.get(project.id))?.lastExportedAt).toBe(exportedAt)
+    expect(await db.images.count()).toBe(2)
+  })
+
+  it('does not replace a project that changed after the comparison', async () => {
+    const { project, first, conflict } = await conflicting()
+    await changeProgress(first, addStitch)
+    const before = await snapshot(project.id)
+    await expect(takeImported(conflict)).rejects.toMatchObject({ code: 'changed' })
+    expect(await snapshot(project.id)).toEqual(before)
+  })
+
+  it('restores the local version if replacing fails halfway', async () => {
+    const { project, local, conflict } = await conflicting()
+    const duplicate = { ...conflict.bundle, images: [...conflict.bundle.images, conflict.bundle.images[0]!] }
+    await expect(takeImported({ ...conflict, bundle: duplicate })).rejects.toThrow()
+    expect(await snapshot(project.id)).toEqual(local)
+  })
+
+  it('keeps both, with an independent copy', async () => {
+    const { project, exported, local, conflict } = await conflicting()
+    const copy = await keepBoth(conflict, 'Copy')
+    expect(await snapshot(project.id)).toEqual(local)
+
+    const stored = await snapshot(copy.id)
+    expect(stored.project).toEqual({ ...exported.project, id: copy.id, name: 'Copy' })
+    const shared = new Set([...local.charts, ...local.images].map((x) => x.id))
+    for (const x of [...stored.charts, ...stored.images]) expect(shared.has(x.id)).toBe(false)
+
+    // Compared chart by chart, because new ids change the order of the records.
+    const contents = (s: typeof stored) =>
+      s.charts
+        .map((c) => ({
+          ...c, id: '', projectId: '', imageId: '',
+          image: s.images.find((i) => i.id === c.imageId)?.bytes,
+          progress: { ...s.progress.find((p) => p.chartId === c.id), chartId: '' },
+        }))
+        .sort((x, y) => x.order - y.order)
+    expect(contents(stored)).toEqual(contents(exported))
+
+    await deleteProject(copy.id)
+    expect(await snapshot(project.id)).toEqual(local)
   })
 })
 

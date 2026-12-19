@@ -13,7 +13,7 @@ export interface ProjectBundle {
 }
 
 export class TransferError extends Error {
-  constructor(readonly code: 'invalid' | 'newer' | 'exists', detail = '') {
+  constructor(readonly code: 'invalid' | 'newer' | 'exists' | 'changed', detail = '') {
     super(`${code} ${detail}`.trim())
   }
 }

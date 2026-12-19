@@ -1,6 +1,8 @@
-import { parseProject, serializeProject } from '../domain/transfer/format'
-import type { Project } from '../domain/types'
-import { addBundle, readBundle } from './repository'
+import { copyBundle } from '../domain/transfer/copy'
+import { parseProject, serializeProject, type ProjectBundle } from '../domain/transfer/format'
+import type { Progress, Project } from '../domain/types'
+import { db } from './db'
+import { addBundle, readBundle, replaceBundle } from './repository'
 
 export async function exportProject(projectId: string): Promise<{ file: Blob; exportedAt: number }> {
   const bundle = await readBundle(projectId)
@@ -9,8 +11,45 @@ export async function exportProject(projectId: string): Promise<{ file: Blob; ex
   return { file: await serializeProject(bundle, exportedAt), exportedAt }
 }
 
-export async function importProject(file: Blob): Promise<Project> {
+export interface ImportConflict {
+  local: Project
+  localRows: number
+  importedRows: number
+  bundle: ProjectBundle
+  exportedAt: number
+}
+
+export type ImportResult =
+  | { status: 'added' | 'same'; project: Project }
+  | { status: 'conflict'; conflict: ImportConflict }
+
+const countRows = (progress: Progress[]) => progress.reduce((sum, p) => sum + p.completedRows.length, 0)
+
+/** Adds a new project. If it is already here in another version, changes nothing and reports the conflict. */
+export async function importProject(file: Blob): Promise<ImportResult> {
   const { bundle, exportedAt } = parseProject(await file.text())
-  await addBundle(bundle, exportedAt)
-  return bundle.project
+  const local = await db.projects.get(bundle.project.id)
+  if (!local) {
+    await addBundle(bundle, exportedAt)
+    return { status: 'added', project: bundle.project }
+  }
+  if (local.updatedAt === bundle.project.updatedAt) return { status: 'same', project: local }
+
+  const chartIds = await db.charts.where('projectId').equals(local.id).primaryKeys()
+  const localProgress = await db.progress.where('chartId').anyOf(chartIds).toArray()
+  return {
+    status: 'conflict',
+    conflict: { local, localRows: countRows(localProgress), importedRows: countRows(bundle.progress), bundle, exportedAt },
+  }
+}
+
+/** Returns the ids of the charts that were replaced. */
+export function takeImported({ bundle, exportedAt, local }: ImportConflict): Promise<string[]> {
+  return replaceBundle(bundle, exportedAt, local.updatedAt)
+}
+
+export async function keepBoth({ bundle, exportedAt }: ImportConflict, name: string): Promise<Project> {
+  const copy = copyBundle(bundle, name)
+  await addBundle(copy, exportedAt)
+  return copy.project
 }

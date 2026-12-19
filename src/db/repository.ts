@@ -33,14 +33,18 @@ export async function renameProject(id: string, name: string): Promise<void> {
 }
 
 export async function deleteProject(id: string): Promise<void> {
-  await db.transaction('rw', db.tables, async () => {
-    const chartIds = await db.charts.where('projectId').equals(id).primaryKeys()
-    await db.progress.bulkDelete(chartIds)
-    await db.charts.where('projectId').equals(id).delete()
-    await db.images.where('projectId').equals(id).delete()
-    await db.localState.delete(id)
-    await db.projects.delete(id)
-  })
+  await db.transaction('rw', db.tables, () => removeAll(id))
+}
+
+/** Must run inside a transaction. Returns the ids of the removed charts. */
+async function removeAll(projectId: string): Promise<string[]> {
+  const chartIds = await db.charts.where('projectId').equals(projectId).primaryKeys()
+  await db.progress.bulkDelete(chartIds)
+  await db.charts.where('projectId').equals(projectId).delete()
+  await db.images.where('projectId').equals(projectId).delete()
+  await db.localState.delete(projectId)
+  await db.projects.delete(projectId)
+  return chartIds
 }
 
 export type NewChart = Omit<Chart, 'id' | 'projectId' | 'order' | 'imageId'>
@@ -130,6 +134,20 @@ export async function addBundle(bundle: ProjectBundle, exportedAt: number): Prom
     await db.images.bulkAdd(bundle.images)
     await db.progress.bulkAdd(bundle.progress)
     await db.localState.add({ projectId: bundle.project.id, lastExportedAt: exportedAt, reminderSnoozedUntil: 0 })
+  })
+}
+
+/**
+ * Replaces a project with its imported version, or changes nothing if any step fails.
+ * Refuses if the project has changed since the user compared the two versions.
+ */
+export async function replaceBundle(bundle: ProjectBundle, exportedAt: number, expectedUpdatedAt: number): Promise<string[]> {
+  return db.transaction('rw', db.tables, async () => {
+    const local = await db.projects.get(bundle.project.id)
+    if (local?.updatedAt !== expectedUpdatedAt) throw new TransferError('changed')
+    const removed = await removeAll(bundle.project.id)
+    await addBundle(bundle, exportedAt)
+    return removed
   })
 }
 
