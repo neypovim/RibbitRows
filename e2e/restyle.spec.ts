@@ -14,6 +14,11 @@ test('projects page matches the mockup', async ({ page }, info) => {
   await expect(card('Серветка').locator('.progress-frog')).toHaveCount(0)
   await expect(card('Frog sweater').locator('.progress-frog')).toBeVisible()
 
+  // Completed rows are dimmed, but a finished project is shown in full colour.
+  await expect(card('Frog sweater').locator('.chart-done')).toHaveCount(1)
+  await expect(card('Серветка').locator('.chart-picture')).toBeVisible()
+  await expect(card('Серветка').locator('.chart-done')).toHaveCount(0)
+
   for (const [width, height] of [[1280, 828], [390, 844], [320, 640]] as const) {
     await page.setViewportSize({ width, height })
     await checkLayout(page)

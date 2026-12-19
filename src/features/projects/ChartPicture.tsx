@@ -5,8 +5,15 @@ import { ensureThumbnail, isCurrent } from '../../db/thumbnails'
 import { rowToLine } from '../../domain/grid/layout'
 import type { ChartState } from '../../domain/progress/summary'
 
-/** The chart's thumbnail with the completed rows dimmed, or `fallback` while there is none. */
-export function ChartPicture({ chart, progress, fallback }: ChartState & { fallback: ReactNode }) {
+interface Props extends ChartState {
+  /** Dims the completed rows, as the tracker does. */
+  dimmed: boolean
+  /** Shown while there is no thumbnail. */
+  fallback: ReactNode
+}
+
+/** The chart's thumbnail. */
+export function ChartPicture({ chart, progress, dimmed, fallback }: Props) {
   const stored = useLiveQuery(async () => (await db.thumbnails.get(chart.id)) ?? null, [chart.id])
   const thumbnail = stored && isCurrent(stored, chart) ? stored : null
   const outdated = stored !== undefined && thumbnail === null
@@ -35,9 +42,11 @@ export function ChartPicture({ chart, progress, fallback }: ChartState & { fallb
     <>
       <img className="chart-picture" src={url} alt="" width={width} height={height} />
       {/* "slice" crops the same way as object-fit: cover. */}
-      <svg className="chart-done" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <path d={progress.completedRows.map((row) => `M0 ${rowToLine(chart, row) * rowHeight}h${width}v${rowHeight}h${-width}z`).join('')} />
-      </svg>
+      {dimmed && (
+        <svg className="chart-done" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <path d={progress.completedRows.map((row) => `M0 ${rowToLine(chart, row) * rowHeight}h${width}v${rowHeight}h${-width}z`).join('')} />
+        </svg>
+      )}
     </>
   )
 }
