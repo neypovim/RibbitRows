@@ -85,6 +85,14 @@ export async function addCellsChart(projectId: string, chart: NewCellsChart, cel
   return id
 }
 
+/** A new project with its first chart: both are created, or neither. Returns the id of the chart. */
+export async function createProjectWithCells(name: string, craft: Craft, chart: NewCellsChart, cells: NewCells): Promise<string> {
+  return db.transaction('rw', db.tables, async () => {
+    const project = await createProject(name, craft)
+    return addCellsChart(project.id, chart, cells)
+  })
+}
+
 /** Progress is kept as far as it fits the grid. A new image replaces the old one. */
 export async function updateChart(id: string, changes: NewChart, newImage?: NewImage): Promise<void> {
   await db.transaction('rw', db.projects, db.charts, db.images, db.progress, async () => {

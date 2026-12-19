@@ -5,6 +5,8 @@ export const paths = {
   home: '#/',
   project: (id: string) => `#/project/${id}`,
   newChart: (projectId: string) => `#/project/${projectId}/new-chart`,
+  /** From a picture: a chart in a project, or a new project with a chart. */
+  fromPicture: (projectId?: string) => (projectId ? `#/project/${projectId}/from-picture` : '#/from-picture'),
   chart: (id: string) => `#/chart/${id}`,
   grid: (chartId: string) => `#/chart/${chartId}/grid`,
 }

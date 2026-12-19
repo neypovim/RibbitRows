@@ -67,7 +67,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
           </div>
         </article>
       ))}
-      <a className="button" href={paths.newChart(project.id)}>{t('addChart')}</a>
+      <div className="fields">
+        <a className="button" href={paths.newChart(project.id)}>{t('addChart')}</a>
+        <a className="button" href={paths.fromPicture(project.id)}>{t('createFromPicture')}</a>
+      </div>
 
       <ExportPanel project={project} />
       <div className="bar">

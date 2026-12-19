@@ -1,3 +1,4 @@
+import { CreateChartPage } from '../features/create-chart/CreateChartPage'
 import { EditGridPage, NewChartPage } from '../features/grid-fit/GridFitPage'
 import { ProjectPage } from '../features/projects/ProjectPage'
 import { ProjectsPage } from '../features/projects/ProjectsPage'
@@ -10,7 +11,9 @@ import { useRoute } from './router'
 function Page() {
   const [section, id, page] = useRoute()
   // Keys reset page state when only the id changes.
+  if (section === 'from-picture') return <CreateChartPage key="new" />
   if (section === 'project' && id) {
+    if (page === 'from-picture') return <CreateChartPage key={id} projectId={id} />
     return page === 'new-chart' ? <NewChartPage key={id} projectId={id} /> : <ProjectPage key={id} projectId={id} />
   }
   if (section === 'chart' && id) {

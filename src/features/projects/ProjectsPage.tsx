@@ -12,10 +12,9 @@ import { Icon } from '../../ui/Icon'
 import { useNotify } from '../../ui/Notice'
 import { BackupReminder } from '../backup/BackupReminder'
 import { ImportButton } from '../backup/ImportButton'
+import { CraftField } from './CraftField'
 import { ProjectCard } from './ProjectCard'
 import './projects.css'
-
-const CRAFTS: Craft[] = ['knitting', 'embroidery']
 
 async function loadProjects() {
   const projects = await db.projects.orderBy('updatedAt').reverse().toArray()
@@ -82,6 +81,7 @@ export function ProjectsPage() {
             <div className="hero-actions">
               <ImportButton onImported={checkStorage} />
               <button className="primary" onClick={() => nameInput.current?.focus()}><Icon name="plus" />{t('newProject')}</button>
+              <a className="button outline" href={paths.fromPicture()}><Icon name="picture" />{t('createFromPicture')}</a>
             </div>
           </div>
         </div>
@@ -99,15 +99,7 @@ export function ProjectsPage() {
               {t('projectName')}
               <input ref={nameInput} value={name} maxLength={100} placeholder={t('projectNameExample')} onChange={(e) => setName(e.target.value)} />
             </label>
-            <fieldset className="segments">
-              <legend>{t('craft')}</legend>
-              {CRAFTS.map((c) => (
-                <label key={c}>
-                  <input type="radio" name="craft" checked={craft === c} onChange={() => setCraft(c)} />
-                  {t(c)}
-                </label>
-              ))}
-            </fieldset>
+            <CraftField value={craft} onChange={setCraft} />
             <button className="primary" disabled={!name.trim()}>{t('create')}</button>
           </form>
         </div>

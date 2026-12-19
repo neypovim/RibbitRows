@@ -10,12 +10,15 @@
 .hero-main h2 { font-size: clamp(3.25rem, 11vw, 5.25rem); line-height: 1; letter-spacing: -0.02em; }
 .hero-main p { margin-top: 10px; color: var(--hero-muted); }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; }
-.hero-actions button { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; }
-.hero-actions button.outline { border-color: var(--cream); background: var(--hero); color: var(--cream); box-shadow: none; }
+.hero-actions :is(button, .button) { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; }
+.hero-actions .outline { border-color: var(--cream); background: var(--hero); color: var(--cream); box-shadow: none; }
 .hero :focus-visible { outline-color: var(--yellow); }
 
 @media (max-width: 600px) {
   .hero-rings { top: -90px; right: -90px; width: 260px; height: 260px; }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+  .hero-actions :is(button, .button) { justify-content: center; width: 100%; padding: 0 8px; line-height: 1.15; }
+  .hero-actions > .button { grid-column: 1 / -1; }
 }
 
 .projects-body { position: relative; display: grid; gap: 26px; margin-top: 32px; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }

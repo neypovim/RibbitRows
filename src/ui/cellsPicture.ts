@@ -5,8 +5,10 @@ import type { Picture } from './picture'
 /** Height of a cell in the pixels of the picture. */
 const CELL_HEIGHT = 20
 
+type Look = Pick<CellsChart, 'rows' | 'stitches' | 'firstRowEdge' | 'stitchNumberingSide' | 'cellRatio'>
+
 /** A chart drawn from its cells: colors, grid lines, and a dot in every empty cell. */
-export function cellsPicture(chart: CellsChart, cells: ChartCells): Picture {
+export function cellsPicture(chart: Look, cells: Pick<ChartCells, 'palette' | 'data'>): Picture {
   const { rows, stitches, firstRowEdge, stitchNumberingSide, cellRatio } = chart
   const colours = cellsCanvas(chart, cells)
   const line = cssColour('--cell-line')

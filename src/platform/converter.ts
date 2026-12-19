@@ -41,7 +41,7 @@ export class Converter {
     // Results for the old picture are not wanted any more.
     this.latest++
     this.waiting = null
-    this.worker.postMessage({ kind: 'picture', pixels } satisfies WorkerRequest, [pixels.data.buffer])
+    this.worker.postMessage({ kind: 'picture', pixels } satisfies WorkerRequest)
   }
 
   convert(settings: ConvertSettings): void {

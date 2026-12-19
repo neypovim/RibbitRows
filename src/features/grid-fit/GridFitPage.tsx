@@ -6,7 +6,7 @@ import { addChart, updateChart, type NewChart, type NewImage } from '../../db/re
 import { ensureThumbnail } from '../../db/thumbnails'
 import { rectToQuad } from '../../domain/grid/mapping'
 import { fitProgress } from '../../domain/progress/progress'
-import { MAX_GRID, type ChartImage, type Craft, type ImageChart, type Progress } from '../../domain/types'
+import { DEFAULT_LAYOUT, MAX_GRID, type ChartImage, type Craft, type ImageChart, type Progress } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { guessKind, prepareImage, type ImageKind } from '../../platform/images'
 import { useNotify } from '../../ui/Notice'
@@ -52,12 +52,7 @@ const DEFAULTS: NewChart = {
   rows: 50,
   stitches: 50,
   crop: rectToQuad({ x: 0.05, y: 0.05, width: 0.9, height: 0.9 }),
-  firstRowEdge: 'bottom',
-  stitchNumberingSide: 'right',
-  firstRowDirection: 'rtl',
-  alternating: true,
-  rowOffset: 0,
-  stitchOffset: 0,
+  ...DEFAULT_LAYOUT,
 }
 
 function GridForm({ projectId, craft, existing }: FormProps) {

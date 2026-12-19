@@ -35,13 +35,12 @@ function pixel(x: number, y: number, colours: [number, number]): number {
   return (column + line) % 12 < 5 ? colours[0] : colours[1]
 }
 
-/** A PNG with 1.4:1 cells, a margin, and stronger lines every ten stitches and rows. */
-export function generateChart(colours: [number, number] = [0x3c8d5a, 0x202020]): Buffer<ArrayBuffer> {
-  const { width, height } = CHART
+/** Encodes a picture given by a color like 0x9bd36a for every pixel. */
+export function encodePng(width: number, height: number, colour: (x: number, y: number) => number): Buffer<ArrayBuffer> {
   const stride = width * 3 + 1
   const raw = Buffer.alloc(stride * height)
   for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) raw.writeUIntBE(pixel(x, y, colours), y * stride + 1 + x * 3, 3)
+    for (let x = 0; x < width; x++) raw.writeUIntBE(colour(x, y), y * stride + 1 + x * 3, 3)
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width, 0)
   header.writeUInt32BE(height, 4)
@@ -53,3 +52,7 @@ export function generateChart(colours: [number, number] = [0x3c8d5a, 0x202020]):
     chunk('IEND', Buffer.alloc(0)),
   ])
 }
+
+/** A PNG with 1.4:1 cells, a margin, and stronger lines every ten stitches and rows. */
+export const generateChart = (colours: [number, number] = [0x3c8d5a, 0x202020]): Buffer<ArrayBuffer> =>
+  encodePng(CHART.width, CHART.height, (x, y) => pixel(x, y, colours))

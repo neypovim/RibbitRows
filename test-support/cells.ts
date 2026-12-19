@@ -1,3 +1,5 @@
+import { encodePng } from './chart'
+
 /** A frog drawn by formula, as a chart made of cells. */
 export const FROG = { stitches: 36, rows: 44, cellRatio: 1.4 }
 
@@ -20,3 +22,10 @@ export function frogCell(column: number, line: number): number {
 
 export const frogData = () =>
   Array.from({ length: FROG.rows * FROG.stitches }, (_, i) => frogCell(i % FROG.stitches, Math.floor(i / FROG.stitches)))
+
+/** The frog as a picture on white, with 14 x 10 pixels per cell. */
+export const frogPng = () =>
+  encodePng(FROG.stitches * 14, FROG.rows * 10, (x, y) => {
+    const n = frogCell(Math.floor(x / 14), Math.floor(y / 10))
+    return n === 0 ? 0xffffff : parseInt(FROG_PALETTE[n - 1]!.color.slice(1), 16)
+  })

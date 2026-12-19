@@ -105,7 +105,9 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, star
 
   useImperativeHandle(ref, () => ({
     zoomBy: (ratio) => zoom({ x: size.current.width / 2, y: size.current.height / 2 }, ratio),
-    fit: () => setView(fitView(size.current, latest.current.picture, latest.current.insets)),
+    fit: () => {
+      if (view.current) setView(fitView(size.current, latest.current.picture, latest.current.insets))
+    },
     centre,
     reveal: (p) => {
       const v = view.current

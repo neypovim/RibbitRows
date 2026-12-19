@@ -29,6 +29,16 @@ export interface GridLayout {
   alternating: boolean
 }
 
+/** How a new chart is numbered and worked until the user changes it. */
+export const DEFAULT_LAYOUT = {
+  firstRowEdge: 'bottom',
+  stitchNumberingSide: 'right',
+  firstRowDirection: 'rtl',
+  alternating: true,
+  rowOffset: 0,
+  stitchOffset: 0,
+} as const
+
 interface ChartBase extends GridLayout {
   id: string
   projectId: string
