@@ -83,3 +83,37 @@ test('fills in a sweater from a template, and leaves open what has no standard',
   }
   await page.screenshot({ path: info.outputPath('calc-wide.png') })
 })
+
+test('remembers the inputs on this device until they are cleared', async ({ page }) => {
+  await page.goto('#/calculators/yarn')
+  await fill(page, YARN)
+  await page.getByRole('button', { name: 'Scarf' }).tap()
+  await fill(page, { 'Width, cm': '20', 'Length, cm': '150' })
+  const before = await total(page, 'Enough for sure').textContent()
+  await page.reload()
+  await expect(page.locator('.piece')).toHaveCount(1)
+  await expect(total(page, 'Enough for sure')).toHaveText(before!)
+  page.on('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: 'Clear everything' }).tap()
+  await expect(page.locator('.piece')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByLabel('Grams per skein')).toHaveValue('')
+})
+
+test('works when storage is blocked', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('blocked', 'SecurityError')
+      },
+    })
+  })
+  await page.goto('#/calculators/yarn')
+  await fill(page, YARN)
+  await page.getByRole('button', { name: 'Scarf' }).tap()
+  await fill(page, { 'Width, cm': '50', 'Length, cm': '60' })
+  await expect(total(page, 'Enough for sure')).toContainText('360 m, 180 g')
+  expect(errors).toEqual([])
+})

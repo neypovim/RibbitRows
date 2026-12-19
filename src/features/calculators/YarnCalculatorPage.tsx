@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { paths } from '../../app/router'
 import type { PieceDraft } from '../../domain/calc/templates'
 import { FACTORS, PATTERNS, type Purchase } from '../../domain/calc/yarn'
@@ -7,14 +7,16 @@ import './calculators.css'
 import { DecimalField, SelectField } from './fields'
 import { EMPTY_FORM, evaluate, MAX_PIECES, type CalculatorForm, type Evaluation, type PieceForm } from './form'
 import { PieceCard } from './PieceCard'
+import { loadForm, saveForm } from './savedForm'
 import { TemplatePanel } from './TemplatePanel'
 
 export function YarnCalculatorPage() {
   const { t, language } = useI18n()
-  const [form, setForm] = useState<CalculatorForm>(EMPTY_FORM)
+  const [form, setForm] = useState<CalculatorForm>(loadForm)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const results = useRef<HTMLElement>(null)
   const evaluation = evaluate(form)
+  useEffect(() => saveForm(form), [form])
   const { result, swatchUsed, ribUsed } = evaluation
 
   const set = <K extends 'yarn' | 'gauge' | 'ribGauge' | 'swatch'>(section: K, changes: Partial<CalculatorForm[K]>) =>
