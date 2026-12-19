@@ -125,7 +125,7 @@ function CreateForm({ project }: { project?: Project }) {
       // Not awaited: some browsers ask the user, and that must not block the app.
       if (!project) void requestPersistence()
       void ensureThumbnail(id)
-      goTo(paths.chart(id))
+      goTo(paths.cells(id))
     } catch {
       setSaving(false)
       notify(t('saveFailed'))

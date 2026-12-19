@@ -74,6 +74,8 @@ test('creates a project with a chart from a picture', async ({ page }, info) => 
   await page.screenshot({ path: info.outputPath('picture-form.png'), fullPage: true })
   await create.click()
 
+  // The editor opens, to fix the result.
+  await page.getByRole('link', { name: 'Done' }).click()
   await expect(page.locator('.status')).toContainText('Row 1 · 0 / 36')
   const stored = await storedCells(page)
   expect(stored).toMatchObject({ count: 1, images: 0, chart: { source: 'cells', stitches: 36, rows: 44, cellRatio: 1.4, name: 'Frog' } })
@@ -96,6 +98,7 @@ test('adds a chart from a picture to a project, with its craft', async ({ page }
   await expect(rows(page)).toHaveValue('52')
   await expect(page.getByLabel('Project name')).toHaveCount(0)
   await page.getByRole('button', { name: 'Create chart' }).click()
+  await page.getByRole('link', { name: 'Done' }).click()
   await expect(page.locator('.status')).toContainText('Row 1 · 0 / 60')
   expect((await storedCells(page)).chart.cellRatio).toBe(1)
 })

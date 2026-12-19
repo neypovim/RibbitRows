@@ -1,0 +1,52 @@
+.editor {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: 'head' auto 'canvas' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr);
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background: var(--night);
+  color: var(--cream);
+}
+.editor :focus-visible { outline-color: var(--yellow); }
+.editor header { grid-area: head; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.editor header > div { flex: 1; min-width: 0; }
+.editor header h1 { font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor header p { color: var(--night-muted); font-size: 0.85rem; line-height: 1.25; }
+.editor header p.hint { color: var(--yellow); }
+.editor header .button { min-height: 46px; background: var(--lime); --shadow: var(--lime-shadow); border: 0; }
+.round { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 2px solid var(--night-ring); border-radius: 50%; color: var(--cream); }
+
+.editor-canvas { grid-area: canvas; position: relative; min-height: 0; border-radius: 18px; overflow: hidden; }
+.editor-canvas .zoom-canvas { position: absolute; inset: 0; background: var(--night-ring); }
+
+.editor-panel { grid-area: panel; display: grid; grid-template: 'tools' auto 'legend' auto 'colours' auto 'view' auto / minmax(0, 1fr); align-content: start; gap: 8px; min-width: 0; min-height: 0; }
+.editor-tools { grid-area: tools; display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 5px; }
+.editor-view { grid-area: view; display: grid; grid-template-columns: repeat(3, minmax(44px, 1fr)); gap: 5px; }
+.editor-colours { grid-area: colours; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.editor-panel :is(button, .button) { display: grid; place-items: center; min-height: 44px; padding: 2px 6px; border-color: var(--night-ring); background: none; box-shadow: none; color: var(--cream); font-size: 0.9rem; line-height: 1.15; text-align: center; }
+.editor-panel :is(button, .button):active:not(:disabled) { transform: none; box-shadow: none; background: var(--night-ring); }
+.editor-panel :is(.editor-tools, .editor-colours) button[aria-pressed='true'] { border-color: var(--yellow); background: var(--yellow); color: var(--ink); }
+
+.legend { grid-area: legend; display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 5px; max-height: 142px; overflow-y: auto; }
+.editor-panel .legend button { display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 2px 6px 2px 4px; font-variant-numeric: tabular-nums; }
+.editor-panel .legend button[aria-pressed='true'] { border-color: var(--yellow); background: var(--night-ring); }
+/* The scroll area would cut off an outline outside the button. */
+.legend :focus-visible { outline-offset: -3px; }
+.swatch { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border: 1px solid var(--night-muted); border-radius: 8px; background: var(--cell-empty); color: var(--ink); font-size: 0.8rem; }
+
+.colour-button { position: relative; overflow: hidden; }
+.colour-button[aria-disabled='true'] { opacity: 0.45; }
+.colour-button:has(:focus-visible) { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.colour-button input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+
+/* Short phones: the chart keeps its space. */
+@media (max-height: 700px) {
+  .legend { max-height: 93px; }
+}
+/* Wide screens and phones on their side: the panel goes to the left. */
+@media (min-width: 760px), (orientation: landscape) and (max-height: 560px) {
+  .editor { grid-template: 'head head' auto 'panel canvas' minmax(0, 1fr) / clamp(290px, 30vw, 360px) minmax(0, 1fr); column-gap: 16px; }
+  .editor-panel { overflow-y: auto; }
+  .legend { max-height: none; overflow: visible; }
+}

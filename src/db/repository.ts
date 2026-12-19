@@ -126,6 +126,19 @@ export async function updateCellsLayout(id: string, layout: CellsLayout): Promis
   })
 }
 
+/** Saves edited cells. Progress is not part of the transaction, so it cannot change. */
+export async function updateCells(id: string, cells: NewCells): Promise<void> {
+  await db.transaction('rw', db.projects, db.charts, db.cells, async () => {
+    const chart = await db.charts.get(id)
+    if (chart?.source !== 'cells') throw new Error('Chart not found')
+    if (cells.data.length !== chart.rows * chart.stitches) throw new Error('The cells do not fit the grid')
+    await db.cells.put({ ...cells, chartId: id, projectId: chart.projectId })
+    // Marks the thumbnail as out of date.
+    await db.charts.put({ ...chart, cellsRevision: crypto.randomUUID() })
+    await touch(chart.projectId)
+  })
+}
+
 export async function deleteChart(id: string): Promise<void> {
   await db.transaction('rw', [db.projects, db.charts, db.images, db.cells, db.progress, db.thumbnails], async () => {
     const chart = await db.charts.get(id)

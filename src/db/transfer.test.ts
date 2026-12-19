@@ -6,7 +6,7 @@ import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
 import type { Chart } from '../domain/types'
 import { db } from './db'
-import { addCellsChart, addChart, changeProgress, createProject, deleteChart, deleteProject, readBundle, updateCellsLayout, updateChart, type NewChart } from './repository'
+import { addCellsChart, addChart, changeProgress, createProject, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, type NewChart } from './repository'
 import { sourceKey } from './thumbnails'
 import { exportProject, importProject, keepBoth, takeImported, type ImportConflict } from './transfer'
 
@@ -347,4 +347,22 @@ describe('charts made of cells', () => {
     for (const table of db.tables) expect(await table.count()).toBe(0)
     expect((await load(good)).status).toBe('added')
   })
+})
+
+it('never changes progress when the cells of a chart are edited', async () => {
+  const project = await createProject('Cells', 'knitting')
+  const id = await addCellsChart(project.id, cellsChart, cells)
+  for (const action of [finishRow, finishRow, addStitch, addStitch]) await changeProgress(id, action)
+  const before = await readBundle(project.id)
+  // Fewer colors, and no cell like before.
+  await updateCells(id, { palette: [cells.palette[0]!], data: new Uint8Array(600).fill(1) })
+  const after = await readBundle(project.id)
+  expect(after.progress).toEqual(before.progress)
+  expect(after.progress[0]).toMatchObject({ completedRows: [1, 2], currentRow: 3, stitchesDone: 2 })
+  expect(after.cells[0]!.data.every((n) => n === 1)).toBe(true)
+  // The thumbnail is out of date, and a backup is due again.
+  expect(sourceKey(after.charts[0]!)).not.toBe(sourceKey(before.charts[0]!))
+  expect(after.project.updatedAt).toBeGreaterThan(before.project.updatedAt)
+  await expect(updateCells(id, { palette: [], data: new Uint8Array(599) })).rejects.toThrow()
+  await expect(updateCells('missing', cells)).rejects.toThrow()
 })

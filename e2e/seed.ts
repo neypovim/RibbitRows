@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { FROG, FROG_PALETTE, frogData } from '../test-support/cells'
 import { GRID, generateChart } from '../test-support/chart'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -46,4 +47,36 @@ export async function seed(page: Page) {
   await page.reload()
   await expect(page.locator('.project-card')).toHaveCount(3)
   await page.evaluate(() => document.fonts.ready)
+}
+
+/** A chart made of cells, with three rows done. */
+export async function seedFrog(page: Page) {
+  await page.goto('')
+  await expect(page.getByText('No projects yet.')).toBeVisible()
+  await page.evaluate(
+    async ({ grid, palette, data }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open('ribbit-rows')
+        open.onsuccess = () => resolve(open.result)
+        open.onerror = () => reject(open.error)
+      })
+      const tx = db.transaction(['projects', 'charts', 'cells', 'progress', 'localState'], 'readwrite')
+      const now = Date.now()
+      tx.objectStore('projects').add({ id: 'p', name: 'Frog', craft: 'knitting', createdAt: now, updatedAt: now })
+      tx.objectStore('localState').add({ projectId: 'p', lastExportedAt: now, reminderSnoozedUntil: 0 })
+      tx.objectStore('charts').add({
+        ...grid, source: 'cells', id: 'c', projectId: 'p', cellsRevision: 'r1', name: 'Front', order: 0,
+        firstRowEdge: 'bottom', stitchNumberingSide: 'right', firstRowDirection: 'rtl', alternating: true, rowOffset: 0, stitchOffset: 0,
+      })
+      tx.objectStore('cells').add({ chartId: 'c', projectId: 'p', palette, data: Uint8Array.from(data) })
+      tx.objectStore('progress').add({ chartId: 'c', kind: 'rows', completedRows: [1, 2, 3], currentRow: 4, stitchesDone: 5 })
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve
+        tx.onerror = () => reject(tx.error)
+      })
+      db.close()
+    },
+    { grid: FROG, palette: FROG_PALETTE, data: frogData() },
+  )
+  await page.reload()
 }

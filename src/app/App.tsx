@@ -1,3 +1,4 @@
+import { CellEditorPage } from '../features/cell-editor/CellEditorPage'
 import { CreateChartPage } from '../features/create-chart/CreateChartPage'
 import { EditGridPage, NewChartPage } from '../features/grid-fit/GridFitPage'
 import { ProjectPage } from '../features/projects/ProjectPage'
@@ -17,6 +18,7 @@ function Page() {
     return page === 'new-chart' ? <NewChartPage key={id} projectId={id} /> : <ProjectPage key={id} projectId={id} />
   }
   if (section === 'chart' && id) {
+    if (page === 'cells') return <CellEditorPage key={id} chartId={id} />
     return page === 'grid' ? <EditGridPage key={id} chartId={id} /> : <TrackerPage key={id} chartId={id} />
   }
   return <ProjectsPage />

@@ -62,6 +62,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
           </div>
           <div className="bar">
             <a className="button" href={paths.chart(chart.id)}>{t('openChart')}</a>
+            {chart.source === 'cells' && <a className="button" href={paths.cells(chart.id)}>{t('editCells')}</a>}
             <a className="button" href={paths.grid(chart.id)}>{t('editGrid')}</a>
             <button className="danger" onClick={() => removeChart(chart)}>{t('delete')}</button>
           </div>

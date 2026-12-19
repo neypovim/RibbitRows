@@ -11,11 +11,15 @@ export interface ZoomCanvasHandle {
   centre(p: Point, minScale?: number): void
   /** Centres an image point only if it is outside the comfortable part of the screen. */
   reveal(p: Point): void
+  /** Needed only if the picture has changed by itself. */
+  redraw(): void
 }
 
 export interface Drag {
   move(image: Point): void
   end(): void
+  /** A second finger landed, or the system took over. Ends the drag if not set. */
+  cancel?(): void
 }
 
 export interface Insets {
@@ -109,6 +113,7 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, star
       if (view.current) setView(fitView(size.current, latest.current.picture, latest.current.insets))
     },
     centre,
+    redraw: schedule,
     reveal: (p) => {
       const v = view.current
       if (!v) return
@@ -161,6 +166,11 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, star
       onGrabMove: (p) => view.current && drag?.move(screenToImage(p, view.current)),
       onGrabEnd: () => {
         drag?.end()
+        drag = null
+      },
+      onGrabCancel: () => {
+        if (drag?.cancel) drag.cancel()
+        else drag?.end()
         drag = null
       },
     })

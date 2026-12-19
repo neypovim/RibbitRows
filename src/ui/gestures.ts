@@ -8,6 +8,8 @@ export interface GestureHandlers {
   onGrab?(p: Point): boolean
   onGrabMove?(p: Point): void
   onGrabEnd?(): void
+  /** The drag was interrupted, by a second finger or by the system. Without this, it ends normally. */
+  onGrabCancel?(): void
 }
 
 const LONG_PRESS = 600
@@ -24,7 +26,7 @@ export class Gestures {
     if (this.pointers.size >= 2) return
     this.pointers.set(id, p)
     if (this.pointers.size === 2) {
-      if (this.mode === 'grab') this.handlers.onGrabEnd?.()
+      if (this.mode === 'grab') this.interrupt()
       this.mode = 'pinch'
       return
     }
@@ -65,8 +67,13 @@ export class Gestures {
 
   cancel(id: number): void {
     if (!this.pointers.delete(id)) return
-    if (this.mode === 'grab') this.handlers.onGrabEnd?.()
+    if (this.mode === 'grab') this.interrupt()
     this.mode = this.pointers.size > 0 ? 'pan' : 'idle'
+  }
+
+  private interrupt(): void {
+    if (this.handlers.onGrabCancel) this.handlers.onGrabCancel()
+    else this.handlers.onGrabEnd?.()
   }
 
   private pinch(): { centre: Point; distance: number } {

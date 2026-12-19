@@ -8,6 +8,7 @@ export const paths = {
   /** From a picture: a chart in a project, or a new project with a chart. */
   fromPicture: (projectId?: string) => (projectId ? `#/project/${projectId}/from-picture` : '#/from-picture'),
   chart: (id: string) => `#/chart/${id}`,
+  cells: (chartId: string) => `#/chart/${chartId}/cells`,
   grid: (chartId: string) => `#/chart/${chartId}/grid`,
 }
 

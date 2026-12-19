@@ -7,17 +7,31 @@ const CELL_HEIGHT = 20
 
 type Look = Pick<CellsChart, 'rows' | 'stitches' | 'firstRowEdge' | 'stitchNumberingSide' | 'cellRatio'>
 
+export interface CellsPicture extends Picture {
+  /** Takes over cells that have changed in `data`. */
+  refresh(indexes: number[]): void
+}
+
 /** A chart drawn from its cells: colors, grid lines, and a dot in every empty cell. */
-export function cellsPicture(chart: Look, cells: Pick<ChartCells, 'palette' | 'data'>): Picture {
+export function cellsPicture(chart: Look, cells: Pick<ChartCells, 'palette' | 'data'>): CellsPicture {
   const { rows, stitches, firstRowEdge, stitchNumberingSide, cellRatio } = chart
   const colours = cellsCanvas(chart, cells)
   const line = cssColour('--cell-line')
+  const empty = cssColour('--cell-empty')
   const width = stitches * CELL_HEIGHT * cellRatio
   const height = rows * CELL_HEIGHT
 
   return {
     width,
     height,
+    refresh(indexes) {
+      const ctx = colours.getContext('2d')
+      if (!ctx) return
+      for (const i of indexes) {
+        ctx.fillStyle = cells.palette[cells.data[i]! - 1]?.color ?? empty
+        ctx.fillRect(i % stitches, Math.floor(i / stitches), 1, 1)
+      }
+    },
     draw(ctx, view, size, ratio) {
       const w = (width * view.scale) / stitches
       const h = (height * view.scale) / rows
