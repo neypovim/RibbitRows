@@ -1,18 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { paths } from '../../app/router'
 import { db } from '../../db/db'
 import { changeProgress } from '../../db/repository'
-import { rowDirection, stitchAt } from '../../domain/grid/layout'
+import { rowDirection } from '../../domain/grid/layout'
 import { cellAt, cropRect, gridTransform } from '../../domain/grid/mapping'
-import { addStitch, finishRow, isFinished, jumpTo, removeStitch } from '../../domain/progress/progress'
+import { addStitch, finishRow, isFinished, jumpTo, nextStitch, removeStitch } from '../../domain/progress/progress'
+import { chartFraction } from '../../domain/progress/summary'
 import type { Chart, Craft, Point, Progress } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { useWakeLock } from '../../platform/useWakeLock'
+import { Icon } from '../../ui/Icon'
 import { useNotify } from '../../ui/Notice'
+import { ProgressLine } from '../../ui/ProgressLine'
 import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import { useBitmap } from '../../ui/useBitmap'
-import { drawProgress, nextStitchCentre } from './drawProgress'
+import { AXES, drawAxes, drawProgress, nextStitchCentre, readColours } from './drawProgress'
+import './tracker.css'
 import { canUndo, remember, takeLast } from './undo'
 
 /** Comfortable width of a cell on screen when a chart is opened. */
@@ -24,7 +28,7 @@ export function TrackerPage({ chartId }: { chartId: string }) {
     const chart = await db.charts.get(chartId)
     const progress = await db.progress.get(chartId)
     const project = chart && (await db.projects.get(chart.projectId))
-    return chart && progress && project ? { chart, progress, craft: project.craft } : null
+    return chart && progress && project ? { chart, progress, craft: project.craft, projectName: project.name } : null
   }, [chartId])
   // A separate query, so that a tap does not read the image again.
   const imageId = data?.chart.imageId
@@ -42,15 +46,17 @@ interface TrackerProps {
   chart: Chart
   progress: Progress
   craft: Craft
+  projectName: string
   bitmap: ImageBitmap
 }
 
-function Tracker({ chart, progress, craft, bitmap }: TrackerProps) {
-  const { forCraft } = useI18n()
+function Tracker({ chart, progress, craft, projectName, bitmap }: TrackerProps) {
+  const { forCraft, language } = useI18n()
   const t = forCraft(craft)
   const notify = useNotify()
   const canvas = useRef<ZoomCanvasHandle>(null)
   const [undoable, setUndoable] = useState(() => canUndo(chart.id))
+  const [colours] = useState(readColours)
   useWakeLock()
 
   const grid = gridTransform(chart.crop, bitmap)
@@ -85,22 +91,62 @@ function Tracker({ chart, progress, craft, bitmap }: TrackerProps) {
     if (cell) void change((current, c) => jumpTo(current, c, cell))
   }
 
-  const stitch = stitchAt(chart, progress.currentRow, Math.min(progress.stitchesDone + 1, chart.stitches))
-  const arrow = rowDirection(chart, progress.currentRow) === 'rtl' ? '←' : '→'
+  const stitch = nextStitch(progress, chart)
+  const direction = rowDirection(chart, progress.currentRow)
+  const arrow = direction === 'rtl' ? '←' : '→'
+  // In flat knitting, right-side rows are worked from right to left.
+  const side = craft === 'knitting' && chart.alternating ? ` · ${t(direction === 'rtl' ? 'rightSide' : 'wrongSide')}` : ''
   return (
     <main className="tracker">
-      <div className="bar">
-        <a className="button" href={paths.project(chart.projectId)}>{t('back')}</a>
-        <h1>{chart.name}</h1>
-        <button onClick={() => void undo()} disabled={!undoable}>{t('undo')}</button>
+      <header className="tracker-head">
+        <a className="round" href={paths.project(chart.projectId)} aria-label={t('back')} title={t('back')}><Icon name="back" /></a>
+        <div>
+          <h1>{projectName}</h1>
+          <p>{chart.name} · {t(craft).toLocaleLowerCase(language)}</p>
+        </div>
+        <a className="round" href={paths.grid(chart.id)} aria-label={t('editGrid')} title={t('editGrid')}><Icon name="sliders" /></a>
+      </header>
+
+      {/* Screen readers get the full sentence below instead. */}
+      <div className="counters" aria-hidden="true">
+        <Counter tone="lime" label={t('counterRow')} value={progress.currentRow} total={t('ofTotal', { total: chart.rows })}
+          garment={chart.rowOffset !== 0 && t('garmentStitch', { stitch: progress.currentRow + chart.rowOffset })} />
+        <Counter tone="cream" label={t('counterStitch')} value={finished ? chart.stitches : stitch} total={t('ofTotal', { total: chart.stitches })}
+          garment={chart.stitchOffset !== 0 && t('garmentStitch', { stitch: (finished ? chart.stitches : stitch) + chart.stitchOffset })} />
       </div>
+      <div className="tracker-line">
+        <p aria-hidden="true">
+          {finished ? <strong>{t('chartFinished')}</strong> : (
+            <>
+              <span>{arrow} {t(direction)}{side}</span>
+              <span>{t('doneInRow', { done: progress.stitchesDone, total: chart.stitches })}</span>
+            </>
+          )}
+        </p>
+        <ProgressLine fraction={chartFraction(progress, chart)} label={t('chartProgress')} />
+      </div>
+      <p className="status sr-only" aria-live="polite">
+        {finished ? t('chartFinished') : (
+          <>
+            {arrow} {t('position', { row: progress.currentRow, done: progress.stitchesDone, total: chart.stitches })}{' '}
+            {t('nextStitch', { stitch })}
+            {chart.stitchOffset !== 0 && ` (${t('garmentStitch', { stitch: stitch + chart.stitchOffset })})`}
+            {chart.rowOffset !== 0 && ` · ${t('garmentRow', { row: progress.currentRow + chart.rowOffset })}`}
+          </>
+        )}
+      </p>
+
       <div className="tracker-canvas">
         <ZoomCanvas
           ref={canvas}
           bitmap={bitmap}
           label={t('chartCanvas')}
+          insets={AXES}
           start={{ point: next, minScale }}
-          draw={(ctx, view) => drawProgress(ctx, view, progress, chart, grid)}
+          draw={(ctx, view, size) => {
+            drawProgress(ctx, view, progress, chart, grid, colours)
+            drawAxes(ctx, view, size, progress, chart, grid, colours)
+          }}
           onTap={tap}
         />
         <div className="zoom-buttons">
@@ -110,25 +156,32 @@ function Tracker({ chart, progress, craft, bitmap }: TrackerProps) {
           <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}>◎</button>
         </div>
       </div>
-      <div className="status" aria-live="polite">
-        {finished ? (
-          <strong>{t('chartFinished')}</strong>
-        ) : (
-          <>
-            <strong>{arrow} {t('position', { row: progress.currentRow, done: progress.stitchesDone, total: chart.stitches })}</strong>
-            <span className="muted">
-              {t('nextStitch', { stitch })}
-              {chart.stitchOffset !== 0 && ` (${t('garmentStitch', { stitch: stitch + chart.stitchOffset })})`}
-              {chart.rowOffset !== 0 && ` · ${t('garmentRow', { row: progress.currentRow + chart.rowOffset })}`}
-            </span>
-          </>
-        )}
-      </div>
+
       <div className="controls">
+        <button className="add" onClick={() => void change(addStitch)} disabled={finished}>{t('addStitch')}</button>
+        <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void undo()} disabled={!undoable}><Icon name="undo" size={28} /></button>
         <button onClick={() => void change(removeStitch)}>{t('removeStitch')}</button>
-        <button onClick={() => void change(finishRow)} disabled={finished}>{t('finishRow')}</button>
-        <button className="primary" onClick={() => void change(addStitch)} disabled={finished}>{t('addStitch')}</button>
+        <button className="finish" onClick={() => void change(finishRow)} disabled={finished}><Icon name="check" />{t('finishRow')}</button>
       </div>
     </main>
+  )
+}
+
+interface CounterProps {
+  tone: 'lime' | 'cream'
+  label: string
+  value: number
+  total: string
+  garment: string | false
+}
+
+function Counter({ tone, label, value, total, garment }: CounterProps) {
+  return (
+    <div className={`counter ${tone}`}>
+      <span className="counter-label">{label}</span>
+      {/* Long numbers shrink to fit the block. */}
+      <span className="counter-value" style={{ '--digits': String(value).length } as CSSProperties}><span>{value}</span></span>
+      <span className="counter-total"><span>{total}</span>{garment && <span>{garment}</span>}</span>
+    </div>
   )
 }

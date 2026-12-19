@@ -106,25 +106,6 @@ progress { width: 100%; accent-color: var(--hero); }
 }
 .crop-area { height: 50dvh; min-height: 280px; border: 2px solid var(--ink); border-radius: 18px; overflow: hidden; }
 
-.tracker {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: var(--card);
-}
-.tracker > .bar { padding: 6px 8px; }
-.tracker h1 { font-size: 1rem; }
-.tracker-canvas { position: relative; flex: 1; min-height: 0; }
-.tracker-canvas .zoom-canvas { position: absolute; inset: 0; }
-.zoom-buttons { position: absolute; right: 8px; top: 8px; display: grid; gap: 8px; }
-.zoom-buttons button { width: 48px; height: 48px; padding: 0; font-size: 1.3rem; }
-.status { padding: 8px 12px 0; font-variant-numeric: tabular-nums; }
-.status strong { display: block; font-size: 1.1rem; }
-.controls { display: grid; grid-template-columns: 1fr 1.2fr 1.6fr; gap: 8px; padding: 8px; }
-.controls button { min-height: 68px; padding: 4px; font-weight: 600; touch-action: manipulation; }
-
 dialog {
   width: min(440px, calc(100vw - 24px));
   padding: 16px;

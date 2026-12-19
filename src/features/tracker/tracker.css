@@ -1,0 +1,74 @@
+.tracker {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: 'head' auto 'counters' auto 'line' auto 'chart' minmax(0, 1fr) 'controls' auto / minmax(0, 1fr);
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background: var(--night);
+  color: var(--cream);
+  --frog-tile: var(--lime);
+  --frog: var(--hero);
+  --line-done: var(--lime);
+  --line-rest: var(--night-dash);
+}
+.tracker :focus-visible { outline-color: var(--yellow); }
+
+.tracker-head { grid-area: head; display: flex; align-items: center; gap: 10px; }
+.tracker-head > div { flex: 1; min-width: 0; }
+.tracker-head h1 { font-size: 1.25rem; }
+.tracker-head h1, .tracker-head p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tracker-head p { color: var(--night-muted); font-size: 0.9rem; }
+.round { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 2px solid var(--night-ring); border-radius: 50%; color: var(--cream); }
+.round:active { background: var(--night-ring); }
+
+.counters { grid-area: counters; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.counter { container-type: inline-size; display: grid; align-content: start; padding: 10px 14px; border-radius: 24px; color: var(--ink); font-weight: 600; }
+.counter.lime { background: var(--lime); }
+.counter.cream { background: var(--cream); }
+.counter-label { font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.counter-value { font-family: var(--font-display); font-weight: 700; line-height: 0.95; letter-spacing: -0.02em; font-size: min(var(--numeral, 80px), calc(100cqi / (var(--digits) * 0.62))); font-variant-numeric: tabular-nums; }
+.counter-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 0.95rem; }
+
+.tracker-line { grid-area: line; display: grid; gap: 4px; }
+.tracker-line p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--night-muted); font-size: 0.95rem; }
+.tracker-line strong { color: var(--lime); }
+
+.tracker-canvas { grid-area: chart; position: relative; min-height: 0; border-radius: 18px; overflow: hidden; }
+.tracker-canvas .zoom-canvas { position: absolute; inset: 0; background: var(--night); }
+.zoom-buttons { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 8px; }
+.zoom-buttons button { width: 44px; min-height: 44px; padding: 0; border-color: var(--night); border-radius: 50%; background: var(--cream); box-shadow: none; font-size: 1.25rem; }
+
+.controls { grid-area: controls; display: grid; grid-template-columns: 64px 1fr 1.3fr; gap: 14px 10px; }
+.controls button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; padding: 4px 8px; border: 0; border-radius: 20px; background: var(--cream); --shadow: var(--cream-shadow); line-height: 1.15; }
+.controls .add { grid-column: 1 / -1; min-height: 84px; border-radius: 28px; background: var(--lime); box-shadow: 0 6px 0 var(--lime-shadow); font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; }
+.controls .add:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--lime-shadow); }
+.controls .finish { background: var(--coral); --shadow: var(--coral-shadow); }
+@media (prefers-reduced-motion: reduce) {
+  .controls .add:active:not(:disabled) { transform: none; }
+}
+
+/* Short phones: the chart keeps its space. */
+@media (max-height: 740px) {
+  .tracker { gap: 8px; --numeral: 52px; }
+  .counter { padding: 6px 14px; }
+  .controls { row-gap: 10px; }
+  .controls .add { min-height: 68px; }
+}
+/* Wide screens and phones on their side: the chart moves next to the controls. */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 560px) {
+  .tracker {
+    grid-template: 'head chart' auto 'counters chart' auto 'line chart' auto 'controls chart' minmax(0, 1fr) / minmax(300px, 400px) minmax(0, 1fr);
+    column-gap: 20px;
+  }
+  .controls { align-content: end; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .tracker { gap: 5px 16px; padding-top: 6px; padding-bottom: 10px; --numeral: 30px; }
+  .counter { padding: 4px 14px; border-radius: 16px; }
+  .counter-label { display: none; }
+  .tracker-line p { font-size: 0.85rem; }
+  .controls { row-gap: 8px; }
+  .controls .add { min-height: 52px; font-size: 1.4rem; }
+  .controls button { min-height: 46px; }
+}
