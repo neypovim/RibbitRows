@@ -10,6 +10,7 @@ import { defaultRatio, fitsLimits, gaugeRatio, MIN_CELLS_SIDE, rowsFor, startSiz
 import type { Pixels } from '../../domain/grid/warp'
 import { DEFAULT_LAYOUT, MAX_CELLS, MAX_CELLS_SIDE, type Craft, type Project } from '../../domain/types'
 import { useI18n } from '../../i18n'
+import { parseDecimal } from '../../i18n/decimal'
 import { readPixels } from '../../platform/pixels'
 import { requestPersistence } from '../../platform/storage'
 import { cellsPicture } from '../../ui/cellsPicture'
@@ -20,9 +21,6 @@ import { CraftField } from '../projects/CraftField'
 import { usePreview } from './usePreview'
 
 const MODES: Mode[] = ['illustration', 'photo']
-
-/** A positive number with a comma or a point, or NaN. */
-const parseDecimal = (s: string) => (/^\d{1,3}([.,]\d{1,2})?$/.test(s.trim()) ? Number(s.trim().replace(',', '.')) : NaN)
 
 export function CreateChartPage({ projectId }: { projectId?: string }) {
   const { t } = useI18n()

@@ -3,11 +3,13 @@ import { expect, type Page } from '@playwright/test'
 /** Everything that can be tapped is at least 44 px in both directions, and nothing sticks out sideways. */
 export async function checkLayout(page: Page) {
   const problems = await page.evaluate(() => {
-    const small = [...document.querySelectorAll<HTMLElement>('button, a, select, input:not([hidden])')]
+    const small = [...document.querySelectorAll<HTMLElement>('button, a, select, summary, input:not([hidden])')]
       // The link of a card covers the whole card.
       .filter((e) => !e.closest('.project-card'))
       // These are tapped by their label.
       .map((e) => (e.matches('[type=checkbox], [type=color]') ? (e.closest('label') ?? e) : e))
+      // Not shown at this window size, or in a closed part of the page.
+      .filter((e) => e.checkVisibility())
       .map((e) => ({ name: e.getAttribute('aria-label') ?? e.textContent, box: e.getBoundingClientRect() }))
       .filter(({ box }) => box.width < 43.5 || box.height < 43.5)
       .map(({ name, box }) => `${name}: ${box.width} x ${box.height}`)

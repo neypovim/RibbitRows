@@ -1,0 +1,42 @@
+.calculator { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.calculator-form { display: grid; gap: 20px; min-width: 0; }
+.calculator .card { align-content: start; min-width: 0; }
+.calculator [aria-invalid='true'] { border-color: var(--danger); }
+
+.templates, .template-form { display: grid; gap: 12px; }
+.template-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.template-buttons button { padding: 0 8px; }
+.template-buttons button[aria-expanded='true'] { background: var(--ink); color: var(--cream); }
+.template-form { padding: 14px; border: 2px dashed var(--hero); border-radius: 16px; background: var(--ground); }
+
+.piece { border: 2px solid var(--ink); border-radius: 16px; background: var(--card); }
+.piece summary { display: grid; gap: 2px; min-height: 52px; padding: 10px 40px 10px 14px; position: relative; align-content: center; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.piece summary::-webkit-details-marker { display: none; }
+.piece summary::after { content: ''; position: absolute; top: calc(50% - 7px); right: 18px; width: 9px; height: 9px; border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.piece[open] summary::after { top: calc(50% - 2px); transform: rotate(225deg); }
+.piece .todo { color: var(--danger); font-size: 0.9rem; font-weight: 600; }
+.piece-body { display: grid; gap: 12px; padding: 4px 14px 16px; }
+.numbers { display: grid; gap: 6px; margin: 0; padding: 12px; border-radius: 12px; background: var(--ground); }
+.numbers div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.numbers dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.results { scroll-margin-top: 12px; }
+.rough { display: inline-block; padding: 4px 12px; border: 2px solid var(--ink); border-radius: 99px; background: var(--yellow); }
+.total { display: grid; gap: 4px; padding: 14px 16px; border-radius: 20px; background: var(--ground); }
+.total.strong, .total:only-of-type { background: var(--lime); }
+.total .muted { color: inherit; }
+.total > p:first-child { font-weight: 600; }
+.total .total-skeins { font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1.1; }
+
+/* Always in view on a phone, where the results are far below the form. */
+.result-bar { position: fixed; inset: auto 12px calc(12px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; min-height: 56px; padding: 6px 18px; background: var(--ink); --shadow: var(--hero); color: var(--cream); text-align: left; }
+/* So that the browser scrolls a focused field to above the bar, not behind it. */
+html:has(.result-bar) { scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+.result-bar strong { font-family: var(--font-display); font-size: 1.3rem; }
+
+@media (min-width: 900px) {
+  .calculator { max-width: 1080px; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); align-items: start; gap: 20px 24px; padding-bottom: 32px; }
+  .calculator > .bar { grid-column: 1 / -1; }
+  .results { position: sticky; top: 16px; }
+  .result-bar { display: none; }
+}

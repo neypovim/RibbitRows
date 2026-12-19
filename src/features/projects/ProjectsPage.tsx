@@ -82,6 +82,7 @@ export function ProjectsPage() {
               <ImportButton onImported={checkStorage} />
               <button className="primary" onClick={() => nameInput.current?.focus()}><Icon name="plus" />{t('newProject')}</button>
               <a className="button outline" href={paths.fromPicture()}><Icon name="picture" />{t('createFromPicture')}</a>
+              <a className="button outline" href={paths.calculators}><Icon name="calculator" />{t('calculators')}</a>
             </div>
           </div>
         </div>

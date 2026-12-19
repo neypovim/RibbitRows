@@ -1,3 +1,5 @@
+import { CalculatorsPage } from '../features/calculators/CalculatorsPage'
+import { YarnCalculatorPage } from '../features/calculators/YarnCalculatorPage'
 import { CellEditorPage } from '../features/cell-editor/CellEditorPage'
 import { CreateChartPage } from '../features/create-chart/CreateChartPage'
 import { EditGridPage, NewChartPage } from '../features/grid-fit/GridFitPage'
@@ -12,6 +14,7 @@ import { useRoute } from './router'
 function Page() {
   const [section, id, page] = useRoute()
   // Keys reset page state when only the id changes.
+  if (section === 'calculators') return id === 'yarn' ? <YarnCalculatorPage /> : <CalculatorsPage />
   if (section === 'from-picture') return <CreateChartPage key="new" />
   if (section === 'project' && id) {
     if (page === 'from-picture') return <CreateChartPage key={id} projectId={id} />

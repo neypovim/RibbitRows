@@ -9,6 +9,8 @@ export const paths = {
   fromPicture: (projectId?: string) => (projectId ? `#/project/${projectId}/from-picture` : '#/from-picture'),
   chart: (id: string) => `#/chart/${id}`,
   cells: (chartId: string) => `#/chart/${chartId}/cells`,
+  calculators: '#/calculators',
+  yarnCalculator: '#/calculators/yarn',
   grid: (chartId: string) => `#/chart/${chartId}/grid`,
 }
 
