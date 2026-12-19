@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { paths } from '../../app/router'
 import { db } from '../../db/db'
 import { changeProgress } from '../../db/repository'
@@ -13,6 +13,7 @@ import { useWakeLock } from '../../platform/useWakeLock'
 import { Icon } from '../../ui/Icon'
 import { useNotify } from '../../ui/Notice'
 import { ProgressLine } from '../../ui/ProgressLine'
+import { imagePicture, type Picture } from '../../ui/picture'
 import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import { useBitmap } from '../../ui/useBitmap'
 import { AXES, drawAxes, drawProgress, nextStitchCentre, readColours } from './drawProgress'
@@ -36,12 +37,13 @@ export function TrackerPage({ chartId }: { chartId: string }) {
   const imageId = data?.chart.imageId
   const image = useLiveQuery(async () => (imageId ? ((await db.images.get(imageId)) ?? null) : undefined), [imageId])
   const { bitmap, failed } = useBitmap(image?.blob)
+  const picture = useMemo(() => bitmap && imagePicture(bitmap), [bitmap])
 
   if (data === null || image === null)
     return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
   if (failed) return <p className="page error">{t('imageFailed')}</p>
-  if (!data || !bitmap) return <p className="page">{t('loading')}</p>
-  return <Tracker {...data} bitmap={bitmap} />
+  if (!data || !picture) return <p className="page">{t('loading')}</p>
+  return <Tracker {...data} picture={picture} />
 }
 
 interface TrackerProps {
@@ -49,10 +51,10 @@ interface TrackerProps {
   progress: Progress
   craft: Craft
   projectName: string
-  bitmap: ImageBitmap
+  picture: Picture
 }
 
-function Tracker({ chart, progress, craft, projectName, bitmap }: TrackerProps) {
+function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps) {
   const { forCraft, language } = useI18n()
   const t = forCraft(craft)
   const notify = useNotify()
@@ -63,9 +65,9 @@ function Tracker({ chart, progress, craft, projectName, bitmap }: TrackerProps) 
   const [colours] = useState(readColours)
   useWakeLock()
 
-  const grid = gridTransform(chart.crop, bitmap)
+  const grid = gridTransform(chart.crop, picture)
   const next = nextStitchCentre(progress, chart, grid)
-  const minScale = CELL_WIDTH / (cropRect(chart.crop, bitmap).width / chart.stitches)
+  const minScale = CELL_WIDTH / (cropRect(chart.crop, picture).width / chart.stitches)
   const finished = isFinished(progress, chart)
 
   useEffect(() => canvas.current?.reveal(next), [next.x, next.y])
@@ -158,7 +160,7 @@ function Tracker({ chart, progress, craft, projectName, bitmap }: TrackerProps) 
         <div className="tracker-canvas">
           <ZoomCanvas
             ref={canvas}
-            bitmap={bitmap}
+            picture={picture}
             label={t('chartCanvas')}
             insets={AXES}
             start={{ point: next, minScale }}

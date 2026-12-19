@@ -2,6 +2,7 @@ import type { Ref } from 'react'
 import { cropRect, gridTransform, type Size, type View } from '../../domain/grid/mapping'
 import { CORNERS, EDGES, isEdge, moveHandle, pointOnHandle, visibleSpan, type Handle } from '../../domain/grid/quad'
 import type { GridLayout, Point, Quad } from '../../domain/types'
+import { imagePicture } from '../../ui/picture'
 import { ZoomCanvas, type Drag, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 
 /** What the magnifier is centred on; `t` is the position along an edge. */
@@ -175,5 +176,5 @@ export function CropCanvas(props: Props) {
     }
   }
 
-  return <ZoomCanvas ref={ref} bitmap={bitmap} label={label} draw={draw} onGrab={onGrab} />
+  return <ZoomCanvas ref={ref} picture={imagePicture(bitmap)} label={label} draw={draw} onGrab={onGrab} />
 }

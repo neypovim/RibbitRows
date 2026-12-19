@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } fro
 import { screenToImage, zoomAt, type Size, type View } from '../domain/grid/mapping'
 import type { Point } from '../domain/types'
 import { Gestures } from './gestures'
+import type { Picture } from './picture'
 
 export interface ZoomCanvasHandle {
   zoomBy(ratio: number): void
@@ -25,9 +26,9 @@ const NO_INSETS: Insets = { top: 0, right: 0 }
 
 interface Props {
   ref?: Ref<ZoomCanvasHandle>
-  bitmap: ImageBitmap
+  picture: Picture
   label: string
-  /** Draws over the image, in screen pixels. */
+  /** Draws over the picture, in screen pixels. */
   draw: (ctx: CanvasRenderingContext2D, view: View, size: Size) => void
   /** Strips covered by labels. Taps there are ignored, and fitting avoids them. */
   insets?: Insets
@@ -47,12 +48,12 @@ function fitView(size: Size, image: Size, { top, right }: Insets): View {
   return { scale, x: (width - image.width * scale) / 2, y: top + (height - image.height * scale) / 2 }
 }
 
-export function ZoomCanvas({ ref, bitmap, label, draw, insets = NO_INSETS, start, onTap, onGrab }: Props) {
+export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, start, onTap, onGrab }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const size = useRef<Size>({ width: 0, height: 0 })
   const view = useRef<View | null>(null)
   const frame = useRef(0)
-  const latest = useRef({ bitmap, draw, insets, start, onTap, onGrab })
+  const latest = useRef({ picture, draw, insets, start, onTap, onGrab })
 
   const render = () => {
     frame.current = 0
@@ -61,12 +62,10 @@ export function ZoomCanvas({ ref, bitmap, label, draw, insets = NO_INSETS, start
     const v = view.current
     if (!canvas || !ctx || !v) return
     const ratio = canvas.width / size.current.width
-    const { bitmap: image, draw: overlay } = latest.current
+    const { picture: image, draw: overlay } = latest.current
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, size.current.width, size.current.height)
-    // Sharp cells when zoomed in, smooth when zoomed out.
-    ctx.imageSmoothingEnabled = v.scale * ratio < 2
-    if (image.width > 0) ctx.drawImage(image, v.x, v.y, image.width * v.scale, image.height * v.scale)
+    image.draw(ctx, v, size.current, ratio)
     overlay(ctx, v, size.current)
   }
   const schedule = () => {
@@ -76,7 +75,7 @@ export function ZoomCanvas({ ref, bitmap, label, draw, insets = NO_INSETS, start
   /** Limits zoom, and keeps part of the image in the middle of the screen. */
   const setView = (next: View) => {
     const { width, height } = size.current
-    const image = latest.current.bitmap
+    const image = latest.current.picture
     const min = fitView(size.current, image, latest.current.insets).scale * 0.8
     const scale = Math.min(Math.max(next.scale, min), Math.max(8, min))
     const v = scale === next.scale ? next : zoomAt(next, { x: width / 2, y: height / 2 }, scale)
@@ -90,7 +89,7 @@ export function ZoomCanvas({ ref, bitmap, label, draw, insets = NO_INSETS, start
   const zoom = (anchor: Point, ratio: number) => {
     const v = view.current
     if (!v) return
-    const min = fitView(size.current, latest.current.bitmap, latest.current.insets).scale * 0.8
+    const min = fitView(size.current, latest.current.picture, latest.current.insets).scale * 0.8
     setView(zoomAt(v, anchor, Math.min(Math.max(v.scale * ratio, min), Math.max(8, min))))
   }
   const centre = (p: Point, minScale = 0) => {
@@ -100,13 +99,13 @@ export function ZoomCanvas({ ref, bitmap, label, draw, insets = NO_INSETS, start
   }
 
   useLayoutEffect(() => {
-    latest.current = { bitmap, draw, insets, start, onTap, onGrab }
+    latest.current = { picture, draw, insets, start, onTap, onGrab }
     schedule()
   })
 
   useImperativeHandle(ref, () => ({
     zoomBy: (ratio) => zoom({ x: size.current.width / 2, y: size.current.height / 2 }, ratio),
-    fit: () => setView(fitView(size.current, latest.current.bitmap, latest.current.insets)),
+    fit: () => setView(fitView(size.current, latest.current.picture, latest.current.insets)),
     centre,
     reveal: (p) => {
       const v = view.current
@@ -135,7 +134,7 @@ export function ZoomCanvas({ ref, bitmap, label, draw, insets = NO_INSETS, start
       if (v) {
         setView({ ...v, x: v.x + (width - old.width) / 2, y: v.y + (height - old.height) / 2 })
       } else {
-        view.current = fitView(size.current, latest.current.bitmap, latest.current.insets)
+        view.current = fitView(size.current, latest.current.picture, latest.current.insets)
         const from = latest.current.start
         if (from) centre(from.point, from.minScale)
       }
