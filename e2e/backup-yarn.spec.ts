@@ -1,0 +1,45 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { SWEATER_INPUTS } from '../test-support/calculations'
+import { checkLayout, resize } from './layout'
+
+const v2 = JSON.parse(readFileSync('test-support/backup-v2.json', 'utf8'))
+const file = (content: object) => ({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) })
+
+test('imports backups with and without yarn calculations, and compares them in a conflict', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await resize(page, 360, 640)
+  await page.goto('')
+  const input = page.locator('input[type=file]')
+  await input.setInputFiles(file(v2))
+  await expect(page.getByText(`Imported “${v2.project.name}”.`)).toBeVisible()
+
+  const calculation = (n: number, formulaVersion: number) => ({
+    id: `calculation-${n}`, projectId: v2.project.id, name: `Yarn ${n}`, order: n, inputs: SWEATER_INPUTS, formulaVersion, updatedAt: 1,
+  })
+  // The second one was made by a newer version of the app.
+  const calculations = [calculation(0, 1), calculation(1, 99)]
+  const v3 = { ...v2, schemaVersion: 3, project: { ...v2.project, updatedAt: v2.project.updatedAt + 1 }, calculations }
+  await input.setInputFiles(file({ ...v3, calculations: [{ ...calculations[0], inputs: {} }] }))
+  await expect(page.getByText('This is not a valid Ribbit Rows backup.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await input.setInputFiles(file(v3))
+  const versions = page.getByRole('dialog').locator('.version')
+  await expect(versions.nth(0)).toContainText('Yarn calculations: 0')
+  await expect(versions.nth(1)).toContainText('Yarn calculations: 2')
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('conflict.png') })
+  await page.getByRole('button', { name: 'Take imported' }).tap()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await page.getByRole('link', { name: v2.project.name }).click()
+  await page.getByRole('button', { name: 'Export backup' }).tap()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save file' }).tap()
+  const exported = JSON.parse(readFileSync(await (await download).path(), 'utf8'))
+  expect(exported.schemaVersion).toBe(3)
+  expect(exported.calculations).toEqual(calculations)
+  expect(errors).toEqual([])
+})

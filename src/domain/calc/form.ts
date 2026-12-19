@@ -37,6 +37,8 @@ export const EMPTY_FORM: CalculatorForm = {
 }
 
 export const MAX_PIECES = 50
+/** Longest text of any field. */
+export const MAX_TEXT = 60
 const MAX_FACTOR = 3
 const MAX_QUANTITY = 99
 

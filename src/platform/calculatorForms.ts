@@ -1,4 +1,4 @@
-import { EMPTY_FORM, MAX_PIECES, type CalculatorForm, type PieceForm } from '../domain/calc/form'
+import { EMPTY_FORM, MAX_PIECES, MAX_TEXT, type CalculatorForm, type PieceForm } from '../domain/calc/form'
 import { KINDS } from '../domain/calc/shapes'
 import { PATTERNS } from '../domain/calc/yarn'
 
@@ -9,7 +9,7 @@ const VERSION = 1
 
 type Fields = Record<string, unknown>
 const fields = (value: unknown): Fields => (typeof value === 'object' && value !== null ? (value as Fields) : {})
-const text = (value: unknown, otherwise = ''): string => (typeof value === 'string' ? value.slice(0, 60) : otherwise)
+const text = (value: unknown, otherwise = ''): string => (typeof value === 'string' ? value.slice(0, MAX_TEXT) : otherwise)
 const oneOf = <T extends string>(all: readonly T[], value: unknown, otherwise: T): T => all.find((x) => x === value) ?? otherwise
 
 /** Never fails: whatever is missing or damaged becomes empty. */

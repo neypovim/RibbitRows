@@ -1,10 +1,13 @@
+import { MAX_PIECES, MAX_TEXT, type CalculatorForm, type PieceForm } from '../calc/form'
+import { KINDS } from '../calc/shapes'
+import { PATTERNS } from '../calc/yarn'
 import { isValidQuad } from '../grid/quad'
-import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad } from '../types'
-import { MAX_CELLS, MAX_CELLS_SIDE, MAX_GRID, MAX_PALETTE, MAX_RATIO, MIN_RATIO } from '../types'
+import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad, SavedCalculation } from '../types'
+import { MAX_CALCULATION_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_GRID, MAX_PALETTE, MAX_RATIO, MIN_RATIO } from '../types'
 import { fromBase64, pack, toBase64, unpack } from './bytes'
 
-/** Version 1 only had charts with an image. Version 2 added `source` and `cells`. */
-export const SCHEMA_VERSION = 2
+/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`. */
+export const SCHEMA_VERSION = 3
 const FORMAT = 'ribbit-rows-project'
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
@@ -14,6 +17,7 @@ export interface ProjectBundle {
   images: ChartImage[]
   progress: Progress[]
   cells: ChartCells[]
+  calculations: SavedCalculation[]
 }
 
 export class TransferError extends Error {
@@ -118,6 +122,62 @@ async function parseCells(c: Json, charts: Chart[]): Promise<ChartCells> {
   return { chartId: chart.id, projectId: chart.projectId, palette, data }
 }
 
+/** What was typed may be empty or make no sense yet, as in the app itself. It only has to be short text. */
+function typed(o: Json, key: string): string {
+  const v = o[key]
+  check(typeof v === 'string' && v.length <= MAX_TEXT, key)
+  return v
+}
+
+function parseInputs(f: Json): CalculatorForm {
+  const yarn = object(f.yarn, 'yarn')
+  const gauge = object(f.gauge, 'gauge')
+  const ribGauge = object(f.ribGauge, 'ribGauge')
+  const swatch = object(f.swatch, 'swatch')
+  const pieces = list(f.pieces, 'pieces').map((p): PieceForm => ({
+    id: text(p, 'id'),
+    name: typed(p, 'name'),
+    kind: oneOf(p, 'kind', KINDS),
+    width: typed(p, 'width'),
+    top: typed(p, 'top'),
+    height: typed(p, 'height'),
+    quantity: typed(p, 'quantity'),
+    pattern: oneOf(p, 'pattern', PATTERNS),
+    factor: typed(p, 'factor'),
+  }))
+  check(pieces.length <= MAX_PIECES, 'number of pieces')
+  check(new Set(pieces.map((p) => p.id)).size === pieces.length, 'duplicate piece id')
+  return {
+    yarn: { grams: typed(yarn, 'grams'), meters: typed(yarn, 'meters') },
+    gauge: { stitches: typed(gauge, 'stitches'), rows: typed(gauge, 'rows') },
+    ribGauge: { stitches: typed(ribGauge, 'stitches'), rows: typed(ribGauge, 'rows') },
+    swatch: {
+      width: typed(swatch, 'width'),
+      height: typed(swatch, 'height'),
+      grams: typed(swatch, 'grams'),
+      pattern: oneOf(swatch, 'pattern', PATTERNS),
+    },
+    margin: typed(f, 'margin'),
+    pieces,
+  }
+}
+
+function parseCalculation(c: Json, projectId: string): SavedCalculation {
+  check(c.projectId === projectId, 'calculation project')
+  const name = text(c, 'name')
+  check(name.length <= MAX_CALCULATION_NAME, 'calculation name')
+  return {
+    id: text(c, 'id'),
+    projectId,
+    name,
+    order: integer(c, 'order', 0),
+    inputs: parseInputs(object(c.inputs, 'inputs')),
+    // Newer formulas than the ones of this app are fine: the result is calculated here anyway.
+    formulaVersion: integer(c, 'formulaVersion', 1),
+    updatedAt: integer(c, 'updatedAt', 0),
+  }
+}
+
 function parseProgress(p: Json, charts: Chart[]): Progress {
   const chart = charts.find((c) => c.id === p.chartId)
   check(chart !== undefined, 'progress chart')
@@ -200,10 +260,12 @@ export async function parseProject(json: string): Promise<{ bundle: ProjectBundl
 
   const cells = version === 1 ? [] : await Promise.all(list(file.cells, 'cells').map((c) => parseCells(c, charts)))
   const progress = list(file.progress, 'progress').map((item) => parseProgress(item, charts))
-  for (const ids of [charts.map((c) => c.id), images.map((i) => i.id), progress.map((x) => x.chartId), cells.map((x) => x.chartId)])
+  const calculations = version < 3 ? [] : list(file.calculations, 'calculations').map((c) => parseCalculation(c, project.id))
+  const groups = [charts.map((c) => c.id), images.map((i) => i.id), progress.map((x) => x.chartId), cells.map((x) => x.chartId), calculations.map((x) => x.id)]
+  for (const ids of groups)
     check(new Set(ids).size === ids.length, 'duplicate id')
   check(progress.length === charts.length, 'progress')
   check(cells.length === charts.filter((c) => c.source === 'cells').length, 'cells')
 
-  return { bundle: { project, charts, images, progress, cells }, exportedAt: integer(file, 'exportedAt', 0) }
+  return { bundle: { project, charts, images, progress, cells, calculations }, exportedAt: integer(file, 'exportedAt', 0) }
 }

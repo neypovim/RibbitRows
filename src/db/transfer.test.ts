@@ -1,12 +1,19 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import backupV2 from '../../test-support/backup-v2.json'
+import { SWEATER_INPUTS } from '../../test-support/calculations'
 import { CHART, GRID, generateChart } from '../../test-support/chart'
+import { stubStorage } from '../../test-support/storage'
+import { EMPTY_FORM } from '../domain/calc/form'
+import { FORMULA_VERSION, formulaAge } from '../domain/calc/yarn'
 import { rectToQuad } from '../domain/grid/mapping'
 import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
-import type { Chart } from '../domain/types'
+import type { Chart, SavedCalculation } from '../domain/types'
+import { frogData } from '../../test-support/cells'
+import { loadDraft, saveDraft } from '../platform/calculatorForms'
 import { db } from './db'
-import { addCellsChart, addChart, changeProgress, createProject, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, type NewChart } from './repository'
+import { addCalculation, addCellsChart, addChart, changeProgress, createProject, deleteCalculation, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, type NewChart } from './repository'
 import { sourceKey } from './thumbnails'
 import { exportProject, importProject, keepBoth, takeImported, type ImportConflict } from './transfer'
 
@@ -51,6 +58,8 @@ async function sampleProject() {
   const first = await addChart(project.id, chart, png)
   await addChart(project.id, { ...chart, name: 'B', alternating: false, rowOffset: -3 }, { blob: allBytes, mimeType: 'image/webp', width: 10, height: 20 })
   const third = await addCellsChart(project.id, cellsChart, cells)
+  await addCalculation(project.id, 'Основна', SWEATER_INPUTS)
+  await addCalculation(project.id, 'Contrast', { ...EMPTY_FORM, margin: 'abc' })
   await changeProgress(third, finishRow)
   await changeProgress(first, finishRow)
   await changeProgress(first, (p, g) => jumpTo(p, g, { row: 40, stitch: 12 }))
@@ -64,7 +73,9 @@ async function exportedJson(projectId: string) {
   return file
 }
 
+afterEach(() => vi.unstubAllGlobals())
 beforeEach(async () => {
+  stubStorage()
   await Promise.all(db.tables.map((t) => t.clear()))
 })
 
@@ -100,7 +111,7 @@ describe('export and import', () => {
     await deleteProject(project.id)
     const bad: [unknown, string][] = [
       ['nonsense', 'invalid'],
-      [{ ...good, schemaVersion: 3 }, 'newer'],
+      [{ ...good, schemaVersion: 4 }, 'newer'],
       [{ ...good, images: [] }, 'invalid'],
       [{ ...good, progress: [] }, 'invalid'],
       [{ ...good, charts: [{ ...good.charts[0], crop: [...good.charts[0].crop].reverse() }, ...good.charts.slice(1)] }, 'invalid'],
@@ -138,6 +149,13 @@ describe('import conflicts', () => {
     expect(conflict.local.updatedAt).toBeGreaterThan(exported.project.updatedAt)
     expect(conflict.bundle.project.updatedAt).toBe(exported.project.updatedAt)
     expect([conflict.localRows, conflict.importedRows]).toEqual([2, 2])
+    await deleteCalculation(local.calculations[0]!.id)
+    const { file } = await exportProject(project.id)
+    await addCalculation(project.id, 'One', EMPTY_FORM)
+    await addCalculation(project.id, 'Two', EMPTY_FORM)
+    const again = await importProject(file)
+    if (again.status !== 'conflict') throw new Error('Expected a conflict')
+    expect([again.conflict.localCalculations, again.conflict.bundle.calculations.length]).toEqual([3, 1])
   })
 
   it('takes the imported version exactly', async () => {
@@ -161,6 +179,27 @@ describe('import conflicts', () => {
     const duplicate = { ...conflict.bundle, images: [...conflict.bundle.images, conflict.bundle.images[0]!] }
     await expect(takeImported({ ...conflict, bundle: duplicate })).rejects.toThrow()
     expect(await snapshot(project.id)).toEqual(local)
+
+    // The same for a calculation, and its unsaved changes are still there, too.
+    const id = local.calculations[0]!.id
+    saveDraft(id, EMPTY_FORM)
+    const twice = { ...conflict.bundle, calculations: [...conflict.bundle.calculations, conflict.bundle.calculations[0]!] }
+    await expect(takeImported({ ...conflict, bundle: twice })).rejects.toThrow()
+    expect(await snapshot(project.id)).toEqual(local)
+    expect(loadDraft(id)).toEqual(EMPTY_FORM)
+  })
+
+  it('removes the unsaved changes of replaced calculations, and no others', async () => {
+    const { project, exported, conflict } = await conflicting()
+    const onlyHere = await addCalculation(project.id, 'Only here', EMPTY_FORM)
+    const elsewhere = await addCalculation((await createProject('Other', 'knitting')).id, 'Yarn', EMPTY_FORM)
+    const replaced = [...exported.calculations.map((c) => c.id), onlyHere]
+    for (const id of [...replaced, elsewhere]) saveDraft(id, EMPTY_FORM)
+    const local = (await db.projects.get(project.id))!
+    await takeImported({ ...conflict, local })
+    expect((await snapshot(project.id)).calculations).toEqual(exported.calculations)
+    expect(replaced.map(loadDraft)).toEqual([null, null, null])
+    expect(loadDraft(elsewhere)).toEqual(EMPTY_FORM)
   })
 
   it('keeps both, with an independent copy', async () => {
@@ -170,8 +209,8 @@ describe('import conflicts', () => {
 
     const stored = await snapshot(copy.id)
     expect(stored.project).toEqual({ ...exported.project, id: copy.id, name: 'Copy' })
-    const shared = new Set([...local.charts, ...local.images].map((x) => x.id))
-    for (const x of [...stored.charts, ...stored.images]) expect(shared.has(x.id)).toBe(false)
+    const shared = new Set([...local.charts, ...local.images, ...local.calculations].map((x) => x.id))
+    for (const x of [...stored.charts, ...stored.images, ...stored.calculations]) expect(shared.has(x.id)).toBe(false)
 
     // Compared chart by chart, because new ids change the order of the records.
     const contents = (s: typeof stored) =>
@@ -184,9 +223,16 @@ describe('import conflicts', () => {
         }))
         .sort((x, y) => x.order - y.order)
     expect(contents(stored)).toEqual(contents(exported))
+    const calculations = (s: typeof stored) => s.calculations.map((c) => ({ ...c, id: '', projectId: '' })).sort((x, y) => x.order - y.order)
+    expect(calculations(stored)).toEqual(calculations(exported))
+    expect(stored.calculations.every((c) => c.projectId === copy.id)).toBe(true)
+    // Unsaved changes of the original stay where they are.
+    const id = local.calculations[0]!.id
+    saveDraft(id, EMPTY_FORM)
 
     await deleteProject(copy.id)
     expect(await snapshot(project.id)).toEqual(local)
+    expect(loadDraft(id)).toEqual(EMPTY_FORM)
   })
 })
 
@@ -270,7 +316,7 @@ describe('charts made of cells', () => {
     const { project } = await sampleProject()
     const before = await snapshot(project.id)
     const compressed = await exportedJson(project.id)
-    expect(compressed.schemaVersion).toBe(2)
+    expect(compressed.schemaVersion).toBe(3)
     expect(compressed.cells[0].encoding).toBe('deflate')
     expect(compressed.cells[0].data.length).toBeLessThan(200)
 
@@ -287,7 +333,7 @@ describe('charts made of cells', () => {
 
   it('reads backups of version 1, which only had images', async () => {
     const { project } = await sampleProject()
-    const { cells: _cells, ...file } = await exportedJson(project.id)
+    const { cells: _cells, calculations: _calculations, ...file } = await exportedJson(project.id)
     const before = await snapshot(project.id)
     const isImage = (id: string) => before.charts.find((c) => c.id === id)?.source === 'image'
     await deleteProject(project.id)
@@ -302,6 +348,7 @@ describe('charts made of cells', () => {
     expect(after.charts).toEqual(before.charts.filter((c) => isImage(c.id)))
     expect(after.progress).toEqual(before.progress.filter((p) => isImage(p.chartId)))
     expect(after.images).toEqual(before.images)
+    expect(after.calculations).toEqual([])
   })
 
   it('are rejected if anything about them is wrong', async () => {
@@ -346,6 +393,89 @@ describe('charts made of cells', () => {
     for (const [what, content] of Object.entries(bad)) await expect(load(content), what).rejects.toMatchObject({ code: 'invalid' })
     for (const table of db.tables) expect(await table.count()).toBe(0)
     expect((await load(good)).status).toBe('added')
+  })
+})
+
+describe('yarn calculations in a backup', () => {
+  const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
+
+  it('are missing in a real file of version 2, which is still read completely', async () => {
+    expect(backupV2.schemaVersion).toBe(2)
+    expect((await load(backupV2)).status).toBe('added')
+    const { project, charts, images, progress, cells, calculations } = await snapshot(backupV2.project.id)
+    expect(project).toEqual(backupV2.project)
+    expect(charts).toHaveLength(2)
+    expect(charts).toEqual(expect.arrayContaining(backupV2.charts))
+    expect(progress).toEqual(expect.arrayContaining(backupV2.progress))
+    expect(images.map((i) => i.bytes)).toEqual(backupV2.images.map((i) => i.data))
+    expect(cells[0]!.palette).toEqual(backupV2.cells[0]!.palette)
+    expect(cells[0]!.data).toEqual(Uint8Array.from(frogData()))
+    expect(calculations).toEqual([])
+  })
+
+  it('may have been made with newer formulas', async () => {
+    const { project } = await sampleProject()
+    const file = await exportedJson(project.id)
+    await deleteProject(project.id)
+    const newer = file.calculations.map((c: SavedCalculation) => ({ ...c, formulaVersion: FORMULA_VERSION + 7 }))
+    expect((await load({ ...file, calculations: newer })).status).toBe('added')
+    const stored = (await snapshot(project.id)).calculations
+    expect(stored).toEqual(newer)
+    expect(stored.map((c) => formulaAge(c.formulaVersion))).toEqual(['newer', 'newer'])
+    // And the number survives the next backup.
+    expect((await exportedJson(project.id)).calculations).toEqual(newer)
+  })
+
+  it('are rejected if anything about them is wrong', async () => {
+    const { project } = await sampleProject()
+    const good = await exportedJson(project.id)
+    await deleteProject(project.id)
+    const first: SavedCalculation = good.calculations.find((c: SavedCalculation) => c.inputs.pieces.length > 0)
+    const using = (c: unknown) => ({ ...good, calculations: [c] })
+    const calculation = (changes: object) => using({ ...first, ...changes })
+    const inputs = (changes: object) => calculation({ inputs: { ...first.inputs, ...changes } })
+    const piece = (changes: object) => inputs({ pieces: [{ ...first.inputs.pieces[0], ...changes }] })
+    const bad: Record<string, unknown> = {
+      'no list': { ...good, calculations: undefined },
+      'not an object': using('Yarn'),
+      'the same id twice': { ...good, calculations: [first, first] },
+      'another project': calculation({ projectId: 'other' }),
+      'no id': calculation({ id: '' }),
+      'no name': calculation({ name: '' }),
+      'a long name': calculation({ name: 'x'.repeat(101) }),
+      'a bad order': calculation({ order: -1 }),
+      'no formula version': calculation({ formulaVersion: undefined }),
+      'formula version 0': calculation({ formulaVersion: 0 }),
+      'a formula version that is text': calculation({ formulaVersion: '1' }),
+      'a bad date': calculation({ updatedAt: 1.5 }),
+      'no inputs': calculation({ inputs: null }),
+      'no yarn': inputs({ yarn: undefined }),
+      'a number instead of text': inputs({ yarn: { grams: 50, meters: '100' } }),
+      'no rows': inputs({ gauge: { stitches: '20' } }),
+      'no rib gauge': inputs({ ribGauge: [] }),
+      'an unknown swatch pattern': inputs({ swatch: { ...first.inputs.swatch, pattern: 'lace' } }),
+      'a long margin': inputs({ margin: '1'.repeat(61) }),
+      'no pieces': inputs({ pieces: undefined }),
+      'too many pieces': inputs({ pieces: Array.from({ length: 51 }, (_, i) => ({ ...first.inputs.pieces[0], id: String(i) })) }),
+      'the same piece twice': inputs({ pieces: [first.inputs.pieces[0], first.inputs.pieces[0]] }),
+      'an unknown shape': piece({ kind: 'circle' }),
+      'an unknown pattern': piece({ pattern: 'lace' }),
+      'no width': piece({ width: null }),
+      'a long piece name': piece({ name: 'x'.repeat(61) }),
+    }
+    for (const [what, content] of Object.entries(bad)) await expect(load(content), what).rejects.toMatchObject({ code: 'invalid' })
+    for (const table of db.tables) expect(await table.count()).toBe(0)
+    expect((await load(good)).status).toBe('added')
+  })
+
+  it('lose fields that this app does not know', async () => {
+    const { project } = await sampleProject()
+    const before = await snapshot(project.id)
+    const file = await exportedJson(project.id)
+    await deleteProject(project.id)
+    const extra = file.calculations.map((c: SavedCalculation) => ({ ...c, html: '<b>', inputs: { ...c.inputs, price: 5 } }))
+    await load({ ...file, calculations: extra })
+    expect(await snapshot(project.id)).toEqual(before)
   })
 })
 

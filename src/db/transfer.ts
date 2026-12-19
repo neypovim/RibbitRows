@@ -15,6 +15,7 @@ export interface ImportConflict {
   local: Project
   localRows: number
   importedRows: number
+  localCalculations: number
   bundle: ProjectBundle
   exportedAt: number
 }
@@ -37,9 +38,10 @@ export async function importProject(file: Blob): Promise<ImportResult> {
 
   const chartIds = await db.charts.where('projectId').equals(local.id).primaryKeys()
   const localProgress = await db.progress.where('chartId').anyOf(chartIds).toArray()
+  const localCalculations = await db.calculations.where('projectId').equals(local.id).count()
   return {
     status: 'conflict',
-    conflict: { local, localRows: countRows(localProgress), importedRows: countRows(bundle.progress), bundle, exportedAt },
+    conflict: { local, localRows: countRows(localProgress), importedRows: countRows(bundle.progress), localCalculations, bundle, exportedAt },
   }
 }
 
