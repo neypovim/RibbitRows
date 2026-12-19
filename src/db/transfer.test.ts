@@ -103,6 +103,17 @@ describe('repository', () => {
     expect((await db.progress.get(first))!.stitchesDone).toBe(start + 10)
   })
 
+  it('replaces an image without touching progress or leaving the old image behind', async () => {
+    const { project, first } = await sampleProject()
+    const progress = await db.progress.get(first)
+    const image = { blob: new Blob(['new'], { type: 'image/png' }), mimeType: 'image/png', width: 5, height: 6 }
+    await updateChart(first, chart, image)
+    const { imageId } = (await db.charts.get(first))!
+    expect(await (await db.images.get(imageId))!.blob.text()).toBe('new')
+    expect(await db.images.where('projectId').equals(project.id).count()).toBe(2)
+    expect(await db.progress.get(first)).toEqual(progress)
+  })
+
   it('updates the project timestamp on progress, and trims progress with the grid', async () => {
     const { project, first } = await sampleProject()
     const before = (await db.projects.get(project.id))!.updatedAt

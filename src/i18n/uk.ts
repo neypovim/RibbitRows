@@ -37,6 +37,8 @@ export const uk: Messages = {
   rowsProgress: 'Ряди: {done} / {total}',
 
   chooseImage: 'Зображення схеми',
+  replaceImage: 'Замінити зображення (необовʼязково)',
+  replaceHint: 'Налаштування сітки й прогрес залишаться. Перевірте, чи кути збігаються з новим зображенням.',
   imageKind: 'Тип зображення',
   kindChart: 'Цифрова схема (без втрат)',
   kindPhoto: 'Фото (зі стисненням)',

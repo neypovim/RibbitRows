@@ -68,20 +68,23 @@ function GridForm({ projectId, craft, existing }: FormProps) {
   }))
   const [file, setFile] = useState<File | null>(null)
   const [kind, setKind] = useState<ImageKind>('chart')
-  const [image, setImage] = useState<NewImage | undefined>(() => existing?.image)
+  const [prepared, setPrepared] = useState<NewImage>()
   const [status, setStatus] = useState<'idle' | 'processing' | 'failed'>('idle')
   const [saving, setSaving] = useState(false)
+  // Until a replacement is ready, or if it cannot be read, the stored image stays in use.
+  const [stored] = useState(() => existing?.image)
+  const image = prepared ?? stored
   const { bitmap, failed } = useBitmap(image?.blob)
 
   useEffect(() => {
     if (!file) return
     let active = true
-    setImage(undefined)
+    setPrepared(undefined)
     setStatus('processing')
     prepareImage(file, kind).then(
-      (prepared) => {
+      (result) => {
         if (!active) return
-        setImage(prepared)
+        setPrepared(result)
         setStatus('idle')
       },
       () => active && setStatus('failed'),
@@ -121,8 +124,9 @@ function GridForm({ projectId, craft, existing }: FormProps) {
     setSaving(true)
     try {
       if (existing) {
-        await updateChart(existing.chart.id, chart)
-        clearHistory(existing.chart.id)
+        await updateChart(existing.chart.id, chart, prepared)
+        // Undo steps from a different grid size may not fit any more.
+        if (rows !== existing.chart.rows || stitches !== existing.chart.stitches) clearHistory(existing.chart.id)
         goTo(paths.chart(existing.chart.id))
       } else {
         goTo(paths.chart(await addChart(projectId, chart, image)))
@@ -153,22 +157,22 @@ function GridForm({ projectId, craft, existing }: FormProps) {
         <h1>{existing ? t('editGrid') : t('addChart')}</h1>
       </div>
 
-      {!existing && (
-        <div className="fields">
-          <label className="field">
-            {t('chooseImage')}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => {
-                const chosen = e.target.files?.[0]
-                if (!chosen) return
-                setKind(guessKind(chosen))
-                setFile(chosen)
-                if (!form.name) set({ name: chosen.name.replace(/\.[^.]+$/, '') })
-              }}
-            />
-          </label>
+      <div className="fields">
+        <label className="field">
+          {t(existing ? 'replaceImage' : 'chooseImage')}
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const chosen = e.target.files?.[0]
+              if (!chosen) return
+              setKind(guessKind(chosen))
+              setFile(chosen)
+              if (!form.name) set({ name: chosen.name.replace(/\.[^.]+$/, '') })
+            }}
+          />
+        </label>
+        {(!existing || file) && (
           <label className="field">
             {t('imageKind')}
             <select value={kind} onChange={(e) => setKind(e.target.value as ImageKind)}>
@@ -176,8 +180,9 @@ function GridForm({ projectId, craft, existing }: FormProps) {
               <option value="photo">{t('kindPhoto')}</option>
             </select>
           </label>
-        </div>
-      )}
+        )}
+      </div>
+      {existing && prepared && <p>{t('replaceHint')}</p>}
       {status === 'processing' && <p role="status">{t('processing')}</p>}
       {(status === 'failed' || failed) && <p className="error" role="alert">{t('imageFailed')}</p>}
 
@@ -243,7 +248,7 @@ function GridForm({ projectId, craft, existing }: FormProps) {
           </div>
           {!offsetsValid && <p className="error" role="alert">{t('offsetRange')}</p>}
 
-          <button className="primary" disabled={saving || !gridValid || !offsetsValid || !form.name.trim()}>{t('save')}</button>
+          <button className="primary" disabled={saving || status === 'processing' || !gridValid || !offsetsValid || !form.name.trim()}>{t('save')}</button>
         </>
       )}
     </form>

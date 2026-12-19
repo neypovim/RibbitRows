@@ -60,12 +60,18 @@ export async function addChart(projectId: string, chart: NewChart, image: NewIma
   return id
 }
 
-export async function updateChart(id: string, changes: NewChart): Promise<void> {
-  await db.transaction('rw', db.projects, db.charts, db.progress, async () => {
+/** Progress is kept as far as it fits the grid. A new image replaces the old one. */
+export async function updateChart(id: string, changes: NewChart, newImage?: NewImage): Promise<void> {
+  await db.transaction('rw', db.projects, db.charts, db.images, db.progress, async () => {
     const chart = await db.charts.get(id)
     const progress = await db.progress.get(id)
     if (!chart || !progress) throw new Error('Chart not found')
     const updated = { ...chart, ...changes }
+    if (newImage) {
+      updated.imageId = crypto.randomUUID()
+      await db.images.delete(chart.imageId)
+      await db.images.add({ ...newImage, id: updated.imageId, projectId: chart.projectId })
+    }
     await db.charts.put(updated)
     await db.progress.put(fitProgress(progress, updated))
     await touch(chart.projectId)

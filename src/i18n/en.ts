@@ -35,6 +35,8 @@ export const en = {
   rowsProgress: 'Rows: {done} / {total}',
 
   chooseImage: 'Chart image',
+  replaceImage: 'Replace the image (optional)',
+  replaceHint: 'Grid settings and progress stay. Check that the corners still match the new image.',
   imageKind: 'Image type',
   kindChart: 'Digital chart (lossless)',
   kindPhoto: 'Photo (compressed)',

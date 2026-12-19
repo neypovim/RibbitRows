@@ -106,6 +106,34 @@ test('track, undo, back up and restore a chart', async ({ page }, info) => {
   expect(errors).toEqual([])
 })
 
+test('replaces a chart image and keeps settings, progress and undo', async ({ page }, info) => {
+  await createChart(page)
+  await page.getByRole('button', { name: 'Save' }).click()
+  const status = page.locator('.status')
+  await page.getByRole('button', { name: 'Finish row' }).click()
+  await page.getByRole('button', { name: '+1 stitch' }).click()
+  await expect(status).toContainText('Row 2 · 1 / 72')
+  await page.getByRole('link', { name: 'Back' }).click()
+  await page.getByRole('link', { name: 'Grid settings' }).click()
+
+  // An unreadable file leaves the current image in place.
+  const input = page.getByLabel('Replace the image')
+  await input.setInputFiles(png('broken.png', Buffer.from('not an image')))
+  await expect(page.getByText('This image could not be read.')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Chart image with crop handles.' })).toBeVisible()
+
+  await input.setInputFiles(png('new.png', generateChart([0xf0c0d0, 0xffffff])))
+  await expect(page.getByText('Grid settings and progress stay.')).toBeVisible()
+  await expect(page.getByLabel('Stitches', { exact: true })).toHaveValue('72')
+  await expect(page.getByLabel('Chart name')).toHaveValue('Back')
+  await page.screenshot({ path: info.outputPath('replace.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(status).toContainText('Row 2 · 1 / 72')
+  await page.screenshot({ path: info.outputPath('replaced.png') })
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(status).toContainText('Row 2 · 0 / 72')
+})
+
 test('switches language and remembers it', async ({ page }) => {
   await page.goto('')
   await page.getByLabel('Language').selectOption('uk')
