@@ -1,0 +1,178 @@
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react'
+import { screenToImage, zoomAt, type Size, type View } from '../domain/grid/mapping'
+import type { Point } from '../domain/types'
+import { Gestures } from './gestures'
+
+export interface ZoomCanvasHandle {
+  zoomBy(ratio: number): void
+  fit(): void
+  /** Centres an image point, zooming in if the scale is below `minScale`. */
+  centre(p: Point, minScale?: number): void
+  /** Centres an image point only if it is outside the comfortable part of the screen. */
+  reveal(p: Point): void
+}
+
+interface Props {
+  ref?: Ref<ZoomCanvasHandle>
+  bitmap: ImageBitmap
+  label: string
+  /** Draws over the image, in screen pixels. */
+  draw: (ctx: CanvasRenderingContext2D, view: View) => void
+  /** Where to start. Shows the whole image if not set. */
+  start?: { point: Point; minScale: number }
+  onTap?: (image: Point) => void
+  /** Returns a drag handler if something draggable is under the pointer. */
+  onGrab?: (screen: Point, view: View) => ((image: Point) => void) | null
+}
+
+const PADDING = 20
+
+function fitView(size: Size, image: Size): View {
+  const scale = Math.max(0.001, Math.min((size.width - 2 * PADDING) / image.width, (size.height - 2 * PADDING) / image.height))
+  return { scale, x: (size.width - image.width * scale) / 2, y: (size.height - image.height * scale) / 2 }
+}
+
+export function ZoomCanvas({ ref, bitmap, label, draw, start, onTap, onGrab }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const size = useRef<Size>({ width: 0, height: 0 })
+  const view = useRef<View | null>(null)
+  const frame = useRef(0)
+  const latest = useRef({ bitmap, draw, start, onTap, onGrab })
+
+  const render = () => {
+    frame.current = 0
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    const v = view.current
+    if (!canvas || !ctx || !v) return
+    const ratio = canvas.width / size.current.width
+    const { bitmap: image, draw: overlay } = latest.current
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, size.current.width, size.current.height)
+    // Sharp cells when zoomed in, smooth when zoomed out.
+    ctx.imageSmoothingEnabled = v.scale * ratio < 2
+    if (image.width > 0) ctx.drawImage(image, v.x, v.y, image.width * v.scale, image.height * v.scale)
+    overlay(ctx, v)
+  }
+  const schedule = () => {
+    if (!frame.current) frame.current = requestAnimationFrame(render)
+  }
+
+  /** Limits zoom, and keeps part of the image in the middle of the screen. */
+  const setView = (next: View) => {
+    const { width, height } = size.current
+    const image = latest.current.bitmap
+    const min = fitView(size.current, image).scale * 0.8
+    const scale = Math.min(Math.max(next.scale, min), Math.max(8, min))
+    const v = scale === next.scale ? next : zoomAt(next, { x: width / 2, y: height / 2 }, scale)
+    view.current = {
+      scale,
+      x: Math.min(width / 2, Math.max(width / 2 - image.width * scale, v.x)),
+      y: Math.min(height / 2, Math.max(height / 2 - image.height * scale, v.y)),
+    }
+    schedule()
+  }
+  const zoom = (anchor: Point, ratio: number) => {
+    const v = view.current
+    if (!v) return
+    const min = fitView(size.current, latest.current.bitmap).scale * 0.8
+    setView(zoomAt(v, anchor, Math.min(Math.max(v.scale * ratio, min), Math.max(8, min))))
+  }
+  const centre = (p: Point, minScale = 0) => {
+    if (!view.current) return
+    const scale = Math.max(view.current.scale, minScale)
+    setView({ scale, x: size.current.width / 2 - p.x * scale, y: size.current.height / 2 - p.y * scale })
+  }
+
+  useLayoutEffect(() => {
+    latest.current = { bitmap, draw, start, onTap, onGrab }
+    schedule()
+  })
+
+  useImperativeHandle(ref, () => ({
+    zoomBy: (ratio) => zoom({ x: size.current.width / 2, y: size.current.height / 2 }, ratio),
+    fit: () => setView(fitView(size.current, latest.current.bitmap)),
+    centre,
+    reveal: (p) => {
+      const v = view.current
+      if (!v) return
+      const x = (p.x * v.scale + v.x) / size.current.width
+      const y = (p.y * v.scale + v.y) / size.current.height
+      if (x < 0.08 || x > 0.92 || y < 0.1 || y > 0.9) centre(p)
+    },
+  }))
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const observer = new ResizeObserver(() => {
+      const { clientWidth: width, clientHeight: height } = canvas
+      if (!width || !height) return
+      const old = size.current
+      const ratio = window.devicePixelRatio || 1
+      size.current = { width, height }
+      canvas.width = Math.round(width * ratio)
+      canvas.height = Math.round(height * ratio)
+      const v = view.current
+      if (v) {
+        setView({ ...v, x: v.x + (width - old.width) / 2, y: v.y + (height - old.height) / 2 })
+      } else {
+        view.current = fitView(size.current, latest.current.bitmap)
+        const from = latest.current.start
+        if (from) centre(from.point, from.minScale)
+      }
+      // Resizing clears the canvas, so draw now instead of showing an empty frame.
+      render()
+    })
+    observer.observe(canvas)
+
+    let drag: ((image: Point) => void) | null = null
+    const gestures = new Gestures({
+      onTap: (p) => view.current && latest.current.onTap?.(screenToImage(p, view.current)),
+      onPan: (dx, dy) => view.current && setView({ ...view.current, x: view.current.x + dx, y: view.current.y + dy }),
+      onPinch: zoom,
+      onGrab: (p) => {
+        drag = view.current ? (latest.current.onGrab?.(p, view.current) ?? null) : null
+        return drag !== null
+      },
+      onGrabMove: (p) => view.current && drag?.(screenToImage(p, view.current)),
+    })
+    const at = (e: MouseEvent): Point => {
+      const box = canvas.getBoundingClientRect()
+      return { x: e.clientX - box.left, y: e.clientY - box.top }
+    }
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      canvas.setPointerCapture(e.pointerId)
+      gestures.down(e.pointerId, at(e), e.timeStamp, e.pointerType !== 'mouse')
+    }
+    const move = (e: PointerEvent) => gestures.move(e.pointerId, at(e))
+    const up = (e: PointerEvent) => gestures.up(e.pointerId, e.timeStamp)
+    const cancel = (e: PointerEvent) => gestures.cancel(e.pointerId)
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      zoom(at(e), Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.002)))
+    }
+    canvas.addEventListener('pointerdown', down)
+    canvas.addEventListener('pointermove', move)
+    canvas.addEventListener('pointerup', up)
+    canvas.addEventListener('pointercancel', cancel)
+    // React registers wheel listeners as passive, which would not stop the page from scrolling.
+    canvas.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame.current)
+      frame.current = 0
+      canvas.removeEventListener('pointerdown', down)
+      canvas.removeEventListener('pointermove', move)
+      canvas.removeEventListener('pointerup', up)
+      canvas.removeEventListener('pointercancel', cancel)
+      canvas.removeEventListener('wheel', wheel)
+    }
+    // Everything else is read through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return <canvas ref={canvasRef} className="zoom-canvas" role="img" aria-label={label} />
+}
