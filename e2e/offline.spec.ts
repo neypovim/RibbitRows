@@ -15,4 +15,11 @@ test(`works offline under ${BASE}`, async ({ page, context, request }) => {
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Ribbit Rows' })).toBeVisible()
+  const fonts = await page.evaluate(async () => {
+    const loaded = [['Bricolage Grotesque', 'Rows'], ['DM Sans', 'Rows'], ['Ubuntu Sans', 'Ряд']].map(([family, text]) =>
+      document.fonts.load(`700 16px "${family}"`, text),
+    )
+    return (await Promise.all(loaded)).map((faces) => faces.length)
+  })
+  expect(fonts).toEqual([1, 1, 1])
 })

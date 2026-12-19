@@ -1,0 +1,41 @@
+:root {
+  /* Projects page */
+  --ground: #e4f0d6;
+  --hero: #2f6b3c;
+  --hero-line: #4f8a4a;
+  --hero-muted: #d3e8c3;
+  --ink: #1d2a1f;
+  --card: #fbfdf6;
+  --lime: #9bd36a;
+  --yellow: #f6d55c;
+  --coral: #ff8a5c;
+  --coral-shadow: #b8532a;
+  --muted: #4c5d4f;
+  --dash: #b4bdb0;
+  --danger: #a3271f;
+  --focus: #c25a00;
+
+  /* Tracker */
+  --night: #1d2a1f;
+  --cream: #f4faea;
+  --night-muted: #b7c9be;
+  --night-dash: #5d7263;
+  --night-ring: #4b6652;
+  --lime-shadow: #4e8f3e;
+  --cream-shadow: #8e9a88;
+  --done: rgb(29 42 31 / 70%);
+
+  /* Yarn: a darker base with lighter stitches */
+  --yarn-mustard: #d9a92e;
+  --yarn-mustard-light: #f2d273;
+  --yarn-coral: #e2735f;
+  --yarn-coral-light: #f4a08f;
+  --yarn-sage: #5f9e6e;
+  --yarn-sage-light: #9bd3a0;
+
+  --backdrop: rgb(29 42 31 / 60%);
+  --canvas: #cfd6cc;
+
+  --font-display: 'Bricolage Grotesque', 'Ubuntu Sans', system-ui, sans-serif;
+  --font-body: 'DM Sans', 'Ubuntu Sans', system-ui, sans-serif;
+}
