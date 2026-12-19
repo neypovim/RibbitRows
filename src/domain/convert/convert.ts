@@ -1,7 +1,7 @@
 import type { Averaged } from './average'
 import { findBackground } from './background'
 import { LINEAR, linearToLab, nearest, rgbToLab, type Lab } from './lab'
-import { chooseColours, type Weighted } from './quantize'
+import { chooseColours, mergeClose, type Weighted } from './quantize'
 import type { Rgb } from '../cells/pixels'
 
 export const MIN_COLOURS = 2
@@ -71,8 +71,12 @@ export function convert(averaged: Averaged, settings: Pick<ConvertSettings, 'col
   })
   // The background is left out, so it does not use up one of the colors.
   const points: Weighted[] = [...known.values()].filter((c) => c.weight > 0)
-  const palette = chooseColours(points, settings.colours)
-  const labs = palette.map(rgbToLab)
+  const chosen = chooseColours(points, settings.colours).map((rgb) => ({ rgb, lab: rgbToLab(rgb), weight: 0 }))
+  const all = chosen.map((c) => c.lab)
+  for (const { lab, weight } of points) chosen[nearest(lab, all)]!.weight += weight
+  const merged = mergeClose(chosen)
+  const palette = merged.map((c) => c.rgb)
+  const labs = merged.map((c) => c.lab)
 
   let data: Uint8Array
   if (settings.dither) {
@@ -82,6 +86,11 @@ export function convert(averaged: Averaged, settings: Pick<ConvertSettings, 'col
     data = Uint8Array.from(cells, (entry, i) => (empty[i] ? 0 : entry.index))
   }
 
+  return byUse(palette, data)
+}
+
+/** Leaves out colors that no cell has, and puts the most used ones first. */
+export function byUse(palette: Rgb[], data: Uint8Array): Converted {
   const counts = new Uint32Array(palette.length + 1)
   for (const n of data) counts[n]!++
   const order = palette.map((_, i) => i + 1).filter((n) => counts[n]! > 0).sort((a, b) => counts[b]! - counts[a]! || a - b)

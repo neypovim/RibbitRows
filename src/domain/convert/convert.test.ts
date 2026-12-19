@@ -4,7 +4,7 @@ import { hexToRgb, type Rgb } from '../cells/pixels'
 import type { Pixels } from '../grid/warp'
 import { averageCells } from './average'
 import { convert } from './convert'
-import { labToRgb, rgbToLab } from './lab'
+import { distance, labToRgb, rgbToLab } from './lab'
 
 type Colour = Rgb | [...Rgb, number]
 function picture(width: number, height: number, colour: (x: number, y: number) => Colour): Pixels {
@@ -137,5 +137,28 @@ describe('conversion', () => {
     expect(changes(false).count).toBe(1)
     expect(changes(true).count).toBeGreaterThan(5)
     expect(Math.abs(changes(true).light - wanted)).toBeLessThan(0.06)
+  })
+
+  it('joins colors that are almost the same', () => {
+    const shades: Rgb[] = [RED, [222, 24, 22], WHITE, [252, 252, 252]]
+    const averaged = averageCells(picture(40, 10, (x) => shades[Math.floor(x / 10)]!), 40, 10)
+    expect(convert(averaged, plain).colours).toHaveLength(2)
+  })
+
+  it('keeps the order of shades in a smooth gradient', () => {
+    // Like a photo: a gradient from dark blue to light orange, with some noise.
+    const photo = picture(240, 60, (x, y) => {
+      const t = x / 239
+      const noise = ((x * 31 + y * 17) % 7) - 3
+      return [30 + 210 * t + noise, 40 + 140 * t + noise, 110 - 20 * t + noise].map(Math.round) as Rgb
+    })
+    const run = () => convert(averageCells(photo, 60, 15), { ...plain, colours: 8 })
+    const { colours, data } = run()
+    expect(run()).toEqual({ colours, data })
+    expect(colours.length).toBeGreaterThanOrEqual(6)
+    const labs = colours.map((c) => rgbToLab(hexToRgb(c)))
+    labs.forEach((a, i) => labs.slice(i + 1).forEach((b) => expect(Math.sqrt(distance(a, b))).toBeGreaterThanOrEqual(6)))
+    const line = [...data.slice(7 * 60, 8 * 60)].map((n) => labs[n - 1]![0])
+    line.slice(1).forEach((l, i) => expect(l).toBeGreaterThanOrEqual(line[i]!))
   })
 })
