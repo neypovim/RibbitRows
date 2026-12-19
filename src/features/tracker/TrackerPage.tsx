@@ -142,6 +142,10 @@ function Tracker({ chart, progress, craft, projectName, bitmap }: TrackerProps) 
             <ProgressLine fraction={chartFraction(progress, chart)} label={t('chartProgress')} />
           </div>
           <div className="tools">
+            <button aria-label={t('zoomIn')} title={t('zoomIn')} onClick={() => canvas.current?.zoomBy(1.5)}><Icon name="plus" /></button>
+            <button aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}><Icon name="minus" /></button>
+            <button aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}><Icon name="fit" /></button>
+            <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}><Icon name="target" /></button>
             <MovePanel panel={panel} dock={dock} onDock={setDock} />
           </div>
           <div className="controls">
@@ -164,12 +168,6 @@ function Tracker({ chart, progress, craft, projectName, bitmap }: TrackerProps) 
             }}
             onTap={tap}
           />
-          <div className="zoom-buttons">
-            <button aria-label={t('zoomIn')} title={t('zoomIn')} onClick={() => canvas.current?.zoomBy(1.5)}>+</button>
-            <button aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}>−</button>
-            <button aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}>⤢</button>
-            <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}>◎</button>
-          </div>
         </div>
       </div>
     </main>

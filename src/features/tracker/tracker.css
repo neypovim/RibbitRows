@@ -74,8 +74,6 @@
 
 .tracker-canvas { grid-area: chart; position: relative; min-height: 0; border-radius: 18px; overflow: hidden; }
 .tracker-canvas .zoom-canvas { position: absolute; inset: 0; background: var(--night); }
-.zoom-buttons { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
-.zoom-buttons button { pointer-events: auto; width: 44px; min-height: 44px; padding: 0; border-color: var(--night); border-radius: 50%; background: var(--cream); box-shadow: none; font-size: 1.25rem; }
 
 .controls { grid-area: controls; display: grid; align-content: end; grid-template-columns: 64px 1fr 1.3fr; gap: 14px 10px; }
 .controls button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; padding: 4px 8px; border: 0; border-radius: 20px; background: var(--cream); --shadow: var(--cream-shadow); line-height: 1.15; }

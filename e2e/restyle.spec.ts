@@ -88,6 +88,20 @@ test('tracker matches the mockup', async ({ page }, info) => {
   await canvas.tap({ position: { x: 100, y: 10 } })
   await expect(stitch).toContainText('12')
 
+  // The zoom buttons are on the panel, not over the chart.
+  await expect(page.locator('.tracker-canvas button')).toHaveCount(0)
+  const zoom = (name: string) => page.locator('.panel').getByRole('button', { name })
+  const picture = async () => (await canvas.screenshot()).toString('base64')
+  const atStitch = await picture()
+  await zoom('Збільшити').click()
+  await expect.poll(picture).not.toBe(atStitch)
+  await zoom('Зменшити').click()
+  await expect.poll(picture).toBe(atStitch)
+  await zoom('Уся схема').click()
+  await expect.poll(picture).not.toBe(atStitch)
+  await zoom('Поточна петля').click()
+  await expect.poll(picture).toBe(atStitch)
+
   const add = page.getByRole('button', { name: '+1 петля' })
   await add.click()
   await expect(stitch).toContainText('13')
