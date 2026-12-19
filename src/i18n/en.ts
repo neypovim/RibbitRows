@@ -144,6 +144,11 @@ export const en = {
   reminder: 'Time to export a backup of “{name}”.',
   reminderHint: 'Save the file and send it to yourself, so your progress is safe.',
   remindLater: 'Remind me in 3 days',
+  dockHandle: 'Move the panel',
+  dockTop: 'Dock: top',
+  dockBottom: 'Dock: bottom',
+  dockLeft: 'Dock: left',
+  dockRight: 'Dock: right',
 }
 
 export type Messages = Record<keyof typeof en, string>

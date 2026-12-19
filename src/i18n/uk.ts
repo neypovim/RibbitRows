@@ -146,6 +146,11 @@ export const uk: Messages = {
   reminder: 'Час експортувати резервну копію «{name}».',
   reminderHint: 'Збережіть файл і надішліть собі, щоб не втратити прогрес.',
   remindLater: 'Нагадати за 3 дні',
+  dockHandle: 'Перемістити панель',
+  dockTop: 'Панель: зверху',
+  dockBottom: 'Панель: знизу',
+  dockLeft: 'Панель: ліворуч',
+  dockRight: 'Панель: праворуч',
 }
 
 /** Ukrainian has separate words for a knitted and an embroidered stitch. */
