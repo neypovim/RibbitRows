@@ -8,7 +8,7 @@ const TOLERANCE = 12 ** 2
  * Marks the background: cells in the main color of the border that are connected to the border.
  * The same color inside the subject, like the white of an eye, is kept.
  */
-export function findBackground({ stitches, rows, clear }: Averaged, labs: Lab[]): Uint8Array {
+export function findBackground({ stitches, rows, clear }: Omit<Averaged, 'rgb'>, labs: Lab[]): Uint8Array {
   const border: number[] = []
   for (let i = 0; i < clear.length; i++) {
     const column = i % stitches

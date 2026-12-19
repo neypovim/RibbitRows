@@ -12,7 +12,7 @@ export interface Averaged {
 }
 
 /** For each cell along one side: the pixels it covers, and how much of each. */
-function spans(cells: number, pixels: number): { at: number; weight: number }[][] {
+export function spans(cells: number, pixels: number): { at: number; weight: number }[][] {
   return Array.from({ length: cells }, (_, i) => {
     const from = (i * pixels) / cells
     const to = ((i + 1) * pixels) / cells
