@@ -102,3 +102,14 @@
 .storage { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
 .storage .icon { color: var(--hero); }
 .app-version { color: var(--muted); font-size: 0.8rem; text-align: center; }
+
+/* Two columns. A button that is left over, or whose longest word does not fit, for example with enlarged text, gets a row of its own. */
+.chart-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.card > .chart-actions > * { flex: 1 1 calc(50% - 5px); padding: 4px; font-size: 0.95rem; line-height: 1.15; text-align: center; }
+.card > .chart-actions > .primary { flex-basis: 100%; font-size: 1rem; }
+/* The longest word, “Налаштування”, just fits. */
+@media (max-width: 340px) {
+  .card > .chart-actions > :not(.primary) { font-size: 0.875rem; }
+}
+/* Away from the others, so that it is not tapped by accident. */
+.card > .quiet { justify-self: end; padding: 0 12px; border-color: transparent; background: none; box-shadow: none; }

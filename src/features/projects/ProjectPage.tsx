@@ -10,6 +10,7 @@ import { ExportPanel } from '../backup/ExportPanel'
 import { ThreadLinesDialog } from '../threads/ThreadLinesDialog'
 import { CrossStitchSection } from './CrossStitchSection'
 import { YarnSection } from './YarnSection'
+import './projects.css'
 
 export function ProjectPage({ projectId }: { projectId: string }) {
   const { t } = useI18n()
@@ -67,15 +68,15 @@ export function ProjectPage({ projectId }: { projectId: string }) {
             <p className="muted">{t('rowsProgress', { done, total: chart.rows })}</p>
             <progress value={done} max={chart.rows} aria-label={chart.name} />
           </div>
-          <div className="bar">
-            <a className="button" href={paths.chart(chart.id)}>{t('openChart')}</a>
+          <div className="chart-actions">
+            <a className="button primary" href={paths.chart(chart.id)}>{t('openChart')}</a>
             {chart.source === 'cells' && <a className="button" href={paths.cells(chart.id)}>{t('editCells')}</a>}
             <a className="button" href={paths.grid(chart.id)}>{t('editGrid')}</a>
             {/* Charts made of cells have their threads in the cell editor. */}
             {project.craft === 'embroidery' && chart.source === 'image' && <button onClick={() => setThreadsOf(chart.id)}>{t('threads')}</button>}
             {project.craft === 'embroidery' && <a className="button" href={paths.thread(chart.id)}>{t('calculateThread')}</a>}
-            <button className="danger" onClick={() => removeChart(chart)}>{t('delete')}</button>
           </div>
+          <button className="danger quiet" onClick={() => removeChart(chart)}>{t('delete')}</button>
         </article>
       ))}
       <div className="fields">

@@ -33,7 +33,7 @@ button:active:not(:disabled), .button:active { transform: translateY(3px); box-s
 /* Links that do not look like buttons, and what opens and closes. */
 a:active:not(.button), summary:active { opacity: 0.6; }
 button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--lime); }
+button.primary, .button.primary { background: var(--lime); }
 button.danger { color: var(--danger); }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
