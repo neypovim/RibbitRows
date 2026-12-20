@@ -154,6 +154,8 @@ export const en = {
   markRange: 'Enter whole numbers: at least every 2 rows, rows from 1 to {max}, and the last row not before the first.',
   markRows: 'Rows: {rows}',
   markGarmentRows: 'in the garment: {rows}',
+  markNoEnd: 'no end',
+  markAfterEnd: 'From row {row}, after the last row',
   markOutside: 'From row {row}, outside the chart',
   markDeleted: 'Deleted: {text}',
   markRow: 'Row {row}',

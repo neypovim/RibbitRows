@@ -9,6 +9,8 @@ const card = (page: Page, name: string) => page.locator('.card', { has: page.get
 const rowNumber = (page: Page) => page.locator('.counter.lime .counter-value')
 const stitchNumber = (page: Page) => page.locator('.counter.cream .counter-value')
 
+const LONG = 'Прибавка: по одній з кожного боку, через одну від краю, перехресною, щоб не було дірочки'
+
 /** All that can be read, or heard with a screen reader. */
 const allText = (page: Page) =>
   page.locator('main').evaluate((e) => [(e as HTMLElement).innerText, ...[...e.querySelectorAll('*')].flatMap((x) => [x.getAttribute('aria-label'), x.getAttribute('title'), x.matches('.sr-only') ? x.textContent : ''])].join('\n'))
@@ -151,20 +153,23 @@ for (const language of ['uk', 'en'] as const)
       { id: 'k1', projectId: file.project.id, name, order: 0, rows: 1888, firstRowSide: 'wrong' },
       { id: 'k2', projectId: file.project.id, name, order: 1, rows: 1888, stitches: 1888, firstRowSide: 'right' },
       { id: 'k3', projectId: file.project.id, name: 'Шарф', order: 2 },
+      { id: 'k4', projectId: file.project.id, name: 'Манжет', order: 3, rows: 9, firstRowSide: 'right', marks: [{ id: 'm', text: LONG, every: 2, from: 2 }] },
+      { id: 'k5', projectId: file.project.id, name: 'Шапка', order: 4, stitches: 1888, marks: [{ id: 'm', text: LONG, every: 2, from: 2 }] },
     ]
     const rows = Array.from({ length: 1087 }, (_, i) => i + 1)
-    const progress = [...file.progress, ...counters.map((c) => ({ chartId: c.id, kind: 'rows', completedRows: rows, currentRow: 1088, stitchesDone: c.stitches ? 1087 : 0 }))]
+    const progress = [...file.progress, ...counters.map((c) => ({ chartId: c.id, kind: 'rows', completedRows: c.id === 'k4' ? [1] : rows, currentRow: c.id === 'k4' ? 2 : 1088, stitchesDone: c.stitches ? 1087 : 0 }))]
     await page.goto('#/')
     await page.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...file, counters, progress })) })
     await expect(page.locator('.project-card')).toHaveCount(4)
     for (const { id } of counters) {
       await page.goto(`#/counter/${id}`)
-      await expect(rowNumber(page)).toHaveText('1088')
-      for (const [width, height] of [[320, 568], [360, 640], [412, 915], [568, 320], [740, 360], [640, 280], [768, 1024], [1280, 800]] as const) {
+      await expect(rowNumber(page)).toHaveText(id === 'k4' ? '2' : '1088')
+      await expect(page.locator('.mark-banner')).toHaveCount('k4 k5'.includes(id) ? 1 : 0)
+      for (const [width, height] of [[320, 568], [360, 640], [412, 915], [412, 640], [568, 320], [740, 360], [640, 280], [768, 1024], [1280, 800]] as const) {
         await resize(page, width, height)
         await checkLayout(page)
         const problems = await page.evaluate(() => {
-          const boxes = [...document.querySelectorAll<HTMLElement>('.counter, .tracker-line, .controls button, .tracker-head')].map((e) => ({ name: e.className, box: e.getBoundingClientRect() }))
+          const boxes = [...document.querySelectorAll<HTMLElement>('.counter, .tracker-line, .mark-banner, .controls button, .tracker-head')].map((e) => ({ name: e.className, box: e.getBoundingClientRect() }))
           const found = boxes.filter(({ box }) => box.top < 0 || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight).map(({ name }) => `${name} is cut`)
           for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1))
             if (a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1) found.push(`${a.name} overlaps ${b.name}`)
@@ -181,7 +186,7 @@ for (const language of ['uk', 'en'] as const)
         expect(problems, `${id} at ${width} x ${height}`).toEqual([])
         await page.screenshot({ path: info.outputPath(`${id}-${width}x${height}.png`) })
       }
-      if (id !== 'k2') expect(await allText(page)).not.toMatch(/stitch|пет[ле]/i)
+      if (id !== 'k2' && id !== 'k5') expect(await allText(page)).not.toMatch(/stitch|пет[ле]/i)
     }
     await resize(page, 320, 568)
     await page.goto(`#/project/${file.project.id}`)

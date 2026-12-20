@@ -1,6 +1,6 @@
-import type { RowMark, RowProgress } from '../types'
+import { MAX_GRID, type RowMark, type RowProgress } from '../types'
 
-// Marks use the rows of the chart. They may lie beyond its last row, after the grid was made smaller.
+// Marks use the rows of the chart or counter. They may lie beyond its last row, after the grid was made smaller.
 
 /** How many marks a banner lists by name. */
 export const MAX_LISTED = 3
@@ -18,6 +18,16 @@ export function rowsOf(mark: RowMark, rows: number): number[] {
   const found: number[] = []
   for (let r = mark.from; r <= Math.min(rows, mark.to ?? rows); r += mark.every) found.push(r)
   return found
+}
+
+/**
+ * The rows of a mark as a short text: all of them if there are few, otherwise the first ones and the last.
+ * Without a number of rows, a mark that repeats and has no last row of its own goes on forever. Empty if no row is left.
+ */
+export function rowsText(mark: RowMark, rows: number | undefined, offset = 0): string {
+  const all = rowsOf(mark, rows ?? MAX_GRID).map((r) => r + offset)
+  if (rows === undefined && 'every' in mark && mark.to === undefined) return [...all.slice(0, 3), '…'].join(', ')
+  return (all.length > 5 ? [...all.slice(0, 3), '…', all.at(-1)] : all).join(', ')
 }
 
 /** The closest row after `row` that has marks, with these marks. */

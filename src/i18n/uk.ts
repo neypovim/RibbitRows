@@ -156,6 +156,8 @@ export const uk: Messages = {
   markRange: 'Введіть цілі числа: повтор щонайменше через 2 ряди, ряди від 1 до {max}, останній ряд не раніше першого.',
   markRows: 'Ряди: {rows}',
   markGarmentRows: 'у виробі: {rows}',
+  markNoEnd: 'без кінця',
+  markAfterEnd: 'З ряду {row}, після останнього ряду',
   markOutside: 'З ряду {row}, поза схемою',
   markDeleted: 'Видалено: {text}',
   markRow: 'Ряд {row}',

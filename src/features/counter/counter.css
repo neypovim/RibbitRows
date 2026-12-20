@@ -2,27 +2,33 @@
 .counter-form .muted { margin-top: 4px; }
 
 /* There is no chart, so the numbers get its space. */
-.count-body { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 14px; width: 100%; max-width: 620px; min-height: 0; margin: 0 auto; }
-.count-numbers { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
-.tracker.counting .counters { --numeral: min(130px, 22dvh); }
-.tracker.counting .counters.single { grid-template-columns: minmax(0, 1fr); --numeral: min(220px, 32dvh); }
+.count-body { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 620px; min-height: 0; margin: 0 auto; }
+.count-numbers { container-type: size; position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
+.count-actions { display: grid; gap: 14px; }
+/* As large as the space allows, next to what else is there: the label, the total and the line below. */
+.tracker.counting .counters { --rest: 134px; --numeral: min(130px, 100cqb - var(--rest)); }
+.tracker.counting .counters.single { grid-template-columns: minmax(0, 1fr); --numeral: min(220px, 100cqb - var(--rest)); }
 .tracker.counting .counter { display: grid; container-type: inline-size; padding: 10px 14px; border-radius: 24px; }
 .tracker.counting .counter-label { display: block; }
 .tracker.counting .counter-value { font-size: min(var(--numeral), calc(100cqi / (var(--digits) * 0.62))); }
 .counting .single .counter { text-align: center; }
 .counting .single .counter-total { justify-content: center; font-size: 1.2rem; }
+.count-mark { height: 50px; }
+/* It is right above, in large numbers. */
+.count-mark .current-row { display: none; }
+.counting .mark-full.in-panel { bottom: 0; }
+/* The areas of the page of a chart do not exist here. */
+.counting .controls { grid-area: auto; }
 .counting .controls.rows-only { grid-template-columns: 64px minmax(0, 1fr); }
 .counting .rows-only .add { min-height: 96px; }
 
-/* The areas of the page of a chart do not exist here. */
-.counting .controls { grid-area: auto; }
-
 /* Phones on their side: the numbers beside the buttons. */
 @media (orientation: landscape) and (max-height: 560px) {
-  .count-body { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 16px; max-width: 900px; }
+  .count-body { flex-direction: row; gap: 16px; max-width: 900px; }
+  .count-body > * { flex: 1 1 0; min-width: 0; }
   .count-numbers { gap: 6px; }
-  .tracker.counting .counters { --numeral: min(110px, 24dvh); }
-  .tracker.counting .counters.single { --numeral: min(150px, 32dvh); }
+  .count-actions { align-content: center; gap: 8px; }
+  .tracker.counting .counters { --rest: 126px; }
   .tracker.counting .counter { padding: 4px 14px; border-radius: 18px; }
-  .counting .controls { align-self: center; }
+  .counting .rows-only .add { min-height: 84px; }
 }

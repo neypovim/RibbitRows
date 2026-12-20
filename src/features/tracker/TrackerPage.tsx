@@ -262,7 +262,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
           />
         </div>
       </div>
-      {showMarks && <MarksDialog chart={chart} currentRow={progress.currentRow} onClose={() => setShowMarks(false)} />}
+      {showMarks && <MarksDialog owner={chart} currentRow={progress.currentRow} onClose={() => setShowMarks(false)} />}
     </main>
   )
 }

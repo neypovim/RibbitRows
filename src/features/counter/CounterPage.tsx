@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { paths } from '../../app/router'
 import { db } from '../../db/db'
 import { counterGrid, counterState, hasStarted } from '../../domain/progress/counter'
+import { openMarks } from '../../domain/progress/marks'
 import { finishRow, isFinished, removeStitch } from '../../domain/progress/progress'
 import type { Counter, Progress, Project } from '../../domain/types'
 import { useI18n } from '../../i18n'
@@ -10,6 +11,8 @@ import { useWakeLock } from '../../platform/useWakeLock'
 import { Icon } from '../../ui/Icon'
 import { ProgressLine } from '../../ui/ProgressLine'
 import { Controls } from '../tracker/Controls'
+import { MarkBanner } from '../tracker/MarkBanner'
+import { MarksDialog } from '../tracker/MarksDialog'
 import { NumberBlock } from '../tracker/NumberBlock'
 import { useSteps } from '../tracker/useSteps'
 import '../tracker/tracker.css'
@@ -34,12 +37,17 @@ function Counting({ counter, progress, project }: { counter: Counter; progress: 
   const { forCraft } = useI18n()
   const t = forCraft(project.craft)
   const [editing, setEditing] = useState(false)
-  const steps = useSteps(counter.id, counter.marks ?? [])
+  const [showMarks, setShowMarks] = useState(false)
+  const numbers = useRef<HTMLDivElement>(null)
+  const marks = counter.marks ?? []
+  const steps = useSteps(counter.id, marks)
+  const { dismissed, passed } = steps
   useWakeLock()
 
   const { row, rows, stitches, side, finished, fraction } = counterState(counter, progress)
   // A counter without an end stops at the largest number of rows.
   const full = isFinished(progress, counterGrid(counter))
+  const open = finished ? [] : openMarks(marks, dismissed, row)
   const direction = side && (side === 'right' ? `← ${t('rightSide')}` : `→ ${t('wrongSide')}`)
   return (
     <main className="tracker counting">
@@ -49,6 +57,7 @@ function Counting({ counter, progress, project }: { counter: Counter; progress: 
           <h1>{counter.name}</h1>
           <p>{project.name}</p>
         </div>
+        <button className="round labelled" onClick={() => setShowMarks(true)}><Icon name="flag" />{t('marks')}</button>
         <button className="round" aria-label={t('editCounter')} title={t('editCounter')} onClick={() => setEditing(true)}><Icon name="sliders" /></button>
       </header>
 
@@ -64,7 +73,7 @@ function Counting({ counter, progress, project }: { counter: Counter; progress: 
       </p>
 
       <div className="count-body">
-        <div className="count-numbers">
+        <div ref={numbers} className="count-numbers">
           <div className={stitches ? 'counters' : 'counters single'}>
             <NumberBlock tone="lime" label={t('counterRow')} value={row} total={rows === undefined ? undefined : t('ofTotal', { total: rows })} />
             {stitches && <NumberBlock tone="cream" label={t('counterStitch')} value={stitches.next} total={t('ofTotal', { total: stitches.total })} />}
@@ -81,15 +90,37 @@ function Counting({ counter, progress, project }: { counter: Counter; progress: 
             {fraction !== null && <ProgressLine fraction={fraction} label={counter.name} />}
           </div>
         </div>
-        {stitches ? <Controls t={t} steps={steps} finished={full} /> : (
-          // Every row has a number of stitches of its own, so there are none to count.
-          <div className="controls rows-only">
-            <button className="add" onClick={() => void steps.change(finishRow)} disabled={full}>{t('addRow')}</button>
-            <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void steps.undo()} disabled={!steps.undoable}><Icon name="undo" size={28} /></button>
-            <button className="remove" onClick={() => void steps.change(removeStitch)} disabled={!hasStarted(progress)}>{t('removeRow')}</button>
-          </div>
-        )}
+        <div className="count-actions">
+          {/* Has its space as long as there are marks, so that no button moves when one is shown. */}
+          {marks.length > 0 && (
+            <div className="count-mark" aria-live="polite">
+              {(open.length > 0 || passed.length > 0) && (
+                <MarkBanner
+                  // Other marks start with one line again.
+                  key={`${row} ${open.map((m) => m.id).join()} ${passed.join()}`}
+                  card
+                  cover={numbers}
+                  t={t}
+                  row={row}
+                  open={open}
+                  marks={marks}
+                  passed={passed}
+                  onDismiss={() => steps.dismiss(row)}
+                />
+              )}
+            </div>
+          )}
+          {stitches ? <Controls t={t} steps={steps} finished={full} /> : (
+            // Every row has a number of stitches of its own, so there are none to count.
+            <div className="controls rows-only">
+              <button className="add" onClick={() => void steps.change(finishRow)} disabled={full}>{t('addRow')}</button>
+              <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void steps.undo()} disabled={!steps.undoable}><Icon name="undo" size={28} /></button>
+              <button className="remove" onClick={() => void steps.change(removeStitch)} disabled={!hasStarted(progress)}>{t('removeRow')}</button>
+            </div>
+          )}
+        </div>
       </div>
+      {showMarks && <MarksDialog owner={counter} currentRow={row} onClose={() => setShowMarks(false)} />}
       {editing && <CounterDialog projectId={project.id} edited={{ counter, progress }} onClose={() => setEditing(false)} />}
     </main>
   )
