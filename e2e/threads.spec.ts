@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { frogData } from '../test-support/cells'
+import { FROG_PALETTE, frogData } from '../test-support/cells'
 import { checkLayout, resize } from './layout'
 import { seedFrog } from './seed'
 
@@ -113,6 +113,42 @@ test('fits a very small phone in Ukrainian', async ({ page }, info) => {
   await dialog(page).getByRole('button', { name: 'Закрити' }).tap()
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('legend-uk.png') })
+})
+
+test('lists as many colors as it counts, and says when some are below', async ({ page }, info) => {
+  // No cell has the last seven.
+  const unused = Array.from({ length: 7 }, (_, i) => ({ id: `unused${i}`, name: `unused ${i + 1}`, color: `#80${i}080` }))
+  await resize(page, 412, 1000)
+  await seedFrog(page, 'embroidery', [...FROG_PALETTE, ...unused])
+  await page.goto('#/chart/c/cells')
+  await openThreads(page)
+  const rows = dialog(page).getByRole('listitem')
+  const more = dialog(page).locator('.more-below')
+  await expect(rows).toHaveCount(12)
+  await expect(dialog(page).getByRole('status')).toHaveText('Colors with a thread: 0 of 12')
+  await expect(rows.last()).toContainText('Stitches: 0')
+  // The list ends between two colors here, and looked complete with 11 of them.
+  await expect(rows.nth(10)).toBeInViewport({ ratio: 1 })
+  await expect(more).toHaveText('↓ More below: 1')
+  await page.screenshot({ path: info.outputPath('below.png') })
+  await rows.last().scrollIntoViewIfNeeded()
+  await expect(rows.last()).toBeInViewport({ ratio: 0.99 })
+  await expect(more).toHaveCount(0)
+
+  // It follows the window, and the rows that grow.
+  await resize(page, 320, 568)
+  await expect(more).toHaveCount(1)
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('below-320.png') })
+  await resize(page, 412, 1100)
+  await expect(more).toHaveCount(0)
+  for (const { name } of unused) await code(page, name).fill('310')
+  await code(page, 'unused 7').press('Enter')
+  await expect(dialog(page).getByRole('status')).toHaveText('Colors with a thread: 7 of 12')
+  await expect(rows).toHaveCount(12)
+  await expect(more).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
 })
 
 test('leaves knitting as it was', async ({ page }) => {

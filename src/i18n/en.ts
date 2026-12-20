@@ -201,6 +201,7 @@ export const en = {
   threadWithCode: 'Code {code}',
   sharedThread: 'Same thread: {names}. Stitches together: {count}.',
   coloursWithThread: 'Colors with a thread: {n} of {total}',
+  moreBelow: 'More below: {n}',
   threadRemoved: 'Thread removed: {code}.',
   noThreadLines: 'This chart is a picture, so its stitches cannot be counted here. Type in the threads from its legend, with the number of crosses.',
   addThread: 'Add thread',

@@ -203,6 +203,7 @@ export const uk: Messages = {
   threadWithCode: 'Код {code}',
   sharedThread: 'Та сама нитка: {names}. Разом стібків: {count}.',
   coloursWithThread: 'Кольорів із ниткою: {n} з {total}',
+  moreBelow: 'Нижче ще: {n}',
   threadRemoved: 'Нитку прибрано: {code}.',
   noThreadLines: 'Ця схема є зображенням, тож порахувати її хрестики тут не можна. Введіть нитки з її легенди й кількість хрестиків.',
   addThread: 'Додати нитку',

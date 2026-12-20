@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { FROG, FROG_PALETTE, frogData } from '../test-support/cells'
+import type { PaletteEntry } from '../src/domain/types'
 import { GRID, generateChart } from '../test-support/chart'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -50,7 +51,7 @@ export async function seed(page: Page) {
 }
 
 /** A chart made of cells, with three rows done. */
-export async function seedFrog(page: Page, craft: 'knitting' | 'embroidery' = 'knitting') {
+export async function seedFrog(page: Page, craft: 'knitting' | 'embroidery' = 'knitting', palette: PaletteEntry[] = FROG_PALETTE) {
   await page.goto('')
   await expect(page.getByText('No projects yet.')).toBeVisible()
   await page.evaluate(
@@ -76,7 +77,7 @@ export async function seedFrog(page: Page, craft: 'knitting' | 'embroidery' = 'k
       })
       db.close()
     },
-    { grid: FROG, palette: FROG_PALETTE, data: frogData(), craft },
+    { grid: FROG, palette, data: frogData(), craft },
   )
   await page.reload()
 }

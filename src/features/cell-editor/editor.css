@@ -54,6 +54,7 @@ body:has(.editor) .toast-top { top: calc(72px + env(safe-area-inset-top)); }
 
 /* Only the list scrolls. */
 .threads[open] { display: flex; flex-direction: column; }
+.threads-list { position: relative; display: flex; flex-direction: column; min-height: 0; }
 .threads ul { display: grid; gap: 8px; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
 .threads li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 14px; }
 .threads li > div { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
@@ -62,7 +63,9 @@ body:has(.editor) .toast-top { top: calc(72px + env(safe-area-inset-top)); }
 .threads input { width: 92px; min-height: 44px; padding: 0 8px; font-size: 1rem; font-weight: 600; text-transform: uppercase; }
 /* The scroll area would cut off an outline outside the field. */
 .threads input:focus-visible { outline-offset: -3px; }
-.threads > :not(ul) { flex: none; }
+.threads > :not(.threads-list) { flex: none; }
+/* Over the list, so that nothing moves when it goes away. Taps go through. */
+.more-below { position: absolute; bottom: 4px; left: 50%; padding: 2px 10px; border: 2px solid var(--ink); border-radius: 14px; background: var(--yellow); color: var(--ink); font-size: 0.8rem; font-weight: 600; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
 
 .colour-button { position: relative; overflow: hidden; }
 .colour-button[aria-disabled='true'] { opacity: 0.45; }
