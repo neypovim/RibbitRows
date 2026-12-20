@@ -1,8 +1,8 @@
 import { CROSS_STITCH_VERSION } from '../domain/calc/crossStitch'
 import type { CalculatorForm } from '../domain/calc/form'
-import { findPart } from '../domain/calc/parts'
+import { findPart, type Part } from '../domain/calc/parts'
 import { FORMULA_VERSION } from '../domain/calc/yarn'
-import { counterGrid, fitCounter, followPart, hasStarted, partName, startAtRow } from '../domain/progress/counter'
+import { counterGrid, fitCounter, followPart, hasStarted, keepNumbers, partName, startAtRow, takeOverPart } from '../domain/progress/counter'
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
 import { MAX_CALCULATION_NAME, MAX_COUNTER_NAME, MAX_GRID, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Counter, type CounterSource, type Craft, type CrossStitchCalculation, type GridLayout, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
@@ -259,6 +259,20 @@ export async function changeCounter(id: string, change: (counter: Counter) => Co
     await db.counters.put(changed)
     await db.progress.put(fitCounter(progress, changed))
     await touch(counter.projectId)
+  })
+}
+
+/**
+ * The user has decided whether a counter takes over the new numbers of its part, or keeps its own. Does nothing if
+ * the part has changed again since they were shown: then the user has to see the newest ones first.
+ */
+export async function settlePart(id: string, shown: Pick<Part, 'rows' | 'stitches'>, takeOver: boolean): Promise<void> {
+  await db.transaction('rw', db.projects, db.counters, db.calculations, db.progress, async () => {
+    const source = (await db.counters.get(id))?.source
+    const calculation = source && (await db.calculations.get(source.calculationId))
+    const part = source && calculation && !calculation.kind && findPart(calculation.inputs, source)
+    if (typeof part !== 'object' || part.rows !== shown.rows || part.stitches !== shown.stitches) return
+    await changeCounter(id, (counter) => (takeOver ? takeOverPart(counter, part) : keepNumbers(counter, part)))
   })
 }
 

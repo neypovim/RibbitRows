@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { paths } from '../../app/router'
 import { db } from '../../db/db'
-import { counterGrid, counterState, hasStarted } from '../../domain/progress/counter'
+import { findPart, type Part } from '../../domain/calc/parts'
+import { counterGrid, counterState, hasStarted, partNews } from '../../domain/progress/counter'
 import { openMarks } from '../../domain/progress/marks'
 import { finishRow, isFinished, removeStitch } from '../../domain/progress/progress'
 import type { Counter, Progress, Project } from '../../domain/types'
@@ -17,6 +18,7 @@ import { NumberBlock } from '../tracker/NumberBlock'
 import { useSteps } from '../tracker/useSteps'
 import '../tracker/tracker.css'
 import { CounterDialog } from './CounterDialog'
+import { PartDialog, useNewsTitle } from './PartNote'
 import './counter.css'
 
 export function CounterPage({ id }: { id: string }) {
@@ -25,7 +27,10 @@ export function CounterPage({ id }: { id: string }) {
     const counter = await db.counters.get(id)
     const progress = await db.progress.get(id)
     const project = counter && (await db.projects.get(counter.projectId))
-    return counter && progress && project ? { counter, progress, project } : null
+    const source = counter?.source
+    const calculation = source && (await db.calculations.get(source.calculationId))
+    const part = calculation && !calculation.kind ? findPart(calculation.inputs, source) : 'unknown'
+    return counter && progress && project ? { counter, progress, project, part } : null
   }, [id])
   if (data === undefined) return <p className="page">{t('loading')}</p>
   if (data === null) return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
@@ -33,11 +38,14 @@ export function CounterPage({ id }: { id: string }) {
 }
 
 /** The current row in large numbers, with the buttons of the page of a chart. */
-function Counting({ counter, progress, project }: { counter: Counter; progress: Progress; project: Project }) {
+function Counting({ counter, progress, project, part }: { counter: Counter; progress: Progress; project: Project; part: ReturnType<typeof findPart> }) {
   const { forCraft } = useI18n()
   const t = forCraft(project.craft)
   const [editing, setEditing] = useState(false)
   const [showMarks, setShowMarks] = useState(false)
+  const [showNote, setShowNote] = useState(false)
+  const newsTitle = useNewsTitle()
+  const news = typeof part === 'object' ? partNews(counter, part, progress) : null
   const numbers = useRef<HTMLDivElement>(null)
   const marks = counter.marks ?? []
   const steps = useSteps(counter.id, marks)
@@ -72,23 +80,27 @@ function Counting({ counter, progress, project }: { counter: Counter; progress: 
         )}
       </p>
 
-      <div className="count-body">
-        <div ref={numbers} className="count-numbers">
-          <div className={stitches ? 'counters' : 'counters single'}>
-            <NumberBlock tone="lime" label={t('counterRow')} value={row} total={rows === undefined ? undefined : t('ofTotal', { total: rows })} />
-            {stitches && <NumberBlock tone="cream" label={t('counterStitch')} value={stitches.next} total={t('ofTotal', { total: stitches.total })} />}
+      <div className={news ? 'count-body with-note' : 'count-body'}>
+        <div className="count-main">
+          <div ref={numbers} className="count-numbers">
+            <div className={stitches ? 'counters' : 'counters single'}>
+              <NumberBlock tone="lime" label={t('counterRow')} value={row} total={rows === undefined ? undefined : t('ofTotal', { total: rows })} />
+              {stitches && <NumberBlock tone="cream" label={t('counterStitch')} value={stitches.next} total={t('ofTotal', { total: stitches.total })} />}
+            </div>
+            <div className="tracker-line">
+              <p aria-hidden="true">
+                {finished ? <strong>{t('chartFinished')}</strong> : (
+                  <>
+                    <span>{direction}</span>
+                    <span>{stitches ? t('doneInRow', { done: stitches.done, total: stitches.total }) : t('rowsDone', { done: progress.completedRows.length })}</span>
+                  </>
+                )}
+              </p>
+              {fraction !== null && <ProgressLine fraction={fraction} label={counter.name} />}
+            </div>
           </div>
-          <div className="tracker-line">
-            <p aria-hidden="true">
-              {finished ? <strong>{t('chartFinished')}</strong> : (
-                <>
-                  <span>{direction}</span>
-                  <span>{stitches ? t('doneInRow', { done: stitches.done, total: stitches.total }) : t('rowsDone', { done: progress.completedRows.length })}</span>
-                </>
-              )}
-            </p>
-            {fraction !== null && <ProgressLine fraction={fraction} label={counter.name} />}
-          </div>
+          {/* One line here: what it means, and the choice, are in a dialog. */}
+          {news && <button className="count-note" aria-haspopup="dialog" onClick={() => setShowNote(true)}><span>{newsTitle(news)}</span><Icon name="down" /></button>}
         </div>
         <div className="count-actions">
           {/* Has its space as long as there are marks, so that no button moves when one is shown. */}
@@ -121,6 +133,7 @@ function Counting({ counter, progress, project }: { counter: Counter; progress: 
         </div>
       </div>
       {showMarks && <MarksDialog owner={counter} currentRow={row} onClose={() => setShowMarks(false)} />}
+      {showNote && news && <PartDialog counter={counter} progress={progress} part={part as Part} onClose={() => setShowNote(false)} />}
       {editing && <CounterDialog projectId={project.id} edited={{ counter, progress }} onClose={() => setEditing(false)} />}
     </main>
   )

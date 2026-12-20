@@ -40,3 +40,22 @@ export const allText = (page: Page, selector = 'main') =>
 
 /** The phones that everything is checked on: upright, and on their side. */
 export const PHONES = [[320, 568], [360, 640], [412, 915], [568, 320], [740, 360], [640, 280]] as const
+
+/** Puts a counter into a row, with all rows before it complete. */
+export async function putRow(page: Page, name: string, currentRow: number, stitchesDone = 0) {
+  await page.evaluate(async ({ name, currentRow, stitchesDone }) => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open('ribbit-rows')
+      open.onsuccess = () => resolve(open.result)
+    })
+    const tx = db.transaction(['counters', 'progress'], 'readwrite')
+    const all = tx.objectStore('counters').getAll()
+    all.onsuccess = () => {
+      const { id } = all.result.find((c: { name: string }) => c.name === name)
+      tx.objectStore('progress').put({ chartId: id, kind: 'rows', completedRows: Array.from({ length: currentRow - 1 }, (_, i) => i + 1), currentRow, stitchesDone })
+    }
+    await new Promise((resolve) => (tx.oncomplete = resolve))
+    db.close()
+  }, { name, currentRow, stitchesDone })
+  await page.reload()
+}

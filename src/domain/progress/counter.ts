@@ -94,6 +94,32 @@ function seen(counter: Counter, part: Part): Counter {
 export const partHasChanged = ({ source }: Counter, part: Part): boolean =>
   source !== undefined && (source.rows !== part.rows || source.stitches !== part.stitches)
 
+export interface PartNews {
+  rows?: { now: number; before: number }
+  stitches?: { now: number; before: number }
+  /** The new end is before the current row. */
+  endsBefore: boolean
+  effects: Effects
+}
+
+/**
+ * What to tell the user about a part that has changed since the counter took over its numbers. Null if taking them
+ * over would change nothing, for example other stitches in a counter that only counts rows.
+ */
+export function partNews(counter: Counter, part: Part, p: RowProgress): PartNews | null {
+  const { source } = counter
+  if (!source) return null
+  const rows = source.rows !== part.rows && counter.rows !== part.rows
+  const stitches = counter.stitches !== undefined && source.stitches !== part.stitches && counter.stitches !== part.stitches
+  if (!rows && !stitches) return null
+  return {
+    ...(rows && { rows: { now: part.rows, before: source.rows } }),
+    ...(stitches && part.stitches !== undefined && { stitches: { now: part.stitches, before: source.stitches ?? counter.stitches! } }),
+    endsBefore: part.rows < p.currentRow,
+    effects: effectsOf(p, counter, takeOverPart(counter, part)),
+  }
+}
+
 /** Before anything is counted: follows the part, except for what the user has changed in the counter. */
 export function followPart(counter: Counter, part: Part): Counter {
   const { source } = counter

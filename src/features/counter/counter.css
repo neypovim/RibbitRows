@@ -3,6 +3,7 @@
 
 /* There is no chart, so the numbers get its space. */
 .count-body { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 620px; min-height: 0; margin: 0 auto; }
+.count-main { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .count-numbers { container-type: size; position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
 .count-actions { display: grid; gap: 14px; }
 /* As large as the space allows, next to what else is there: the label, the total and the line below. */
@@ -26,9 +27,22 @@
 @media (orientation: landscape) and (max-height: 560px) {
   .count-body { flex-direction: row; gap: 16px; max-width: 900px; }
   .count-body > * { flex: 1 1 0; min-width: 0; }
-  .count-numbers { gap: 6px; }
+  .count-main, .count-numbers { gap: 6px; }
   .count-actions { align-content: center; gap: 8px; }
   .tracker.counting .counters { --rest: 126px; }
   .tracker.counting .counter { padding: 4px 14px; border-radius: 18px; }
   .counting .rows-only .add { min-height: 84px; }
 }
+/* Not tall enough for the progress, too. */
+@media (orientation: landscape) and (max-height: 350px) {
+  .with-note .tracker-line { display: none; }
+  .tracker.counting .with-note .counters { --rest: 66px; }
+}
+
+/* A part of the calculation has changed. */
+.count-note { display: flex; align-items: center; gap: 8px; flex: none; min-height: 52px; padding: 4px 14px; border: 0; border-radius: 18px; background: var(--yellow); box-shadow: none; font-size: 0.95rem; line-height: 1.2; text-align: left; }
+.count-note > span { flex: 1; min-width: 0; }
+.count-note:active:not(:disabled) { transform: none; box-shadow: none; opacity: 0.8; }
+.part-note { display: grid; gap: 8px; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--yellow); }
+.part-note .bar > button { flex: 1 1 110px; padding: 0 8px; }
+dialog .part-note { padding: 0; border: 0; background: none; }

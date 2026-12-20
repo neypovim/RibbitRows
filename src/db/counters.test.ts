@@ -8,7 +8,7 @@ import { partHasChanged, takeOverPart, withNumbers } from '../domain/progress/co
 import { addStitch, finishRow, removeStitch } from '../domain/progress/progress'
 import { DEFAULT_LAYOUT, type CounterSource } from '../domain/types'
 import { db } from './db'
-import { addCalculation, addCellsChart, addCounter, changeCounter, changeMarks, changeProgress, createProject, deleteCalculation, deleteChart, deleteCounter, deleteProject, startPart, updateCalculation } from './repository'
+import { addCalculation, addCellsChart, addCounter, changeCounter, changeMarks, changeProgress, createProject, deleteCalculation, deleteChart, deleteCounter, deleteProject, settlePart, startPart, updateCalculation } from './repository'
 
 const addChart = (projectId: string) =>
   addCellsChart(projectId, { ...DEFAULT_LAYOUT, name: 'Chart', rows: 4, stitches: 3, cellRatio: 1 }, { palette: [], data: new Uint8Array(12) })
@@ -211,6 +211,27 @@ describe('a calculation that is saved again', () => {
     await changeCounter(first, (c) => takeOverPart(c, part))
     expect(await db.counters.get(first)).toMatchObject({ rows: 84, source: { rows: 84 } })
     expect(await db.progress.get(first)).toEqual(progress)
+  })
+
+  it('takes the new numbers over or keeps its own, as the user decides, and loses no row', async () => {
+    const { calculation, first, second } = await sleeves()
+    for (const id of [first, second]) await changeProgress(id, (p, g) => Array.from({ length: 89 }).reduce<typeof p>((q) => finishRow(q, g), p))
+    await updateCalculation(calculation, shorter)
+    const progress = await db.progress.get(first)
+    // Not what is there now, so nothing happens.
+    await settlePart(first, { rows: 90 }, true)
+    expect(await db.counters.get(first)).toMatchObject({ rows: 116, source: { rows: 116 } })
+    await settlePart(first, { rows: 84 }, true)
+    await settlePart(second, { rows: 84 }, false)
+    expect(await db.counters.get(first)).toMatchObject({ rows: 84, source: { rows: 84 } })
+    expect(await db.counters.get(second)).toMatchObject({ rows: 116, source: { rows: 84 } })
+    expect(await db.progress.get(first)).toEqual(progress)
+    // Longer again: the first one goes on in the same row once that is taken over.
+    await updateCalculation(calculation, SWEATER_INPUTS)
+    await settlePart(first, { rows: 116 }, true)
+    await changeProgress(first, finishRow)
+    expect(await db.progress.get(first)).toMatchObject({ currentRow: 91 })
+    await settlePart('missing', { rows: 116 }, true)
   })
 
   it('leaves counters alone while the part is not complete', async () => {

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { paths } from '../../app/router'
 import { deleteCounter } from '../../db/repository'
+import { findPart } from '../../domain/calc/parts'
 import type { Counter, Progress, Project, SavedCalculation } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { CounterDialog } from '../counter/CounterDialog'
+import { PartNote } from '../counter/PartNote'
 import { clearHistory } from '../tracker/undo'
 import type { Attempt } from './CalculationCard'
 
@@ -46,6 +48,7 @@ export function CountersSection({ project, counters, calculations, attempt }: Pr
               {counter.rows !== undefined && <progress value={Math.min(done, counter.rows)} max={counter.rows} aria-label={counter.name} />}
             </div>
             {from && <p className="muted origin">{t('counterFrom', { name: from.name })}</p>}
+            {from && !from.kind && counter.source && <PartNote counter={counter} progress={progress} part={findPart(from.inputs, counter.source)} />}
             <div className="chart-actions">
               <a className="button primary" href={paths.counter(counter.id)}>{t('openChart')}</a>
               <button onClick={() => setEditing(counter.id)}>{t('editCounter')}</button>

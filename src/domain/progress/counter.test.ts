@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Part } from '../calc/parts'
 import { MAX_GRID, type Counter, type RowProgress } from '../types'
-import { counterGrid, counterState, effectsOf, fitCounter, followPart, hasStarted, keepNumbers, listedCopies, partHasChanged, partName, startAtRow, takeOverPart } from './counter'
+import { counterGrid, counterState, effectsOf, fitCounter, followPart, hasStarted, keepNumbers, listedCopies, partHasChanged, partName, partNews, startAtRow, takeOverPart } from './counter'
 import { addStitch, finishRow, removeStitch } from './progress'
 
 const shaped = { rows: 116 }
@@ -132,6 +132,25 @@ describe('a part with other numbers', () => {
     for (const counter of [taken, kept]) expect([partHasChanged(counter, part(190, 120)), partHasChanged(counter, part(191, 120))]).toEqual([false, true])
     const { source: _, ...manual } = back
     expect(partHasChanged(manual, part(1))).toBe(false)
+  })
+
+  it('is told about only if taking its numbers over would change something', () => {
+    const news = (changes: Partial<Counter>, p: Part, row = 50, done = 0) => partNews({ ...back, ...changes }, p, at(row, done))
+    const calm = { finishes: false, fewerStitches: 0, onlyRows: false }
+    expect(news({}, part(180, 110))).toBeNull()
+    expect(news({}, part(190, 110))).toEqual({ rows: { now: 190, before: 180 }, endsBefore: false, effects: calm })
+    expect(news({}, part(180, 100), 50, 105)).toEqual({ stitches: { now: 100, before: 110 }, endsBefore: false, effects: { ...calm, fewerStitches: 6 } })
+    expect(news({}, part(170), 50, 5)).toEqual({ rows: { now: 170, before: 180 }, endsBefore: false, effects: { ...calm, fewerStitches: 5, onlyRows: true } })
+    // The current row is 90, so 89 are complete.
+    expect(news({}, part(90, 110), 90)).toMatchObject({ endsBefore: false, effects: calm })
+    expect(news({}, part(89, 110), 90)).toMatchObject({ endsBefore: true, effects: { finishes: true } })
+    // Typed by the user before, or not counted at all.
+    expect(news({ rows: 190 }, part(190, 110))).toBeNull()
+    const { stitches: _, ...rowsOnly } = back
+    expect(partNews(rowsOnly, part(180, 90), at(50))).toBeNull()
+    expect(partNews(rowsOnly, part(190, 90), at(50))).toEqual({ rows: { now: 190, before: 180 }, endsBefore: false, effects: calm })
+    const { source: __, ...manual } = back
+    expect(partNews(manual, part(1), at(50))).toBeNull()
   })
 
   it('makes a counter count only rows once it is shaped, and never turns stitches on', () => {
