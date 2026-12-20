@@ -1,4 +1,4 @@
-import { EMPTY_FORM, MAX_PIECES, MAX_TEXT, swatchBasis, type CalculatorForm, type PieceForm, type SwatchBasis } from '../domain/calc/form'
+import { adoptIds, EMPTY_FORM, MAX_PIECES, MAX_TEXT, swatchBasis, type CalculatorForm, type PieceForm, type SwatchBasis } from '../domain/calc/form'
 import { KINDS } from '../domain/calc/shapes'
 import { PATTERNS } from '../domain/calc/yarn'
 
@@ -23,11 +23,17 @@ export function parseForm(saved: string | null): CalculatorForm {
   if (data.version !== VERSION) return EMPTY_FORM
   const form = fields(data.form)
   const [yarn, gauge, ribGauge, swatch] = [form.yarn, form.gauge, form.ribGauge, form.swatch].map(fields) as [Fields, Fields, Fields, Fields]
-  const pieces = (Array.isArray(form.pieces) ? form.pieces : []).slice(0, MAX_PIECES).map((value, i): PieceForm => {
+  const used = new Set<string>()
+  /** Counters are linked to the pieces of a saved calculation by these ids, so they must never change. */
+  const ownId = (value: unknown): string => {
+    const id = typeof value === 'string' && value !== '' && !used.has(value) ? value : crypto.randomUUID()
+    used.add(id)
+    return id
+  }
+  const pieces = (Array.isArray(form.pieces) ? form.pieces : []).slice(0, MAX_PIECES).map((value): PieceForm => {
     const p = fields(value)
     return {
-      // Only has to be different for every piece on the page.
-      id: `saved-${i}`,
+      id: ownId(p.id),
       name: text(p.name),
       kind: oneOf(KINDS, p.kind, 'rectangle'),
       width: text(p.width),
@@ -48,7 +54,15 @@ export function parseForm(saved: string | null): CalculatorForm {
   }
 }
 
-export const serializeForm = (form: CalculatorForm, swatchFor?: SwatchBasis): string => JSON.stringify({ version: VERSION, form, swatchFor })
+export const serializeForm = (form: CalculatorForm, swatchFor?: SwatchBasis): string => JSON.stringify({ version: VERSION, form, swatchFor, keepsIds: true })
+
+function keepsIds(saved: string): boolean {
+  try {
+    return fields(JSON.parse(saved)).keepsIds === true
+  } catch {
+    return false
+  }
+}
 
 /** What the swatch was entered for. Inputs from before this was remembered count as they are. */
 export function parseBasis(saved: string | null): SwatchBasis {
@@ -89,7 +103,13 @@ export const saveForm = (form: CalculatorForm, swatchFor?: SwatchBasis): void =>
 
 /** Changes to a saved calculation that are not saved yet, so that closing the app does not lose them. */
 const draftKey = (calculationId: string) => `${STORAGE_KEY}.draft.${calculationId}`
-export const loadDraft = (calculationId: string): CalculatorForm | null => load(draftKey(calculationId))
+/** The pieces keep the ids that they have in the saved calculation, also in a draft from before ids were kept. */
+export function loadDraft(calculationId: string, saved: PieceForm[] = []): CalculatorForm | null {
+  const text = read(draftKey(calculationId))
+  if (text === null) return null
+  const form = parseForm(text)
+  return keepsIds(text) ? form : { ...form, pieces: adoptIds(form.pieces, saved) }
+}
 export const loadDraftBasis = (calculationId: string): SwatchBasis => parseBasis(read(draftKey(calculationId)))
 export const saveDraft = (calculationId: string, form: CalculatorForm, swatchFor?: SwatchBasis): void => save(draftKey(calculationId), form, swatchFor)
 

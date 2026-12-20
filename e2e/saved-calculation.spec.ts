@@ -194,3 +194,25 @@ test('fits a small phone in Ukrainian', async ({ page }, info) => {
   await tapAction(page, 'Зберегти як копію')
   await checkLayout(page)
 })
+
+test('keeps the ids of the saved parts when a draft is opened again', async ({ page }) => {
+  await importDemo(page)
+  const before = (await readCalculations(page)).find((c) => c.inputs.pieces.length > 1)!
+  const [first, ...others] = before.inputs.pieces
+  await openSaved(page, before.name)
+  const parts = page.locator('.piece')
+  await parts.first().locator('summary').tap()
+  await parts.first().getByRole('button', { name: 'Delete' }).tap()
+  await expect(parts).toHaveCount(others.length)
+  // As if the app was closed and opened again, twice.
+  for (let i = 0; i < 2; i++) {
+    await page.reload()
+    await expect(page.getByText('Your unsaved changes from last time are back.')).toBeVisible()
+    await expect(parts).toHaveCount(others.length)
+  }
+  await tapAction(page, 'Save')
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
+  const after = (await readCalculations(page)).find((c) => c.id === before.id)!
+  expect(after.inputs.pieces).toEqual(others)
+  expect(after.inputs.pieces.map((p) => p.id)).not.toContain(first!.id)
+})

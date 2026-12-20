@@ -86,7 +86,7 @@ export const isWrong = (s: string): boolean => s.trim() !== '' && positive(s) ==
 export const hasFactor = (pattern: Pattern, swatch: Pattern | null): boolean =>
   (pattern === 'cables' || pattern === 'stranded') && pattern !== swatch
 
-/** Whether the same was typed. The ids of the pieces do not count, because they are only made for the page. */
+/** Whether the same was typed. The ids of the pieces do not count: they are not typed. */
 export function sameInputs(a: CalculatorForm, b: CalculatorForm): boolean {
   const same = (x: unknown, y: unknown): boolean => {
     if (typeof x !== 'object' || typeof y !== 'object' || x === null || y === null) return x === y
@@ -95,6 +95,29 @@ export function sameInputs(a: CalculatorForm, b: CalculatorForm): boolean {
     return left!.length === other.size && left!.every(([key, value]) => other.has(key) && same(value, other.get(key)))
   }
   return same(a, b)
+}
+
+/** What was typed for a piece, whatever the order of its fields is. */
+const contentOf = (piece: PieceForm) => JSON.stringify(Object.entries(piece).filter(([key]) => key !== 'id').sort(([a], [b]) => (a < b ? -1 : 1)))
+
+/**
+ * Gives pieces the ids of the saved ones that they come from, for a draft whose own ids mean nothing: up to
+ * version 0.4.0, they were only the position in the list. A piece belongs to the one with the same content, or
+ * else to the only one with its name. If that is not clear it gets a new id, because nothing may be linked to the wrong piece.
+ */
+export function adoptIds(pieces: PieceForm[], saved: PieceForm[]): PieceForm[] {
+  const ids = new Map<PieceForm, string>()
+  const match = (key: (piece: PieceForm) => string) => {
+    const free = pieces.filter((p) => !ids.has(p))
+    const left = saved.filter((s) => ![...ids.values()].includes(s.id))
+    for (const piece of free) {
+      const same = left.filter((s) => key(s) === key(piece))
+      if (key(piece) !== '' && same.length === 1 && free.filter((p) => key(p) === key(piece)).length === 1) ids.set(piece, same[0]!.id)
+    }
+  }
+  match(contentOf)
+  match((piece) => piece.name.trim())
+  return pieces.map((piece) => ({ ...piece, id: ids.get(piece) ?? crypto.randomUUID() }))
 }
 
 /** For a new calculation. The yarn, the gauges, the swatch and the margin are usually the same again. */
