@@ -6,10 +6,10 @@ import { density, measure, type Gauge, type Measures, type Shape } from './shape
  */
 export const FORMULA_VERSION = 1
 
-/** How the formulas that a calculation was saved with compare with the ones of this app. */
-export function formulaAge(version: number): 'older' | 'current' | 'newer' {
-  if (version === FORMULA_VERSION) return 'current'
-  return version < FORMULA_VERSION ? 'older' : 'newer'
+/** How the formulas that a calculation was saved with compare with the ones of this app. Other calculators have their own version. */
+export function formulaAge(version: number, current = FORMULA_VERSION): 'older' | 'current' | 'newer' {
+  if (version === current) return 'current'
+  return version < current ? 'older' : 'newer'
 }
 
 export const PATTERNS = ['plain', 'rib', 'cables', 'stranded'] as const

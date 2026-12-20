@@ -150,7 +150,7 @@ it('adds up all pieces, with their copies', () => {
 })
 
 it('knows whether a calculation was saved with other formulas', () => {
-  expect([FORMULA_VERSION - 1, FORMULA_VERSION, FORMULA_VERSION + 1].map(formulaAge)).toEqual(['older', 'current', 'newer'])
+  expect([FORMULA_VERSION - 1, FORMULA_VERSION, FORMULA_VERSION + 1].map((version) => formulaAge(version))).toEqual(['older', 'current', 'newer'])
 })
 
 it('refuses rib without a gauge for it', () => {

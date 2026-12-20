@@ -5,27 +5,29 @@ import { db } from '../../db/db'
 import { updateCalculation } from '../../db/repository'
 import { sameInputs, swatchBasis } from '../../domain/calc/form'
 import { formulaAge } from '../../domain/calc/yarn'
-import type { Project, SavedCalculation } from '../../domain/types'
+import type { Project, YarnCalculation } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { loadDraft, loadDraftBasis, removeDrafts, saveDraft } from '../../platform/calculatorForms'
 import { useNotify } from '../../ui/Notice'
 import { Calculator } from './Calculator'
 import { FormulaNote } from './FormulaNote'
 import { SaveDialog } from './SaveDialog'
+import { SavedCrossStitch } from './SavedCrossStitch'
 
 export function SavedCalculationPage({ id }: { id: string }) {
   const { t } = useI18n()
   const data = useLiveQuery(async () => {
     const calculation = await db.calculations.get(id)
     const project = calculation && (await db.projects.get(calculation.projectId))
-    return project ? { calculation, project } : null
+    return calculation && project ? { calculation, project } : null
   }, [id])
   if (data === undefined) return <p className="page">{t('loading')}</p>
   if (data === null) return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
-  return <Editor {...data} />
+  const { calculation, project } = data
+  return calculation.kind ? <SavedCrossStitch calculation={calculation} project={project} /> : <Editor calculation={calculation} project={project} />
 }
 
-function Editor({ calculation, project }: { calculation: SavedCalculation; project: Project }) {
+function Editor({ calculation, project }: { calculation: YarnCalculation; project: Project }) {
   const { t } = useI18n()
   const notify = useNotify()
   const { id, inputs, formulaVersion } = calculation

@@ -1,11 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { paths } from '../../app/router'
+import { goTo, paths } from '../../app/router'
 import { db } from '../../db/db'
-import { countLines } from '../../domain/calc/crossStitch'
+import { addCrossStitch } from '../../db/repository'
+import { countLines, evaluateCrossStitch } from '../../domain/calc/crossStitch'
 import type { Chart, ChartCells } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { loadCrossStitchForm, saveCrossStitchForm } from '../../platform/crossStitchForm'
+import { useNotify } from '../../ui/Notice'
 import { ThreadLinesDialog } from '../threads/ThreadLinesDialog'
 import { CrossStitchCalculator } from './CrossStitchCalculator'
 
@@ -25,10 +27,22 @@ export function CrossStitchPage({ chartId }: { chartId: string }) {
 function Page({ chart, cells }: { chart: Chart; cells?: ChartCells }) {
   const { t } = useI18n()
   const [form, setForm] = useState(loadCrossStitchForm)
+  const notify = useNotify()
+  const [saving, setSaving] = useState(false)
   const [typing, setTyping] = useState(false)
   useEffect(() => saveCrossStitchForm(form), [form])
   const lines = countLines(chart, cells)
   const typeThreads = chart.source === 'image' && <button type="button" onClick={() => setTyping(true)}>{t('threads')}</button>
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      goTo(paths.calculation(await addCrossStitch(chart.projectId, chart.name, chart.id, { inputs: form, lines })))
+    } catch {
+      setSaving(false)
+      notify(t('saveFailed'))
+    }
+  }
 
   return (
     <>
@@ -45,7 +59,12 @@ function Page({ chart, cells }: { chart: Chart; cells?: ChartCells }) {
             <p className="muted project-name">{t('forChart', { name: chart.name })}</p>
           </>
         }
-        actions={lines.length > 0 && typeThreads}
+        actions={lines.length > 0 && (
+          <>
+            <button type="button" className="primary" disabled={saving || !evaluateCrossStitch(form, lines).threads?.length} onClick={() => void save()}>{t('saveToProject')}</button>
+            {typeThreads}
+          </>
+        )}
         empty={chart.source === 'image' ? <><p>{t('noThreadLines')}</p>{typeThreads}</> : <p>{t('noCrosses')}</p>}
       />
       {typing && chart.source === 'image' && <ThreadLinesDialog chart={chart} onClose={() => setTyping(false)} />}

@@ -31,7 +31,7 @@ export function ConflictDialog({ conflict, busy, onChoose }: Props) {
         <span>{t('rowsDone', { done: rows })}</span>
         <span>{t('markCount', { n: marks })}</span>
         {local.craft === 'embroidery' && <span>{t('threadCount', { n: threads })}</span>}
-        <span>{t('calculationCount', { n: calculations })}</span>
+        <span>{t(local.craft === 'embroidery' ? 'allCalculationCount' : 'calculationCount', { n: calculations })}</span>
       </span>
     </div>
   )

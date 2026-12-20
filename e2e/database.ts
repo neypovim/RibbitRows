@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
-import type { SavedCalculation } from '../src/domain/types'
+import type { YarnCalculation } from '../src/domain/types'
 
 /** The saved calculations, as they are in the database of the app. */
-export const readCalculations = (page: Page): Promise<SavedCalculation[]> => calculationStore(page)
+export const readCalculations = (page: Page): Promise<YarnCalculation[]> => calculationStore(page)
 
 /** Changes what the app itself never writes, like a calculation made with older formulas. */
 export const setFormulaVersion = async (page: Page, name: string, version: number) => void (await calculationStore(page, { name, version }))
 
-const calculationStore = (page: Page, change: { name: string; version: number } | null = null): Promise<SavedCalculation[]> =>
+const calculationStore = (page: Page, change: { name: string; version: number } | null = null): Promise<YarnCalculation[]> =>
   page.evaluate(async (change) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const open = indexedDB.open('ribbit-rows')
@@ -16,9 +16,9 @@ const calculationStore = (page: Page, change: { name: string; version: number } 
     })
     const tx = db.transaction('calculations', change ? 'readwrite' : 'readonly')
     const store = tx.objectStore('calculations')
-    const all = await new Promise<SavedCalculation[]>((resolve, reject) => {
+    const all = await new Promise<YarnCalculation[]>((resolve, reject) => {
       const request = store.getAll()
-      request.onsuccess = () => resolve(request.result as SavedCalculation[])
+      request.onsuccess = () => resolve(request.result as YarnCalculation[])
       request.onerror = () => reject(request.error)
     })
     if (change) {

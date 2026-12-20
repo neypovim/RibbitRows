@@ -1,8 +1,9 @@
+import { CROSS_STITCH_VERSION } from '../domain/calc/crossStitch'
 import type { CalculatorForm } from '../domain/calc/form'
 import { FORMULA_VERSION } from '../domain/calc/yarn'
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
-import { MAX_CALCULATION_NAME, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Craft, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
+import { MAX_CALCULATION_NAME, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Craft, type CrossStitchCalculation, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
 import { removeDrafts } from '../platform/calculatorForms'
 import { db } from './db'
 
@@ -209,18 +210,29 @@ export async function changeProgress(
   })
 }
 
+type NewCalculation<T = SavedCalculation> = T extends SavedCalculation ? Omit<T, 'id' | 'projectId' | 'name' | 'order' | 'updatedAt'> : never
+
 /** Saves a new calculation at the end of the list of a project. Returns its id. */
-export async function addCalculation(projectId: string, name: string, inputs: CalculatorForm): Promise<string> {
+async function insertCalculation(projectId: string, name: string, content: NewCalculation): Promise<string> {
   const id = crypto.randomUUID()
   await db.transaction('rw', db.projects, db.calculations, async () => {
     if (!(await db.projects.get(projectId))) throw new Error('Project not found')
     const existing = await db.calculations.where('projectId').equals(projectId).toArray()
     const order = Math.max(-1, ...existing.map((c) => c.order)) + 1
-    await db.calculations.add({ id, projectId, name: calculationName(name), order, inputs, formulaVersion: FORMULA_VERSION, updatedAt: Date.now() })
+    await db.calculations.add({ ...content, id, projectId, name: calculationName(name), order, updatedAt: Date.now() })
     await touch(projectId)
   })
   return id
 }
+
+export const addCalculation = (projectId: string, name: string, inputs: CalculatorForm): Promise<string> =>
+  insertCalculation(projectId, name, { inputs, formulaVersion: FORMULA_VERSION })
+
+type CrossStitchContent = Pick<CrossStitchCalculation, 'inputs' | 'lines'>
+
+/** The thread for a chart of the project. */
+export const addCrossStitch = (projectId: string, name: string, chartId: string, { inputs, lines }: CrossStitchContent): Promise<string> =>
+  insertCalculation(projectId, name, { kind: 'cross-stitch', chartId, inputs, lines, formulaVersion: CROSS_STITCH_VERSION })
 
 function calculationName(name: string): string {
   const trimmed = name.trim().slice(0, MAX_CALCULATION_NAME)
@@ -236,31 +248,38 @@ export async function createProjectWithCalculation(projectName: string, craft: C
   })
 }
 
-async function changeCalculation(id: string, changes: Partial<Pick<SavedCalculation, 'name' | 'inputs' | 'formulaVersion'>>): Promise<void> {
+async function changeCalculation(id: string, change: (calculation: SavedCalculation) => SavedCalculation): Promise<void> {
   await db.transaction('rw', db.projects, db.calculations, async () => {
     const calculation = await db.calculations.get(id)
     if (!calculation) throw new Error('Calculation not found')
-    await db.calculations.put({ ...calculation, ...changes, updatedAt: Date.now() })
+    await db.calculations.put({ ...change(calculation), updatedAt: Date.now() })
     await touch(calculation.projectId)
   })
 }
 
 /** Saves changed inputs. They were calculated with the formulas of this app, whatever they were saved with before. */
 export async function updateCalculation(id: string, inputs: CalculatorForm): Promise<void> {
-  await changeCalculation(id, { inputs, formulaVersion: FORMULA_VERSION })
+  await changeCalculation(id, (c) => {
+    if (c.kind) throw new Error('Another kind of calculation')
+    return { ...c, inputs, formulaVersion: FORMULA_VERSION }
+  })
   removeDrafts([id])
 }
 
-export const renameCalculation = (id: string, name: string): Promise<void> => changeCalculation(id, { name: calculationName(name) })
+export const updateCrossStitch = (id: string, { inputs, lines }: CrossStitchContent): Promise<void> =>
+  changeCalculation(id, (c) => {
+    if (c.kind !== 'cross-stitch') throw new Error('Another kind of calculation')
+    return { ...c, inputs, lines, formulaVersion: CROSS_STITCH_VERSION }
+  })
+
+export const renameCalculation = (id: string, name: string): Promise<void> => changeCalculation(id, (c) => ({ ...c, name: calculationName(name) }))
 
 /** Copies what is saved, without unsaved changes. Returns the id of the copy. */
 export async function duplicateCalculation(id: string, name: string): Promise<string> {
   return db.transaction('rw', db.projects, db.calculations, async () => {
     const original = await db.calculations.get(id)
     if (!original) throw new Error('Calculation not found')
-    const copyId = await addCalculation(original.projectId, name, original.inputs)
-    await db.calculations.update(copyId, { formulaVersion: original.formulaVersion })
-    return copyId
+    return insertCalculation(original.projectId, name, original)
   })
 }
 

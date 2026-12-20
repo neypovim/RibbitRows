@@ -5,15 +5,16 @@ import { SWEATER_INPUTS } from '../../test-support/calculations'
 import { CHART, GRID, generateChart } from '../../test-support/chart'
 import { stubStorage } from '../../test-support/storage'
 import { EMPTY_FORM } from '../domain/calc/form'
+import { countLines, CROSS_STITCH_VERSION, DEFAULT_CROSS_STITCH, evaluateCrossStitch } from '../domain/calc/crossStitch'
 import { FORMULA_VERSION, formulaAge } from '../domain/calc/yarn'
 import { rectToQuad } from '../domain/grid/mapping'
 import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
-import type { Chart, RowMark, SavedCalculation, ThreadLine } from '../domain/types'
+import type { Chart, RowMark, YarnCalculation, ThreadLine } from '../domain/types'
 import { frogData } from '../../test-support/cells'
 import { loadDraft, saveDraft } from '../platform/calculatorForms'
 import { db } from './db'
-import { addCalculation, addCellsChart, addChart, changeMarks, changeProgress, changeThreadLines, createProject, deleteCalculation, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, type NewChart } from './repository'
+import { addCalculation, duplicateCalculation, updateCalculation, addCellsChart, addChart, addCrossStitch, changeMarks, changeProgress, changeThreadLines, createProject, deleteCalculation, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, updateCrossStitch, type NewChart } from './repository'
 import { sourceKey } from './thumbnails'
 import { exportProject, importProject, keepBoth, takeImported, type ImportConflict } from './transfer'
 
@@ -432,7 +433,7 @@ describe('yarn calculations in a backup', () => {
     const { project } = await sampleProject()
     const file = await exportedJson(project.id)
     await deleteProject(project.id)
-    const newer = file.calculations.map((c: SavedCalculation) => ({ ...c, formulaVersion: FORMULA_VERSION + 7 }))
+    const newer = file.calculations.map((c: YarnCalculation) => ({ ...c, formulaVersion: FORMULA_VERSION + 7 }))
     expect((await load({ ...file, calculations: newer })).status).toBe('added')
     const stored = (await snapshot(project.id)).calculations
     expect(stored).toEqual(newer)
@@ -445,7 +446,7 @@ describe('yarn calculations in a backup', () => {
     const { project } = await sampleProject()
     const good = await exportedJson(project.id)
     await deleteProject(project.id)
-    const first: SavedCalculation = good.calculations.find((c: SavedCalculation) => c.inputs.pieces.length > 0)
+    const first: YarnCalculation = good.calculations.find((c: YarnCalculation) => c.inputs.pieces.length > 0)
     const using = (c: unknown) => ({ ...good, calculations: [c] })
     const calculation = (changes: object) => using({ ...first, ...changes })
     const inputs = (changes: object) => calculation({ inputs: { ...first.inputs, ...changes } })
@@ -488,7 +489,7 @@ describe('yarn calculations in a backup', () => {
     const before = await snapshot(project.id)
     const file = await exportedJson(project.id)
     await deleteProject(project.id)
-    const extra = file.calculations.map((c: SavedCalculation) => ({ ...c, html: '<b>', inputs: { ...c.inputs, price: 5 } }))
+    const extra = file.calculations.map((c: YarnCalculation) => ({ ...c, html: '<b>', inputs: { ...c.inputs, price: 5 } }))
     await load({ ...file, calculations: extra })
     expect(await snapshot(project.id)).toEqual(before)
   })
@@ -772,5 +773,104 @@ describe('typed threads of a chart with an image', () => {
     ]
     for (const content of bad) await expect(load(content), JSON.stringify(content.charts[0].threads)).rejects.toMatchObject({ code: 'invalid' })
     for (const table of db.tables) expect(await table.count()).toBe(0)
+  })
+})
+
+describe('cross-stitch calculations', () => {
+  const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
+  const inputs = { ...DEFAULT_CROSS_STITCH, fabricCount: '28', over: '2', waste: '' }
+  const thread = { brand: 'dmc' as const, code: 'Blanc' }
+  async function calculated() {
+    const project = await createProject('Серветка', 'embroidery')
+    const chartId = await addCellsChart(project.id, cellsChart, { ...cells, palette: cells.palette.map((e, i) => (i === 0 ? { ...e, thread } : e)) })
+    const lines = countLines((await db.charts.get(chartId))!, await db.cells.get(chartId))
+    const id = await addCrossStitch(project.id, 'Аїда', chartId, { inputs, lines })
+    return { project, chartId, lines, id }
+  }
+
+  it('make a backup version 5, which restores them exactly', async () => {
+    const { project, chartId, lines, id } = await calculated()
+    // So that the calculation is the only reason.
+    await updateCells(chartId, cells)
+    const before = await snapshot(project.id)
+    const file = await exportedJson(project.id)
+    expect(file.schemaVersion).toBe(5)
+    await deleteProject(project.id)
+    expect((await load(file)).status).toBe('added')
+    expect(await snapshot(project.id)).toEqual(before)
+    expect(await db.calculations.get(id)).toMatchObject({ kind: 'cross-stitch', chartId, inputs, lines, formulaVersion: CROSS_STITCH_VERSION })
+    await deleteCalculation(id)
+    expect((await exportedJson(project.id)).schemaVersion).toBe(3)
+  })
+
+  it('keep their crosses when the chart changes, until they are updated', async () => {
+    const { chartId, lines, id } = await calculated()
+    await updateCells(chartId, { ...cells, data: new Uint8Array(600).fill(1) })
+    expect(await db.calculations.get(id)).toMatchObject({ lines })
+    const now = countLines((await db.charts.get(chartId))!, await db.cells.get(chartId))
+    expect(now.map((l) => l.count)).toEqual([600, 0, 0])
+    await updateCrossStitch(id, { inputs: DEFAULT_CROSS_STITCH, lines: now })
+    expect(await db.calculations.get(id)).toMatchObject({ inputs: DEFAULT_CROSS_STITCH, lines: now, name: 'Аїда' })
+    await deleteChart(chartId)
+    expect(await db.calculations.get(id)).toMatchObject({ lines: now })
+  })
+
+  it('stay apart from yarn calculations', async () => {
+    const { project, id, lines } = await calculated()
+    await expect(updateCalculation(id, SWEATER_INPUTS)).rejects.toThrow()
+    const yarn = await addCalculation(project.id, 'Yarn', SWEATER_INPUTS)
+    await expect(updateCrossStitch(yarn, { inputs, lines })).rejects.toThrow()
+    const copy = await duplicateCalculation(id, 'Copy')
+    const { id: _id, name: _name, order: _order, updatedAt: _at, ...content } = (await db.calculations.get(id))!
+    expect(await db.calculations.get(copy)).toMatchObject({ ...content, name: 'Copy', order: 2 })
+    const file = await exportedJson(project.id)
+    const before = await snapshot(project.id)
+    await deleteProject(project.id)
+    await load(file)
+    expect(await snapshot(project.id)).toEqual(before)
+  })
+
+  it('belong to the copied chart in a copy, and survive without their chart', async () => {
+    const { project, chartId, id } = await calculated()
+    const { file } = await exportProject(project.id)
+    await deleteChart(chartId)
+    const orphan = (await exportProject(project.id)).file
+    const result = await importProject(file)
+    const copy = await snapshot((await keepBoth((result as { conflict: ImportConflict }).conflict, 'Copy')).id)
+    expect(copy.calculations[0]).toMatchObject({ kind: 'cross-stitch', chartId: copy.charts[0]!.id })
+    expect(copy.charts[0]!.id).not.toBe(chartId)
+    await deleteProject(project.id)
+    expect((await importProject(orphan)).status).toBe('added')
+    expect(await db.calculations.get(id)).toMatchObject({ chartId })
+  })
+
+  it('are rejected if anything about them is wrong', async () => {
+    const { project, lines } = await calculated()
+    const good = await exportedJson(project.id)
+    await deleteProject(project.id)
+    const using = (changes: object) => ({ ...good, calculations: [{ ...good.calculations[0], ...changes }] })
+    const line = (changes: object) => using({ lines: [{ ...lines[0], ...changes }] })
+    const bad = [
+      using({ kind: 'lace' }), using({ kind: undefined }), using({ kind: null }), using({ chartId: undefined }), using({ inputs: {} }), using({ inputs: { ...inputs, over: 2 } }),
+      using({ inputs: { ...inputs, over: 'x'.repeat(61) } }), using({ lines: undefined }), using({ lines: Array.from({ length: 256 }, () => lines[0]) }),
+      line({ name: undefined }), line({ color: 'red' }), line({ thread: '310' }), line({ count: -1 }), line({ count: 1_000_000 }),
+    ]
+    for (const content of bad) await expect(load(content), JSON.stringify(content.calculations[0]).slice(0, 300)).rejects.toMatchObject({ code: 'invalid' })
+    for (const table of db.tables) expect(await table.count()).toBe(0)
+    expect((await load(good)).status).toBe('added')
+  })
+
+  it('give the same result after a backup', async () => {
+    const { project, id } = await calculated()
+    const result = async () => {
+      const c = (await db.calculations.get(id))!
+      return c.kind === 'cross-stitch' ? evaluateCrossStitch({ ...c.inputs, waste: '30' }, c.lines) : null
+    }
+    const before = await result()
+    expect(before!.total.upper).toBeGreaterThan(0)
+    const { file } = await exportProject(project.id)
+    await deleteProject(project.id)
+    await importProject(file)
+    expect(await result()).toEqual(before)
   })
 })

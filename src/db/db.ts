@@ -10,7 +10,8 @@ export const db = new Dexie('ribbit-rows') as Dexie & {
   localState: EntityTable<LocalState, 'projectId'>
   thumbnails: EntityTable<Thumbnail, 'chartId'>
   cells: EntityTable<ChartCells, 'chartId'>
-  calculations: EntityTable<SavedCalculation, 'id'>
+  /** Spelled out for the same reason. */
+  calculations: Table<SavedCalculation, string, SavedCalculation>
 }
 
 // Never edit a released version: add a new one instead.

@@ -81,6 +81,8 @@ export const sameLines = (a: CountLine[], b: CountLine[]) =>
   a.length === b.length &&
   a.every((line, i) => line.name === b[i]!.name && line.color === b[i]!.color && line.count === b[i]!.count && sameThread(line.thread, b[i]!.thread))
 
+export const sameForm = (a: CrossStitchForm, b: CrossStitchForm) => CROSS_STITCH_FIELDS.every((field) => a[field] === b[field])
+
 export interface Estimate {
   /** Taken from the skein, with all its strands. */
   meters: number

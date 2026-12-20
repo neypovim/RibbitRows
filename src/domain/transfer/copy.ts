@@ -17,6 +17,12 @@ export function copyBundle(bundle: ProjectBundle, name: string): ProjectBundle {
     images: bundle.images.map((i) => ({ ...i, id: newId(i.id), projectId })),
     progress: bundle.progress.map((p) => ({ ...p, chartId: newId(p.chartId) })),
     cells: bundle.cells.map((c) => ({ ...c, chartId: newId(c.chartId), projectId })),
-    calculations: bundle.calculations.map((c) => ({ ...c, id: crypto.randomUUID(), projectId })),
+    calculations: bundle.calculations.map((c) => ({
+      ...c,
+      id: crypto.randomUUID(),
+      projectId,
+      // The chart may have been deleted.
+      ...(c.kind === 'cross-stitch' && { chartId: ids.get(c.chartId) ?? c.chartId }),
+    })),
   }
 }

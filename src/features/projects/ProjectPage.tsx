@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n'
 import { useNotify } from '../../ui/Notice'
 import { ExportPanel } from '../backup/ExportPanel'
 import { ThreadLinesDialog } from '../threads/ThreadLinesDialog'
+import { CrossStitchSection } from './CrossStitchSection'
 import { YarnSection } from './YarnSection'
 
 export function ProjectPage({ projectId }: { projectId: string }) {
@@ -82,7 +83,8 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         <a className="button" href={paths.fromPicture(project.id)}>{t('createFromPicture')}</a>
       </div>
 
-      <YarnSection project={project} calculations={calculations} attempt={attempt} />
+      <YarnSection project={project} calculations={calculations.filter((c) => !c.kind)} attempt={attempt} />
+      <CrossStitchSection calculations={calculations.filter((c) => c.kind === 'cross-stitch')} attempt={attempt} />
 
       <ExportPanel project={project} />
       <div className="bar">

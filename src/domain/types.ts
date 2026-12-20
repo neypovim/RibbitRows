@@ -1,3 +1,4 @@
+import type { CountLine, CrossStitchForm } from './calc/crossStitch'
 import type { CalculatorForm } from './calc/form'
 
 export type Craft = 'knitting' | 'embroidery'
@@ -135,17 +136,34 @@ export interface RowProgress {
 
 export type Progress = RowProgress
 
-/** A yarn calculation of a project. Only what was typed is stored, and the result is calculated when it is shown. */
-export interface SavedCalculation {
+/** A calculation of a project. Only what was typed is stored, and the result is calculated when it is shown. */
+interface CalculationBase {
   id: string
   projectId: string
   name: string
   order: number
-  inputs: CalculatorForm
   /** The formulas it was last saved with. May be newer than this app, if it came from a backup. */
   formulaVersion: number
   updatedAt: number
 }
+
+/** The first kind there was, so it has no name. */
+export interface YarnCalculation extends CalculationBase {
+  kind?: undefined
+  inputs: CalculatorForm
+}
+
+/** The thread for one chart in cross stitch. */
+export interface CrossStitchCalculation extends CalculationBase {
+  kind: 'cross-stitch'
+  /** The chart may have been deleted since. */
+  chartId: string
+  inputs: CrossStitchForm
+  /** A copy of the crosses of the chart. It stays when the chart changes, until the user takes over the new ones. */
+  lines: CountLine[]
+}
+
+export type SavedCalculation = YarnCalculation | CrossStitchCalculation
 
 /** A small picture of the grid area, for lists. Made from the chart, so it is never exported. */
 export interface Thumbnail {

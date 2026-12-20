@@ -1,3 +1,4 @@
+import { CROSS_STITCH_FIELDS, type CountLine, type CrossStitchForm } from '../calc/crossStitch'
 import { MAX_PIECES, MAX_TEXT, type CalculatorForm, type PieceForm } from '../calc/form'
 import { KINDS } from '../calc/shapes'
 import { PATTERNS } from '../calc/yarn'
@@ -7,9 +8,9 @@ import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Proj
 import { MAX_CALCULATION_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_CROSSES, MAX_GRID, MAX_MARKS, MAX_MARK_TEXT, MAX_PALETTE, MAX_RATIO, MAX_THREAD_LINES, MAX_THREAD_NAME, MIN_RATIO } from '../types'
 import { fromBase64, pack, toBase64, unpack } from './bytes'
 
-/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts, version 5 `thread` of colors and `threads` of charts. */
+/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts, version 5 `thread` of colors and `threads` of charts, and `kind` of calculations. */
 export const SCHEMA_VERSION = 5
-/** Written if there are no threads, and if there are no marks either, so that older apps can still read the file. */
+/** Written if there is nothing for embroidery, and if there are no marks either, so that older apps can still read the file. */
 const WITHOUT_THREADS = 4
 const WITHOUT_MARKS = 3
 const FORMAT = 'ribbit-rows-project'
@@ -38,8 +39,11 @@ export async function serializeProject(bundle: ProjectBundle, exportedAt: number
     bundle.cells.map(async ({ data, ...rest }) => ({ ...rest, ...(await pack(data)) })),
   )
   // An older app would drop what it does not know without a word. A newer version makes it ask for an update instead.
-  const threads = bundle.cells.some((c) => c.palette.some((e) => e.thread)) || bundle.charts.some((c) => c.source === 'image' && c.threads?.length)
-  const schemaVersion = threads
+  const embroidery =
+    bundle.calculations.some((c) => c.kind) ||
+    bundle.cells.some((c) => c.palette.some((e) => e.thread)) ||
+    bundle.charts.some((c) => c.source === 'image' && c.threads?.length)
+  const schemaVersion = embroidery
     ? SCHEMA_VERSION
     : bundle.charts.some((c) => c.marks?.length)
       ? WITHOUT_THREADS
@@ -146,11 +150,13 @@ function parseThreadLines(v: unknown): ThreadLine[] {
   return lines
 }
 
+const isColour = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v)
+
 function parsePalette(v: unknown): PaletteEntry[] {
   const palette = list(v, 'palette').map((e): PaletteEntry => {
     const { name, color, symbol } = e
     check(typeof name === 'string' && name.length <= 100, 'palette name')
-    check(color === undefined || (typeof color === 'string' && /^#[0-9a-f]{6}$/.test(color)), 'color')
+    check(color === undefined || isColour(color), 'color')
     check(symbol === undefined || (typeof symbol === 'string' && symbol !== '' && symbol.length <= 8), 'symbol')
     check(color !== undefined || symbol !== undefined, 'palette entry')
     const thread = parseThreadField(e.thread)
@@ -217,20 +223,36 @@ function parseInputs(f: Json): CalculatorForm {
   }
 }
 
+function parseCountLines(v: unknown): CountLine[] {
+  const lines = list(v, 'lines').map((l): CountLine => {
+    const { name, color } = l
+    check(typeof name === 'string' && name.length <= 100, 'line name')
+    check(color === undefined || isColour(color), 'line color')
+    const thread = parseThreadField(l.thread)
+    return { name, ...(color !== undefined && { color }), ...(thread && { thread }), count: integer(l, 'count', 0, MAX_CROSSES) }
+  })
+  check(lines.length <= MAX_PALETTE, 'number of lines')
+  return lines
+}
+
 function parseCalculation(c: Json, projectId: string): SavedCalculation {
   check(c.projectId === projectId, 'calculation project')
   const name = text(c, 'name')
   check(name.length <= MAX_CALCULATION_NAME, 'calculation name')
-  return {
+  const inputs = object(c.inputs, 'inputs')
+  const base = {
     id: text(c, 'id'),
     projectId,
     name,
     order: integer(c, 'order', 0),
-    inputs: parseInputs(object(c.inputs, 'inputs')),
     // Newer formulas than the ones of this app are fine: the result is calculated here anyway.
     formulaVersion: integer(c, 'formulaVersion', 1),
     updatedAt: integer(c, 'updatedAt', 0),
   }
+  if (c.kind === undefined) return { ...base, inputs: parseInputs(inputs) }
+  const form = Object.fromEntries(CROSS_STITCH_FIELDS.map((field) => [field, typed(inputs, field)])) as unknown as CrossStitchForm
+  // The chart does not have to be in the file: it may have been deleted.
+  return { ...base, kind: oneOf(c, 'kind', ['cross-stitch']), chartId: text(c, 'chartId'), inputs: form, lines: parseCountLines(c.lines) }
 }
 
 function parseProgress(p: Json, charts: Chart[]): Progress {
