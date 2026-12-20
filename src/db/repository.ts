@@ -2,7 +2,7 @@ import type { CalculatorForm } from '../domain/calc/form'
 import { FORMULA_VERSION } from '../domain/calc/yarn'
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
-import { MAX_CALCULATION_NAME, type CellsChart, type Chart, type ChartCells, type ChartImage, type Craft, type ImageChart, type Progress, type Project, type SavedCalculation } from '../domain/types'
+import { MAX_CALCULATION_NAME, MAX_MARKS, type CellsChart, type Chart, type ChartCells, type ChartImage, type Craft, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation } from '../domain/types'
 import { removeDrafts } from '../platform/calculatorForms'
 import { db } from './db'
 
@@ -60,9 +60,9 @@ async function removeAll(projectId: string): Promise<Removed> {
   return { chartIds, calculationIds }
 }
 
-export type NewChart = Omit<ImageChart, 'id' | 'projectId' | 'order' | 'source' | 'imageId'>
+export type NewChart = Omit<ImageChart, 'id' | 'projectId' | 'order' | 'source' | 'imageId' | 'marks'>
 export type NewImage = Omit<ChartImage, 'id' | 'projectId'>
-export type NewCellsChart = Omit<CellsChart, 'id' | 'projectId' | 'order' | 'source' | 'cellsRevision'>
+export type NewCellsChart = Omit<CellsChart, 'id' | 'projectId' | 'order' | 'source' | 'cellsRevision' | 'marks'>
 export type NewCells = Pick<ChartCells, 'palette' | 'data'>
 
 async function nextOrder(projectId: string): Promise<number> {
@@ -146,6 +146,19 @@ export async function updateCells(id: string, cells: NewCells): Promise<void> {
     await db.cells.put({ ...cells, chartId: id, projectId: chart.projectId })
     // Marks the thumbnail as out of date.
     await db.charts.put({ ...chart, cellsRevision: crypto.randomUUID() })
+    await touch(chart.projectId)
+  })
+}
+
+/** Changes the marks that are stored now, whatever else has changed in the chart. */
+export async function changeMarks(chartId: string, change: (marks: RowMark[]) => RowMark[]): Promise<void> {
+  await db.transaction('rw', db.projects, db.charts, async () => {
+    const chart = await db.charts.get(chartId)
+    if (!chart) throw new Error('Chart not found')
+    const { marks: before = [], ...rest } = chart
+    const marks = change(before)
+    if (marks.length > MAX_MARKS) throw new Error('Too many marks')
+    await db.charts.put(marks.length > 0 ? { ...rest, marks } : rest)
     await touch(chart.projectId)
   })
 }

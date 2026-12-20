@@ -2,12 +2,14 @@ import { MAX_PIECES, MAX_TEXT, type CalculatorForm, type PieceForm } from '../ca
 import { KINDS } from '../calc/shapes'
 import { PATTERNS } from '../calc/yarn'
 import { isValidQuad } from '../grid/quad'
-import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad, SavedCalculation } from '../types'
-import { MAX_CALCULATION_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_GRID, MAX_PALETTE, MAX_RATIO, MIN_RATIO } from '../types'
+import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad, RowMark, SavedCalculation } from '../types'
+import { MAX_CALCULATION_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_GRID, MAX_MARKS, MAX_MARK_TEXT, MAX_PALETTE, MAX_RATIO, MIN_RATIO } from '../types'
 import { fromBase64, pack, toBase64, unpack } from './bytes'
 
-/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`. */
-export const SCHEMA_VERSION = 3
+/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts. */
+export const SCHEMA_VERSION = 4
+/** Written if there are no marks, so that older apps can still read the file. */
+const WITHOUT_MARKS = 3
 const FORMAT = 'ribbit-rows-project'
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
@@ -33,7 +35,8 @@ export async function serializeProject(bundle: ProjectBundle, exportedAt: number
   const cells = await Promise.all(
     bundle.cells.map(async ({ data, ...rest }) => ({ ...rest, ...(await pack(data)) })),
   )
-  const file = { format: FORMAT, schemaVersion: SCHEMA_VERSION, exportedAt, ...bundle, images, cells }
+  const schemaVersion = bundle.charts.some((c) => c.marks?.length) ? SCHEMA_VERSION : WITHOUT_MARKS
+  const file = { format: FORMAT, schemaVersion, exportedAt, ...bundle, images, cells }
   return new Blob([JSON.stringify(file)], { type: 'application/json' })
 }
 
@@ -82,6 +85,24 @@ function parseCrop(v: unknown): Quad {
   check(points.length === 4, 'crop')
   check(isValidQuad(points as Quad), 'crop')
   return points as Quad
+}
+
+/** Not only in version 4: an older app keeps marks it does not know, and exports them with its own version. */
+function parseMarks(v: unknown): RowMark[] {
+  if (v === undefined) return []
+  const marks = list(v, 'marks').map((m): RowMark => {
+    const base = { id: text(m, 'id'), text: text(m, 'text') }
+    check(base.text.length <= MAX_MARK_TEXT, 'mark text')
+    check((m.row === undefined) !== (m.every === undefined), 'kind of mark')
+    // Not compared with the rows of the chart, which may have become fewer.
+    if (m.row !== undefined) return { ...base, row: integer(m, 'row', 1, MAX_GRID) }
+    const from = integer(m, 'from', 1, MAX_GRID)
+    const repeating = { ...base, every: integer(m, 'every', 2, MAX_GRID), from }
+    return m.to === undefined ? repeating : { ...repeating, to: integer(m, 'to', from, MAX_GRID) }
+  })
+  check(marks.length <= MAX_MARKS, 'number of marks')
+  check(new Set(marks.map((m) => m.id)).size === marks.length, 'duplicate mark id')
+  return marks
 }
 
 function parseImageData(data: string, type: string): Blob {
@@ -234,6 +255,7 @@ export async function parseProject(json: string): Promise<{ bundle: ProjectBundl
     check(c.projectId === project.id, 'chart project')
     const source = version === 1 ? 'image' : oneOf(c, 'source', ['image', 'cells'])
     const maxSide = source === 'image' ? MAX_GRID : MAX_CELLS_SIDE
+    const marks = parseMarks(c.marks)
     const base = {
       id: text(c, 'id'),
       projectId: project.id,
@@ -247,6 +269,7 @@ export async function parseProject(json: string): Promise<{ bundle: ProjectBundl
       alternating: flag(c, 'alternating'),
       rowOffset: integer(c, 'rowOffset', Number.MIN_SAFE_INTEGER),
       stitchOffset: integer(c, 'stitchOffset', Number.MIN_SAFE_INTEGER),
+      ...(marks.length > 0 && { marks }),
     }
     if (source === 'image') {
       check(images.some((i) => i.id === c.imageId), 'chart image')

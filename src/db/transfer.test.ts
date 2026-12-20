@@ -9,11 +9,11 @@ import { FORMULA_VERSION, formulaAge } from '../domain/calc/yarn'
 import { rectToQuad } from '../domain/grid/mapping'
 import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
-import type { Chart, SavedCalculation } from '../domain/types'
+import type { Chart, RowMark, SavedCalculation } from '../domain/types'
 import { frogData } from '../../test-support/cells'
 import { loadDraft, saveDraft } from '../platform/calculatorForms'
 import { db } from './db'
-import { addCalculation, addCellsChart, addChart, changeProgress, createProject, deleteCalculation, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, type NewChart } from './repository'
+import { addCalculation, addCellsChart, addChart, changeMarks, changeProgress, createProject, deleteCalculation, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, type NewChart } from './repository'
 import { sourceKey } from './thumbnails'
 import { exportProject, importProject, keepBoth, takeImported, type ImportConflict } from './transfer'
 
@@ -111,7 +111,7 @@ describe('export and import', () => {
     await deleteProject(project.id)
     const bad: [unknown, string][] = [
       ['nonsense', 'invalid'],
-      [{ ...good, schemaVersion: 4 }, 'newer'],
+      [{ ...good, schemaVersion: 5 }, 'newer'],
       [{ ...good, images: [] }, 'invalid'],
       [{ ...good, progress: [] }, 'invalid'],
       [{ ...good, charts: [{ ...good.charts[0], crop: [...good.charts[0].crop].reverse() }, ...good.charts.slice(1)] }, 'invalid'],
@@ -476,6 +476,137 @@ describe('yarn calculations in a backup', () => {
     const extra = file.calculations.map((c: SavedCalculation) => ({ ...c, html: '<b>', inputs: { ...c.inputs, price: 5 } }))
     await load({ ...file, calculations: extra })
     expect(await snapshot(project.id)).toEqual(before)
+  })
+})
+
+describe('marks', () => {
+  const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
+  const marks: RowMark[] = [
+    { id: 'a', text: 'Почати зменшення', row: 40 },
+    { id: 'b', text: 'Increase', every: 6, from: 6 },
+    { id: 'c', text: 'Cable', every: 8, from: 20, to: 60 },
+    // Beyond the last row.
+    { id: 'd', text: 'Later', row: 1500 },
+  ]
+  async function marked() {
+    const { project, first } = await sampleProject()
+    await changeMarks(first, () => marks)
+    return { project, first }
+  }
+
+  it('make a backup version 4, which restores them exactly', async () => {
+    const { project } = await marked()
+    const before = await snapshot(project.id)
+    const file = await exportedJson(project.id)
+    expect(file.schemaVersion).toBe(4)
+    await deleteProject(project.id)
+    expect((await load(file)).status).toBe('added')
+    expect(await snapshot(project.id)).toEqual(before)
+    await deleteProject(project.id)
+    await expect(load({ ...file, schemaVersion: 5 })).rejects.toMatchObject({ code: 'newer' })
+  })
+
+  it('leave a backup at version 3 if there are none, or none any more', async () => {
+    const { project, first } = await sampleProject()
+    const plain = await exportedJson(project.id)
+    await changeMarks(first, () => marks)
+    await changeMarks(first, () => [])
+    const emptied = await exportedJson(project.id)
+    for (const file of [plain, emptied]) {
+      expect(file.schemaVersion).toBe(3)
+      expect(file.charts.some((c: Chart) => 'marks' in c)).toBe(false)
+    }
+    // The same content counts as version 4, too.
+    await deleteProject(project.id)
+    expect((await load({ ...plain, schemaVersion: 4 })).status).toBe('added')
+  })
+
+  it('are read from version 3, as an older app writes them that does not know them', async () => {
+    const { project, first } = await marked()
+    const file = await exportedJson(project.id)
+    await deleteProject(project.id)
+    expect((await load({ ...file, schemaVersion: 3 })).status).toBe('added')
+    expect((await db.charts.get(first))?.marks).toEqual(marks)
+    expect((await exportedJson(project.id)).schemaVersion).toBe(4)
+  })
+
+  it('are rejected if anything about them is wrong', async () => {
+    const { project } = await marked()
+    const good = await exportedJson(project.id)
+    await deleteProject(project.id)
+    const using = (value: unknown) => ({ ...good, charts: [{ ...good.charts[0], marks: value }, ...good.charts.slice(1)] })
+    const once = (changes: object) => using([{ ...marks[0], ...changes }])
+    const repeating = (changes: object) => using([{ ...marks[2], ...changes }])
+    const bad: Record<string, unknown> = {
+      'no list': using({}),
+      'null': using(null),
+      'not an object': using(['40']),
+      'too many': using(Array.from({ length: 51 }, (_, i) => ({ ...marks[0], id: String(i) }))),
+      'the same id twice': using([marks[0], marks[0]]),
+      'no id': once({ id: undefined }),
+      'no text': once({ text: '' }),
+      'a long text': once({ text: 'x'.repeat(101) }),
+      'row 0': once({ row: 0 }),
+      'half a row': once({ row: 1.5 }),
+      'a row too far': once({ row: 2001 }),
+      'neither kind': once({ row: undefined }),
+      'both kinds': once({ every: 2, from: 2 }),
+      'every row': repeating({ every: 1 }),
+      'no first row': repeating({ from: undefined }),
+      'an end before the start': repeating({ to: 19 }),
+      'an end that is text': repeating({ to: '60' }),
+    }
+    for (const [what, content] of Object.entries(bad))
+      for (const schemaVersion of [3, 4]) await expect(load({ ...(content as object), schemaVersion }), what).rejects.toMatchObject({ code: 'invalid' })
+    for (const table of db.tables) expect(await table.count()).toBe(0)
+    // Unknown fields are dropped.
+    await load(using([{ ...marks[0], html: '<b>' }]))
+    expect((await snapshot(project.id)).charts.find((c) => c.id === good.charts[0].id)?.marks).toEqual([marks[0]])
+  })
+
+  it('count as a change of the project, so an import asks which version to keep', async () => {
+    const { project, first } = await sampleProject()
+    const { file } = await exportProject(project.id)
+    const before = await snapshot(project.id)
+    await changeMarks(first, () => marks)
+    const result = await importProject(file)
+    expect(result.status).toBe('conflict')
+    const { conflict } = result as { conflict: ImportConflict }
+    const progress = await db.progress.get(first)
+    expect(progress).toEqual(before.progress.find((p) => p.chartId === first))
+    // The imported version replaces them.
+    await takeImported(conflict)
+    expect(await snapshot(project.id)).toEqual(before)
+  })
+
+  it('come with a copy, which is then independent', async () => {
+    const { project, first } = await marked()
+    const { file } = await exportProject(project.id)
+    await changeMarks(first, (all) => all.slice(1))
+    const result = await importProject(file)
+    const copy = await keepBoth((result as { conflict: ImportConflict }).conflict, 'Copy')
+    const [copied] = (await snapshot(copy.id)).charts.filter((c) => c.marks)
+    expect(copied!.marks).toEqual(marks)
+    expect((await db.charts.get(first))?.marks).toEqual(marks.slice(1))
+  })
+
+  it('survive changes of the grid, the layout and the cells', async () => {
+    const { project, first } = await marked()
+    await updateChart(first, { ...chart, rows: 30 })
+    expect(await db.charts.get(first)).toMatchObject({ rows: 30, marks })
+    const { id } = (await db.charts.where('projectId').equals(project.id).toArray()).find((c) => c.source === 'cells')!
+    await changeMarks(id, () => marks)
+    const { name, firstRowEdge, stitchNumberingSide, firstRowDirection, alternating, rowOffset, stitchOffset } = chart
+    await updateCellsLayout(id, { name, firstRowEdge, stitchNumberingSide, firstRowDirection, alternating, rowOffset, stitchOffset })
+    await updateCells(id, cells)
+    expect((await db.charts.get(id))?.marks).toEqual(marks)
+  })
+
+  it('are limited in number, and need a chart', async () => {
+    const { first } = await marked()
+    await expect(changeMarks(first, () => Array.from({ length: 51 }, (_, i) => ({ ...marks[0]!, id: String(i) })))).rejects.toThrow()
+    expect((await db.charts.get(first))?.marks).toEqual(marks)
+    await expect(changeMarks('missing', () => marks)).rejects.toThrow()
   })
 })
 
