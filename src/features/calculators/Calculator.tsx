@@ -148,12 +148,12 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
             type="button"
             className="danger"
             onClick={() => {
-              if (!confirm(t('confirmClear'))) return
+              if (!confirm(t('confirmReset'))) return
               dismiss.current()
               setForm(EMPTY_FORM)
             }}
           >
-            {t('clearCalculator')}
+            {t('resetCalculator')}
           </button>
         )}
       </div>
