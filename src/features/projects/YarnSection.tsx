@@ -4,7 +4,7 @@ import { evaluate } from '../../domain/calc/form'
 import { MAX_CALCULATION_NAME, type Project, type SavedCalculation } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { FormulaNote } from '../calculators/FormulaNote'
-import { MissingList } from '../calculators/MissingList'
+import { MissingList, PartialNote } from '../calculators/MissingList'
 
 interface Props {
   project: Project
@@ -52,7 +52,7 @@ export function YarnSection({ project, calculations, attempt }: Props) {
 function Summary({ calculation }: { calculation: SavedCalculation }) {
   const { t, language } = useI18n()
   const evaluation = evaluate(calculation.inputs)
-  const { result, swatchUsed } = evaluation
+  const { result, partial, swatchUsed } = evaluation
   if (!result)
     return (
       <div>
@@ -68,6 +68,7 @@ function Summary({ calculation }: { calculation: SavedCalculation }) {
   }
   return (
     <>
+      {partial && <PartialNote form={calculation.inputs} evaluation={evaluation} />}
       <p><strong className={swatchUsed ? 'measured' : 'rough'}>{t(swatchUsed ? 'fromSwatch' : 'roughEstimate')}</strong></p>
       <p>
         <strong>{t('skeins', { n: range(minimum.skeins, enough.skeins) })}</strong>

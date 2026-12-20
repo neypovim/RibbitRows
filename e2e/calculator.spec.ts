@@ -71,11 +71,17 @@ test('fills in a sweater from a template, and leaves open what has no standard',
   await page.getByRole('button', { name: 'Add these pieces' }).tap()
   await expect(page.locator('.piece')).toHaveCount(5)
   await expect(page.getByRole('status').getByRole('listitem')).toHaveText(['Gauge: enter rib stitches per 10 cm, rib rows per 10 cm', 'Piece “Neckband”: enter length'])
+  // Body and sleeves do not wait for the rest, but their total does not look like the whole sweater.
+  await expect(page.getByRole('status')).toContainText('Pieces counted: 2 of 5. Not counted: Hem, Cuff, Neckband.')
+  await expect(total(page, 'Enough for sure (counted pieces only)')).toContainText('The counted pieces take')
+  await expect(page.locator('.result-bar')).toContainText('Partial total')
+  await expect(page.getByText('same dye lot')).toHaveCount(0)
   await fill(page, { 'Rib stitches per 10 cm': '22', 'Rib rows per 10 cm': '30' })
   const neckband = page.locator('.piece', { hasText: 'Neckband' })
   await expect(neckband.locator('summary')).toHaveText('NeckbandEnter length')
   await neckband.locator('summary').tap()
   await neckband.getByLabel('Length, cm').fill('3')
+  await expect(page.getByText('Partial total')).toHaveCount(0)
   await expect(total(page, 'Minimum')).toContainText('978 m')
   await expect(total(page, 'Enough for sure')).toContainText('Skeins: 6')
   await page.screenshot({ path: info.outputPath('calc-sweater.png'), fullPage: true })
@@ -84,6 +90,52 @@ test('fills in a sweater from a template, and leaves open what has no standard',
     await checkLayout(page)
   }
   await page.screenshot({ path: info.outputPath('calc-wide.png') })
+})
+
+test('names the missing rib gauge and sizes in Ukrainian, and shows a partial total', async ({ page }, info) => {
+  await resize(page, 360, 640)
+  await page.goto('')
+  await page.getByLabel('Language').selectOption('uk')
+  await page.goto('#/calculators/yarn')
+  await fill(page, { 'Грамів у мотку': '50', 'Метрів у мотку': '100', 'Петель на 10 см': '20', 'Рядів на 10 см': '28' })
+  const add = async (values: Record<string, string>, pattern: string, shape = 'tube') => {
+    await page.getByRole('button', { name: 'Додати деталь' }).tap()
+    const card = page.locator('.piece').last()
+    await card.getByLabel('Форма').selectOption(shape)
+    await card.getByLabel('Візерунок').selectOption(pattern)
+    for (const [label, value] of Object.entries(values)) await card.getByLabel(label, { exact: true }).fill(value)
+    return card.locator('summary')
+  }
+  const todo = page.getByRole('status').getByRole('listitem')
+
+  // All sizes are there, so only the gauge is asked for.
+  const hem = await add({ 'Назва деталі': 'Нижня резинка', 'Обхват, см': '106,5', 'Довжина, см': '10' }, 'rib')
+  await expect(hem).toContainText('Введіть щільність резинки в розділі «Щільність»')
+  await expect(todo).toHaveText(['Щільність: введіть кількість петель резинки на 10 см, кількість рядів резинки на 10 см'])
+  await expect(page.locator('.total')).toHaveCount(0)
+  await fill(page, { 'Петель резинки на 10 см': '24', 'Рядів резинки на 10 см': '30' })
+  await expect(hem).toContainText('набрати петель: 256')
+  await expect(total(page, 'Точно вистачить')).toContainText('Мотків: 2')
+  await expect(page.getByRole('status')).toHaveCount(0)
+
+  const cuff = await add({ 'Назва деталі': 'Манжет', 'Обхват, см': '22' }, 'rib')
+  await expect(cuff).toContainText('Введіть довжину')
+  await expect(todo).toHaveText(['Деталь «Манжет»: введіть довжину'])
+  await expect(page.getByRole('status')).toContainText('Враховано деталей: 1 з 2. Не враховано: Манжет.')
+  await expect(total(page, 'Точно вистачить (лише враховані деталі)')).toContainText('Мотків: 2')
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('calc-partial.png'), fullPage: true })
+
+  // A saved one is marked in the list of the project too.
+  await page.locator('.calculator-actions').getByRole('button', { name: 'Зберегти в проєкт' }).tap()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Назва проєкту').fill('Светр')
+  await dialog.getByRole('button', { name: 'Зберегти' }).tap()
+  await page.getByRole('link', { name: 'Назад' }).tap()
+  await expect(page.locator('.calculation')).toContainText('Частковий підсумок')
+  await expect(page.locator('.calculation')).toContainText('Не враховано: Манжет.')
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('project-partial.png'), fullPage: true })
 })
 
 test('remembers the inputs on this device until they are cleared', async ({ page }) => {

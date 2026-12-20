@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n'
 import './calculators.css'
 import { DecimalField, SelectField } from './fields'
 import { EMPTY_FORM, evaluate, MAX_PIECES, type CalculatorForm, type Evaluation, type PieceForm } from '../../domain/calc/form'
-import { MissingList } from './MissingList'
+import { MissingList, PartialNote } from './MissingList'
 import { PieceCard } from './PieceCard'
 import { TemplatePanel } from './TemplatePanel'
 
@@ -26,7 +26,7 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const results = useRef<HTMLElement>(null)
   const evaluation = evaluate(form)
-  const { result, swatchUsed, ribUsed } = evaluation
+  const { result, partial, swatchUsed, ribUsed } = evaluation
 
   const set = <K extends 'yarn' | 'gauge' | 'ribGauge' | 'swatch'>(section: K, changes: Partial<CalculatorForm[K]>) =>
     setForm((f) => ({ ...f, [section]: { ...f[section], ...changes } }))
@@ -148,7 +148,7 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
       {result && (
         <button type="button" className="result-bar" onClick={() => results.current?.scrollIntoView({ block: 'start' })}>
           <strong>{t('skeins', { n: result.enough.skeins.toLocaleString(language) })}</strong>
-          <span>{t(swatchUsed ? 'fromSwatch' : 'roughEstimate')}</span>
+          <span>{t(partial ? 'partialTotal' : swatchUsed ? 'fromSwatch' : 'roughEstimate')}</span>
         </button>
       )}
     </main>
@@ -157,8 +157,8 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
 
 function Results({ form, evaluation }: { form: CalculatorForm; evaluation: Evaluation }) {
   const { t } = useI18n()
-  const { result, swatchUsed } = evaluation
-  const { margin } = form
+  const { result, partial, swatchUsed } = evaluation
+  const common = { margin: form.margin, partial }
   if (!result)
     return (
       <div role="status">
@@ -168,29 +168,36 @@ function Results({ form, evaluation }: { form: CalculatorForm; evaluation: Evalu
     )
   return (
     <>
+      {partial && (
+        <div role="status" className="partial-note">
+          <PartialNote form={form} evaluation={evaluation} />
+          <MissingList form={form} evaluation={evaluation} />
+        </div>
+      )}
       {swatchUsed ? (
-        <Total title={t('fromSwatch')} amount={result.minimum} margin={margin} />
+        <Total title={t('fromSwatch')} amount={result.minimum} {...common} />
       ) : (
         <>
           <p><strong className="rough">{t('roughEstimate')}</strong></p>
           <p className="muted">{t('roughHint')}</p>
-          <Total title={t('minimumTitle')} amount={result.minimum} margin={margin} />
-          <Total title={t('enoughTitle')} amount={result.enough} margin={margin} strong />
+          <Total title={t('minimumTitle')} amount={result.minimum} {...common} />
+          <Total title={t('enoughTitle')} amount={result.enough} {...common} strong />
         </>
       )}
-      <p>{t('dyeLot')}</p>
+      {!partial && <p>{t('dyeLot')}</p>}
     </>
   )
 }
 
-function Total({ title, amount, margin, strong = false }: { title: string; amount: Purchase; margin: string; strong?: boolean }) {
+function Total({ title, amount, margin, partial, strong = false }: { title: string; amount: Purchase; margin: string; partial: boolean; strong?: boolean }) {
   const { t, language } = useI18n()
+  const label = partial ? t('partialTitle', { title }) : title
   const whole = (n: number) => Math.round(n).toLocaleString(language)
   return (
-    <div className={`total${strong ? ' strong' : ''}`} role="group" aria-label={title}>
-      <p>{title}</p>
+    <div className={`total${partial ? ' incomplete' : strong ? ' strong' : ''}`} role="group" aria-label={label}>
+      <p>{label}</p>
       <p className="total-skeins">{t('skeins', { n: whole(amount.skeins) })}</p>
-      <p>{t('totalYarn', { meters: whole(amount.meters), grams: whole(amount.grams) })}</p>
+      <p>{t(partial ? 'partialYarn' : 'totalYarn', { meters: whole(amount.meters), grams: whole(amount.grams) })}</p>
       <p className="muted">{t('totalMargin', { margin, left: whole(amount.leftover) })}</p>
     </div>
   )

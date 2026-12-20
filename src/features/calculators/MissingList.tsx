@@ -2,7 +2,7 @@ import type { CalculatorForm, Evaluation, PieceField, SectionField } from '../..
 import { useI18n, type Translate } from '../../i18n'
 
 /** The name of a piece, or its place in the list if it has none. */
-export const pieceName = (t: Translate, form: CalculatorForm, i: number): string => form.pieces[i]!.name.trim() || t('numberedPiece', { n: i + 1 })
+const pieceName = (t: Translate, form: CalculatorForm, i: number): string => form.pieces[i]!.name.trim() || t('numberedPiece', { n: i + 1 })
 
 /** Everything that still has to be filled in, and where. */
 export function MissingList({ form, evaluation }: { form: CalculatorForm; evaluation: Evaluation }) {
@@ -17,5 +17,17 @@ export function MissingList({ form, evaluation }: { form: CalculatorForm; evalua
         <li key={form.pieces[i]!.id}>{t('missingPiece', { name: pieceName(t, form, i), what: list(missing) })}</li>
       ))}
     </ul>
+  )
+}
+
+/** Says that a total is not for all pieces, and which ones are left out. */
+export function PartialNote({ form, evaluation: { pieces } }: { form: CalculatorForm; evaluation: Evaluation }) {
+  const { t } = useI18n()
+  const names = pieces.flatMap((p, i) => (p.result ? [] : pieceName(t, form, i)))
+  return (
+    <>
+      <p><strong className="partial">{t('partialTotal')}</strong></p>
+      <p className="partial-hint">{t('partialHint', { counted: pieces.length - names.length, total: pieces.length, names: names.join(', ') })}</p>
+    </>
   )
 }

@@ -29,10 +29,15 @@
 
 .missing { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
 .results { scroll-margin-top: 12px; }
-.rough, .measured { display: inline-block; padding: 4px 12px; border: 2px solid var(--ink); border-radius: 99px; background: var(--yellow); }
+.rough, .measured, .partial { display: inline-block; padding: 4px 12px; border: 2px solid var(--ink); border-radius: 99px; background: var(--yellow); }
 .measured { background: var(--lime); }
+.partial { border-style: dashed; background: var(--card); }
+.partial-hint { overflow-wrap: anywhere; }
+.partial-note { display: grid; gap: 8px; padding: 12px 14px; border: 2px dashed var(--danger); border-radius: 16px; }
 .total { display: grid; gap: 4px; padding: 14px 16px; border-radius: 20px; background: var(--ground); }
 .total.strong, .total:only-of-type { background: var(--lime); }
+/* Not the color of an answer. */
+.total.incomplete { background: var(--ground); }
 .total .muted { color: inherit; }
 .total > p:first-child { font-weight: 600; }
 .total .total-skeins { font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1.1; }

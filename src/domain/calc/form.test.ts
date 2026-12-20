@@ -35,7 +35,7 @@ describe('the calculator form', () => {
   it('asks for the rib gauge only if something is rib', () => {
     expect(evaluate(form()).ribUsed).toBe(false)
     const rib = form({ pieces: [piece(), piece({ pattern: 'rib' })] })
-    expect(evaluate(rib)).toMatchObject({ ribUsed: true, missing: [{ section: 'ribGauge', fields: ['ribStitches', 'ribRows'] }], result: null })
+    expect(evaluate(rib)).toMatchObject({ ribUsed: true, missing: [{ section: 'ribGauge', fields: ['ribStitches', 'ribRows'] }] })
     expect(evaluate({ ...rib, ribGauge: { stitches: '24', rows: '30' } }).missing).toEqual([])
     expect(sections(form({ swatch: { ...swatch, pattern: 'rib' } }))).toEqual(['ribGauge'])
   })
@@ -60,12 +60,27 @@ describe('the calculator form', () => {
   it('does not ignore half a swatch', () => {
     expect(evaluate(form({ swatch: { ...swatch, grams: '' } }))).toMatchObject({ missing: [{ section: 'swatch', fields: ['swatchGrams'] }], result: null })
   })
-  it('gives no total while a piece is incomplete, but still the others', () => {
-    const { missing, result, pieces } = evaluate(form({ pieces: [piece(), piece({ height: '' })] }))
+  it('counts the complete pieces, and says that the total is partial', () => {
+    const { missing, result, partial, pieces } = evaluate(form({ pieces: [piece({ height: '' }), piece()] }))
     expect(missing).toEqual([])
-    expect(pieces.map((p) => p.missing)).toEqual([[], ['length']])
-    expect(result).toBeNull()
-    expect(pieces.map((p) => p.result !== null)).toEqual([true, false])
+    expect(pieces.map((p) => p.missing)).toEqual([['length'], []])
+    expect(pieces.map((p) => p.result !== null)).toEqual([false, true])
+    expect(partial).toBe(true)
+    expect(result).toEqual(evaluate(form()).result)
+  })
+  it('is not partial with all pieces, and has no total with none', () => {
+    const all = evaluate(form({ pieces: [piece(), piece()] }))
+    expect(all.partial).toBe(false)
+    expect(all.result!.enough.grams).toBeCloseTo(360, 6)
+    expect(evaluate(form({ pieces: [piece({ height: '' })] }))).toMatchObject({ result: null, partial: false })
+  })
+  it('leaves out only the rib pieces without a rib gauge, unless the swatch is rib', () => {
+    const pieces = [piece({ pattern: 'rib' }), piece()]
+    const { result, partial, pieces: evaluated } = evaluate(form({ pieces }))
+    expect(partial).toBe(true)
+    expect(result).toEqual(evaluate(form()).result)
+    expect(evaluated.map((p) => [p.missingGauge, p.result !== null])).toEqual([['ribGauge', false], [null, true]])
+    expect(evaluate(form({ pieces, swatch: { ...swatch, pattern: 'rib' } }))).toMatchObject({ result: null, partial: false })
   })
   it('rejects numbers that make no sense', () => {
     const bad: [Partial<PieceForm>, PieceField][] = [

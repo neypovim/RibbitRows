@@ -72,7 +72,10 @@ export interface Evaluation {
   oddSwatch: boolean
   /** In the order of the form. The size only needs the gauge, the yarn needs everything. */
   pieces: EvaluatedPiece[]
+  /** Of the pieces that have a result. */
   result: Result | null
+  /** There is a total, but some pieces are not in it. */
+  partial: boolean
 }
 
 const positive = (s: string): number | null => (parseDecimal(s) > 0 ? parseDecimal(s) : null)
@@ -143,11 +146,13 @@ export function evaluate(form: CalculatorForm): Evaluation {
   // Never ignored silently: the result would change from measured to estimated.
   if (swatchUsed && !swatch) need('swatch', { swatchWidth: form.swatch.width, swatchHeight: form.swatch.height, swatchGrams: form.swatch.grams })
   if (!(percent >= 0 && percent <= 100)) missing.push({ section: 'margin', fields: ['percent'] })
+  // Without the rib gauge only the rib pieces are left out, unless everything is calculated from a rib swatch.
+  const blocked = missing.some((m) => m.section !== 'ribGauge') || (swatchPattern === 'rib' && !ribGauge)
   const common: Omit<Calculation, 'pieces'> | null =
-    missing.length === 0 && yarn && gauge ? { yarn, gauge, ribGauge, swatch, margin: percent / 100 } : null
+    !blocked && yarn && gauge ? { yarn, gauge, ribGauge, swatch, margin: percent / 100 } : null
   if (pieces.length === 0) missing.push({ section: 'pieces', fields: [] })
 
-  const complete = pieces.flatMap(({ piece }) => piece ?? [])
+  const complete = pieces.flatMap(({ piece }) => (piece && (piece.pattern !== 'rib' || ribGauge) ? piece : []))
   const calculation = common && { ...common, pieces: complete }
   return {
     missing,
@@ -161,9 +166,10 @@ export function evaluate(form: CalculatorForm): Evaluation {
         missing: fields,
         missingGauge: own ? null : rib ? 'ribGauge' : 'gauge',
         measures: piece && own ? measure(piece.shape, own) : null,
-        result: piece && calculation ? calculatePiece(piece, calculation) : null,
+        result: piece && own && calculation ? calculatePiece(piece, calculation) : null,
       }
     }),
-    result: calculation && complete.length > 0 && complete.length === pieces.length ? calculate(calculation) : null,
+    result: calculation && complete.length > 0 ? calculate(calculation) : null,
+    partial: calculation !== null && complete.length > 0 && complete.length < pieces.length,
   }
 }
