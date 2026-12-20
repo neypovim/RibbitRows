@@ -63,7 +63,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
       </div>
 
       <h2>{t('charts')}</h2>
-      {charts.length === 0 && <p className="muted">{t('noCharts')}</p>}
+      {charts.length === 0 && counters.length === 0 && <p className="muted">{t('noCharts')}</p>}
       {charts.map(({ chart, done }) => (
         <article key={chart.id} className="card">
           <a href={paths.chart(chart.id)}>{chart.name}</a>
