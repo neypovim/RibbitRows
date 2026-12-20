@@ -41,7 +41,7 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 .workspace[data-dock='top'] { grid-template: 'panel' auto 'chart' minmax(0, 1fr) / minmax(0, 1fr); }
 .workspace[data-dock='left'] { grid-template: 'panel chart' minmax(0, 1fr) / var(--side) minmax(0, 1fr); }
 .workspace[data-dock='right'] { grid-template: 'chart panel' minmax(0, 1fr) / minmax(0, 1fr) var(--side); }
-.workspace:is([data-dock='left'], [data-dock='right']) { --side: clamp(240px, 40vw, 400px); column-gap: 16px; }
+.workspace:is([data-dock='left'], [data-dock='right']) { --side: clamp(284px, 40vw, 400px); column-gap: 16px; }
 
 /* Above the chart, because it contains the sides to choose from. */
 .panel { grid-area: panel; position: relative; z-index: 1; display: grid; grid-template: 'counters' auto 'line' auto 'tools' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); gap: var(--gap); min-width: 0; }
@@ -192,7 +192,7 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
   :is([data-dock='left'], [data-dock='right']) .tools { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
   /* At the top, where the Move button does not hide the label of its own side. */
   :is([data-dock='left'], [data-dock='right']) .panel { grid-template: 'tools' auto 'counters' auto 'line' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); }
-  :is([data-dock='left'], [data-dock='right']) .move-panel { grid-column: 1 / -1; order: -1; }
+  :is([data-dock='left'], [data-dock='right']) :is(.size, .move-panel) { order: -1; }
   :is([data-dock='left'], [data-dock='right']) .controls { grid-template-columns: 44px minmax(0, 1fr); gap: 10px 5px; }
   :is([data-dock='left'], [data-dock='right']) .controls button { min-height: 52px; padding: 0; border-radius: 16px; font-size: 0.9rem; }
   :is([data-dock='left'], [data-dock='right']) .controls .add { min-height: 84px; border-radius: 22px; font-size: 1.25rem; }

@@ -55,17 +55,23 @@ async function checkDock(page: Page, dock: Dock) {
   return chart
 }
 
-/** The chart has most of the screen, and the button that is used the most is easy to tap and far from finishing the row. */
-async function checkCompact(page: Page, dock: Dock, chartHeight: number) {
+/** The chart has most of the screen, and the button that is used the most is easy to tap and away from finishing the row. */
+async function checkCompact(page: Page, dock: Dock, chart: { width: number; height: number }) {
   await expect(page.locator('.workspace')).toHaveClass(/compact/)
   await expect(page.locator('.tracker-line')).toBeHidden()
   const { width, height } = page.viewportSize()!
   const at = `${dock} at ${width} x ${height}, compact`
-  expect(chartHeight / height, at).toBeGreaterThan(0.58)
   const [add, finish, controls] = [await box(page, '.controls .add'), await box(page, '.controls .finish'), await box(page, '.controls')]
   expect(add.height, at).toBeGreaterThanOrEqual(56)
   expect(add.width / controls.width, at).toBeGreaterThan(0.38)
-  expect(add.x - finish.x - finish.width, at).toBeGreaterThan(90)
+  if (dock === 'top' || dock === 'bottom') {
+    expect(chart.height / height, at).toBeGreaterThan(isTurned(width, height) ? 0.5 : 0.58)
+    expect(add.x - finish.x - finish.width, at).toBeGreaterThan(90)
+  } else {
+    expect(chart.width / width, at).toBeGreaterThan(0.54)
+    const apart = Math.max(add.y - finish.y - finish.height, finish.y - add.y - add.height)
+    expect(apart, at).toBeGreaterThanOrEqual(width < 600 && width < height ? 90 : 13.5)
+  }
 }
 
 /** What a page gets on phones of 360 x 800 and 412 x 915, with the bars of Android and the address bar of Chrome, also on their side. */
@@ -74,7 +80,7 @@ const SCREENS = [[390, 844], [375, 720], [360, 640], [320, 568], [620, 900], [76
 const isTurned = (width: number, height: number) => width > height && height <= 560
 
 for (const compact of [false, true])
-for (const [width, height] of SCREENS.filter(([w, h]) => !compact || !isTurned(w, h)))
+for (const [width, height] of SCREENS)
   test(`moves to every side at ${width} x ${height}${compact ? ', compact' : ''}`, async ({ page }, info) => {
     await open(page, width, height)
     if (compact)
@@ -120,7 +126,7 @@ for (const [width, height] of SCREENS.filter(([w, h]) => !compact || !isTurned(w
       await side(page, dock).tap()
       const chart = await checkDock(page, dock)
       await checkLayout(page)
-      if (compact && (dock === 'top' || dock === 'bottom')) await checkCompact(page, dock, chart.height)
+      if (compact) await checkCompact(page, dock, chart)
       expect(chart.width, dock).toBeGreaterThan(width < 360 ? 160 : 200)
       expect(chart.height, dock).toBeGreaterThan(height < 300 ? 95 : Math.min(width, height) < 360 ? 110 : 165)
       await page.screenshot({ path: info.outputPath(`dock-${width}x${height}-${dock}.png`) })
@@ -172,7 +178,7 @@ test('makes the panel smaller, remembers that, and keeps the current row in view
   await expect(size(page)).toHaveAttribute('aria-pressed', 'true')
   const after = await checkDock(page, 'bottom')
   expect(after.height).toBeGreaterThan(before.height + 180)
-  await checkCompact(page, 'bottom', after.height)
+  await checkCompact(page, 'bottom', after)
   await pan(after.height / 2 - 60)
   expect((await currentRow(page)).bottom).toBeGreaterThan(before.height)
   await size(page).tap()
@@ -182,13 +188,32 @@ test('makes the panel smaller, remembers that, and keeps the current row in view
 
   await size(page).tap()
   await page.reload()
-  await checkCompact(page, 'bottom', (await checkDock(page, 'bottom')).height)
+  await checkCompact(page, 'bottom', await checkDock(page, 'bottom'))
   expect(await status(page).textContent()).toBe(text)
   // The buttons keep their whole names.
   await page.getByRole('button', { name: '+1 петля' }).tap()
   await expect(page.locator('.counter.cream')).toContainText('13')
   await page.getByRole('button', { name: '−1 петля' }).tap()
   await expect(status(page)).toHaveText(text!)
+})
+
+test('remembers another size for a phone that is turned', async ({ page }) => {
+  await open(page, 752, 280)
+  const before = await checkDock(page, 'left')
+  await size(page).tap()
+  const after = await checkDock(page, 'left')
+  await checkCompact(page, 'left', after)
+  expect(after.width).toBeGreaterThan(before.width + 90)
+  await resize(page, 360, 672)
+  await expect(size(page)).toHaveAttribute('aria-pressed', 'false')
+  await checkDock(page, 'bottom')
+  // The current row is in view after turning the phone, too.
+  await expect.poll(async () => (await currentRow(page)).top).toBeGreaterThan(28)
+  await page.reload()
+  await expect(size(page)).toHaveAttribute('aria-pressed', 'false')
+  await resize(page, 752, 280)
+  await expect(size(page)).toHaveAttribute('aria-pressed', 'true')
+  await checkDock(page, 'left')
 })
 
 test('remembers another side for a phone that is turned', async ({ page }) => {

@@ -79,10 +79,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const panel = useRef<HTMLDivElement>(null)
   const [dock, setDock] = useDock()
   const turned = useTurned()
-  const [wantsCompact, setCompact] = useCompact()
-  // Not for a panel at the side yet.
-  const canCompact = !turned && (dock === 'top' || dock === 'bottom')
-  const compact = canCompact && wantsCompact
+  const [compact, setCompact] = useCompact()
   const [undoable, setUndoable] = useState(() => canUndo(chart.id))
   const [showMarks, setShowMarks] = useState(false)
   const [{ dismissed, ...banners }, setBanner] = useState(() => bannerState(chart.id))
@@ -225,11 +222,11 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
             <ProgressLine fraction={chartFraction(progress, chart)} label={t('chartProgress')} />
           </div>
           <div className="tools">
-            <button aria-label={t('zoomIn')} title={t('zoomIn')} onClick={() => canvas.current?.zoomBy(1.5)}><Icon name="plus" /></button>
-            <button aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}><Icon name="minus" /></button>
-            <button aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}><Icon name="fit" /></button>
+            <button className="zoom" aria-label={t('zoomIn')} title={t('zoomIn')} onClick={() => canvas.current?.zoomBy(1.5)}><Icon name="plus" /></button>
+            <button className="zoom" aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}><Icon name="minus" /></button>
+            <button className="fit" aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}><Icon name="fit" /></button>
             <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}><Icon name="target" /></button>
-            {canCompact && <button aria-label={t('compactPanel')} title={t('compactPanel')} aria-pressed={compact} onClick={() => setCompact(!compact)}><Icon name={compact ? 'grow' : 'shrink'} /></button>}
+            <button className="size" aria-label={t('compactPanel')} title={t('compactPanel')} aria-pressed={compact} onClick={() => setCompact(!compact)}><Icon name={compact ? 'grow' : 'shrink'} /></button>
             <MovePanel panel={panel} dock={dock} onDock={setDock} />
           </div>
           <div className="panel-rest">
