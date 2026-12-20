@@ -74,6 +74,13 @@ export interface CellsChart extends ChartBase {
 
 export type Chart = ImageChart | CellsChart
 
+/** An embroidery thread. There is only one brand so far. */
+export interface Thread {
+  brand: 'dmc'
+  /** Text, because of codes like 01, B5200 and Blanc. Not checked against a list. */
+  code: string
+}
+
 /** Has a color, a symbol, or both. */
 export interface PaletteEntry {
   id: string
@@ -82,6 +89,8 @@ export interface PaletteEntry {
   /** Lowercase, like #9bd36a. */
   color?: string
   symbol?: string
+  /** Left out if none was chosen. */
+  thread?: Thread
 }
 
 /** Stored apart from the chart, so that a tap does not rewrite them. */
@@ -149,6 +158,8 @@ export const MAX_CALCULATION_NAME = 100
 /** Most marks of a chart, and the longest text of one. */
 export const MAX_MARKS = 50
 export const MAX_MARK_TEXT = 100
+/** Longest code of a thread. */
+export const MAX_THREAD_CODE = 12
 
 /** Largest accepted number of rows or stitches. */
 export const MAX_GRID = 2000
