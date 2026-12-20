@@ -196,6 +196,12 @@ export const uk: Messages = {
   otherColour: 'Інший колір…',
   colourReplaced: 'Замінено на: {name}. Змінено клітинок: {count}.',
   addColour: 'Додати колір',
+  threads: 'Нитки',
+  threadsHint: 'Введіть код DMC для кожного кольору, наприклад 310 або Blanc.',
+  threadCode: 'Код DMC: {name}',
+  sharedThread: 'Та сама нитка: {names}. Разом стібків: {count}.',
+  coloursWithThread: 'Кольорів із ниткою: {n} з {total}',
+  threadRemoved: 'Нитку прибрано: {code}.',
   colourExists: 'Такий колір уже є: {name}.',
 
   calculators: 'Калькулятори',

@@ -135,6 +135,32 @@ describe('colors', () => {
     editor.undo()
     expect([editor.palette, editor.canUndo]).toEqual([palette, false])
   })
+  it('sets and removes the thread of a color, each in one undo step', () => {
+    const thread = { brand: 'dmc' as const, code: 'Blanc' }
+    expect([editor.setThread(2, null), editor.setThread(0, thread), editor.setThread(9, thread), editor.canUndo]).toEqual([false, false, false, false])
+    expect(editor.setThread(2, thread)).toBe(true)
+    expect(editor.palette).toEqual([palette[0], { ...palette[1], thread }, palette[2]])
+    expect(cells()).toEqual(START)
+    // The same code in capitals.
+    expect(editor.setThread(2, { brand: 'dmc', code: 'BLANC' })).toBe(false)
+    expect(editor.setThread(2, null)).toBe(true)
+    expect(editor.palette).toEqual(palette)
+    editor.undo()
+    expect(editor.palette[1]!.thread).toEqual(thread)
+    editor.undo()
+    expect([editor.palette, editor.canUndo]).toEqual([palette, false])
+  })
+  it('drops the thread with the color it belonged to, until that is undone', () => {
+    const thread = { brand: 'dmc' as const, code: '310' }
+    editor.setThread(1, thread)
+    editor.recolour(1, '#abcdef')
+    expect(editor.palette[0]).toEqual({ ...palette[0], color: '#abcdef' })
+    editor.undo()
+    expect(editor.palette[0]!.thread).toEqual(thread)
+    // Cells that take over another color get its thread, too.
+    editor.merge(2, 1)
+    expect(editor.palette.map((e) => e.thread)).toEqual([thread, undefined])
+  })
   it('limits the palette', () => {
     for (let n = 4; n <= MAX_EDITOR_COLOURS; n++) expect(editor.addColour({ id: `c${n}`, name: '', color: '#000000' })).toBe(n)
     expect(editor.addColour({ id: 'more', name: '', color: '#000000' })).toBeNull()

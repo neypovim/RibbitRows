@@ -50,11 +50,11 @@ export async function seed(page: Page) {
 }
 
 /** A chart made of cells, with three rows done. */
-export async function seedFrog(page: Page) {
+export async function seedFrog(page: Page, craft: 'knitting' | 'embroidery' = 'knitting') {
   await page.goto('')
   await expect(page.getByText('No projects yet.')).toBeVisible()
   await page.evaluate(
-    async ({ grid, palette, data }) => {
+    async ({ grid, palette, data, craft }) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const open = indexedDB.open('ribbit-rows')
         open.onsuccess = () => resolve(open.result)
@@ -62,7 +62,7 @@ export async function seedFrog(page: Page) {
       })
       const tx = db.transaction(['projects', 'charts', 'cells', 'progress', 'localState'], 'readwrite')
       const now = Date.now()
-      tx.objectStore('projects').add({ id: 'p', name: 'Frog', craft: 'knitting', createdAt: now, updatedAt: now })
+      tx.objectStore('projects').add({ id: 'p', name: 'Frog', craft, createdAt: now, updatedAt: now })
       tx.objectStore('localState').add({ projectId: 'p', lastExportedAt: now, reminderSnoozedUntil: 0 })
       tx.objectStore('charts').add({
         ...grid, source: 'cells', id: 'c', projectId: 'p', cellsRevision: 'r1', name: 'Front', order: 0,
@@ -76,7 +76,7 @@ export async function seedFrog(page: Page) {
       })
       db.close()
     },
-    { grid: FROG, palette: FROG_PALETTE, data: frogData() },
+    { grid: FROG, palette: FROG_PALETTE, data: frogData(), craft },
   )
   await page.reload()
 }

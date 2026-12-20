@@ -44,6 +44,24 @@ body:has(.editor) .toast-top { top: calc(72px + env(safe-area-inset-top)); }
 .legend :focus-visible { outline-offset: -3px; }
 .swatch { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border: 1px solid var(--night-muted); border-radius: 8px; background: var(--cell-empty); color: var(--ink); font-size: 0.8rem; }
 
+.editor-colours.with-threads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.legend button > span:last-child { min-width: 0; text-align: left; }
+/* Room for codes like B5200. Longer ones are cut off here, and shown in full in the list of threads. */
+.legend:has(strong) { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.legend button strong { display: block; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Only the list scrolls. */
+.threads[open] { display: flex; flex-direction: column; }
+.threads ul { display: grid; gap: 8px; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.threads li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 14px; }
+.threads li > div { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.threads li > p { flex-basis: 100%; overflow-wrap: anywhere; }
+.threads label { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+.threads input { width: 92px; min-height: 44px; padding: 0 8px; font-size: 1rem; font-weight: 600; text-transform: uppercase; }
+/* The scroll area would cut off an outline outside the field. */
+.threads input:focus-visible { outline-offset: -3px; }
+.threads > :not(ul) { flex: none; }
+
 .colour-button { position: relative; overflow: hidden; }
 .colour-button[aria-disabled='true'] { opacity: 0.45; }
 .colour-button:has(:focus-visible) { outline: 3px solid var(--yellow); outline-offset: 2px; }

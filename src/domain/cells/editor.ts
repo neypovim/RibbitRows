@@ -1,4 +1,5 @@
-import type { ChartCells, PaletteEntry } from '../types'
+import type { ChartCells, PaletteEntry, Thread } from '../types'
+import { sameThread } from './threads'
 
 export const UNDO_STEPS = 100
 /** More colors than this are hard to work with. Imported charts may have more. */
@@ -31,6 +32,10 @@ export function countCells(data: Uint8Array, colours: number): number[] {
   const counts = new Array<number>(colours + 1).fill(0)
   for (const n of data) counts[n]!++
   return counts
+}
+
+function withoutThread({ thread: _, ...entry }: PaletteEntry): PaletteEntry {
+  return entry
 }
 
 /**
@@ -128,10 +133,19 @@ export class CellsEditor {
     return changed
   }
 
+  /** The thread belongs to the old color, so it goes away with it. */
   recolour(n: number, color: string): boolean {
     const entry = this.palette[n - 1]
     if (!entry || entry.color === color) return false
-    this.changePalette(this.palette.map((e) => (e === entry ? { ...e, color } : e)))
+    this.changePalette(this.palette.map((e) => (e === entry ? { ...withoutThread(e), color } : e)))
+    return true
+  }
+
+  /** Chooses the thread of a color, or none. Returns whether that changed anything. */
+  setThread(n: number, thread: Thread | null): boolean {
+    const entry = this.palette[n - 1]
+    if (!entry || sameThread(entry.thread, thread ?? undefined)) return false
+    this.changePalette(this.palette.map((e) => (e === entry ? { ...withoutThread(e), ...(thread && { thread }) } : e)))
     return true
   }
 

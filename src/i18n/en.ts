@@ -194,6 +194,12 @@ export const en = {
   otherColour: 'Other color…',
   colourReplaced: 'Replaced with: {name}. Cells changed: {count}.',
   addColour: 'Add color',
+  threads: 'Threads',
+  threadsHint: 'Type the DMC code of each color, such as 310 or Blanc.',
+  threadCode: 'DMC code: {name}',
+  sharedThread: 'Same thread: {names}. Stitches together: {count}.',
+  coloursWithThread: 'Colors with a thread: {n} of {total}',
+  threadRemoved: 'Thread removed: {code}.',
   colourExists: 'The chart already has this color: {name}.',
 
   calculators: 'Calculators',

@@ -1,14 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { paths } from '../../app/router'
 import { db } from '../../db/db'
 import { updateCells } from '../../db/repository'
 import { ensureThumbnail } from '../../db/thumbnails'
 import { CellsEditor, countCells, MAX_EDITOR_COLOURS, type Cell } from '../../domain/cells/editor'
-import { hexToRgb } from '../../domain/cells/pixels'
+import { showCode } from '../../domain/cells/threads'
 import { columnToStitch, lineToRow } from '../../domain/grid/layout'
 import { screenToImage, type View } from '../../domain/grid/mapping'
-import type { CellsChart, ChartCells, Craft, PaletteEntry, Point } from '../../domain/types'
+import type { CellsChart, ChartCells, Craft, PaletteEntry, Point, Thread } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { cellsPicture } from '../../ui/cellsPicture'
 import { Icon } from '../../ui/Icon'
@@ -17,6 +17,8 @@ import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import './editor.css'
 import { COMFORTABLE_CELL, paintDrag } from './paintDrag'
 import { createSaver } from './saver'
+import { Swatch } from './Swatch'
+import { ThreadsDialog } from './ThreadsDialog'
 
 const TOOLS = ['hand', 'paint', 'fill', 'pick'] as const
 type Tool = (typeof TOOLS)[number]
@@ -47,12 +49,6 @@ export function CellEditorPage({ chartId }: { chartId: string }) {
   return <Editor {...data} />
 }
 
-/** Black or white, whichever is easier to read on a color. */
-function readableOn(color: string): string {
-  const [r, g, b] = hexToRgb(color)
-  return r * 0.299 + g * 0.587 + b * 0.114 > 140 ? '#000000' : '#ffffff'
-}
-
 function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells; craft: Craft }) {
   const { forCraft, language } = useI18n()
   const t = forCraft(craft)
@@ -66,6 +62,8 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
   /** Waits for the color that replaces the selected one. */
   const [replacing, setReplacing] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [showThreads, setShowThreads] = useState(false)
   /** Where the last tap or stroke ended. */
   const [last, setLast] = useState<Cell | null>(null)
   /** Until then, a hint says how to do it. */
@@ -75,7 +73,10 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
   const [saver] = useState(() =>
     createSaver(
       () => updateCells(chart.id, { palette: editor.palette, data: editor.data.slice() }),
-      () => notify(t('saveFailed')),
+      () => {
+        setFailed(true)
+        notify(t('saveFailed'))
+      },
       setSaving,
     ),
   )
@@ -98,6 +99,7 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
     // It would undo this change instead.
     dismiss.current()
     setVersion((v) => v + 1)
+    setFailed(false)
     saver.request()
   }
   const cellAt = (p: Point): Cell => ({
@@ -133,6 +135,8 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      // There, it belongs to the text that is being typed.
+      if (e.target instanceof Element && e.target.closest('dialog')) return
       const key = e.key.toLowerCase()
       if (key !== 'z' && key !== 'y') return
       e.preventDefault()
@@ -162,17 +166,21 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
     setReplacing(false)
   }
   const replaceWith = (color: string) => {
-    replaced(editor.replace(selected, color), color)
+    const { thread } = editor.palette[selected - 1]!
+    replaced(editor.replace(selected, color), color, thread)
     setReplacing(false)
   }
-  /** After the selected color was replaced. `color` is set if it was not chosen from the palette. */
-  const replaced = (into: number | null, color?: string) => {
+  /** After the selected color was replaced. `color` is set if it was not chosen from the palette. `thread` is the one it had. */
+  const replaced = (into: number | null, color?: string, thread?: Thread) => {
     if (into === null) return
     const from = selected
     const name = entryName(into)
     setSelected(into)
     changed()
-    dismiss.current = notify(t('colourReplaced', { name: color ? `${name} (${color})` : name, count: number(counts[from]!) }), {
+    const text = t('colourReplaced', { name: color ? `${name} (${color})` : name, count: number(counts[from]!) })
+    // With a color of the chart, the thread of that one counts.
+    const lost = thread && !editor.palette[into - 1]?.thread
+    dismiss.current = notify(lost ? `${text} ${t('threadRemoved', { code: showCode(thread) })}` : text, {
       label: t('undo'),
       run: () => {
         keys.current('undo')
@@ -191,6 +199,11 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
   }
 
   const entryName = (n: number) => (n === 0 ? t('emptyCells') : editor.palette[n - 1]!.name || t('colourName', { n }))
+  const codeOf = (n: number) => {
+    const thread = craft === 'embroidery' ? palette[n - 1]?.thread : undefined
+    return thread && showCode(thread)
+  }
+  const legendName = (n: number) => [entryName(n), ...(codeOf(n) ? [`DMC ${codeOf(n)}`] : [])].join(', ')
   const status = replacing
     ? t('replaceColourHint', { name: entryName(selected) })
     : `${last ? t('cellPosition', { row: lineToRow(chart, last.line), stitch: columnToStitch(chart, last.column) }) : t('gridSize', { stitches: chart.stitches, rows: chart.rows })} · ${t(saving ? 'savingChanges' : 'savedChanges')}`
@@ -247,19 +260,20 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
 
         <div className="legend" role="group" aria-label={t('legend')}>
           {[0, ...palette.map((_, i) => i + 1)].map((n) => (
-            <Swatch
+            <LegendButton
               key={n === 0 ? 'empty' : palette[n - 1]!.id}
               n={n}
               entry={palette[n - 1]}
               pressed={selected === n}
               count={number(counts[n]!)}
-              label={t('legendEntry', { name: entryName(n), count: number(counts[n]!) })}
+              label={t('legendEntry', { name: legendName(n), count: number(counts[n]!) })}
+              code={codeOf(n)}
               onClick={() => choose(n)}
             />
           ))}
         </div>
 
-        <div className="editor-colours">
+        <div className={craft === 'embroidery' && !replacing ? 'editor-colours with-threads' : 'editor-colours'}>
           {replacing ? (
             <>
               <ColourButton key="other" label={t('otherColour')} value={palette[selected - 1]?.color ?? '#888888'} onChange={replaceWith} />
@@ -270,6 +284,7 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
               <button disabled={selected === 0} onClick={() => setReplacing(true)}>{t('replaceColour')}</button>
               {/* Starts at a color that is there already, because choosing the same one is not reported by the browser. */}
               <ColourButton key="add" label={t('addColour')} value={palette[selected - 1]?.color ?? palette[0]?.color ?? '#888888'} disabled={palette.length >= MAX_EDITOR_COLOURS} onChange={add} />
+              {craft === 'embroidery' && <button disabled={palette.length === 0} onClick={() => setShowThreads(true)}>{t('threads')}</button>}
             </>
           )}
         </div>
@@ -282,25 +297,36 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
           <button aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}><Icon name="fit" /></button>
         </div>
       </div>
+      {showThreads && (
+        <ThreadsDialog
+          palette={palette}
+          counts={counts}
+          failed={failed}
+          entryName={entryName}
+          onChange={(n, thread) => editor.setThread(n, thread) && changed()}
+          onClose={() => setShowThreads(false)}
+        />
+      )}
     </main>
   )
 }
 
-interface SwatchProps {
+interface LegendButtonProps {
   n: number
   entry?: PaletteEntry
   pressed: boolean
   count: string
   label: string
+  /** Of its thread. */
+  code?: string
   onClick: () => void
 }
 
-function Swatch({ n, entry, pressed, count, label, onClick }: SwatchProps) {
-  const style = entry?.color ? ({ background: entry.color, color: readableOn(entry.color) } as CSSProperties) : undefined
+function LegendButton({ n, entry, pressed, count, label, code, onClick }: LegendButtonProps) {
   return (
     <button aria-pressed={pressed} aria-label={label} title={label} onClick={onClick}>
-      <span className="swatch" style={style}>{n === 0 ? '·' : (entry?.symbol ?? n)}</span>
-      <span>{count}</span>
+      <Swatch n={n} entry={entry} />
+      <span>{code && <strong>{code}</strong>}{count}</span>
     </button>
   )
 }
