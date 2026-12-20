@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+import { isOutdated, onOutdated } from '../db/db'
 import { CalculatorsPage } from '../features/calculators/CalculatorsPage'
 import { CrossStitchPage } from '../features/calculators/CrossStitchPage'
 import { SavedCalculationPage } from '../features/calculators/SavedCalculationPage'
@@ -11,6 +13,7 @@ import { ProjectsPage } from '../features/projects/ProjectsPage'
 import { TrackerPage } from '../features/tracker/TrackerPage'
 import { I18nProvider } from '../i18n'
 import { NoticeProvider } from '../ui/Notice'
+import { OutdatedPage } from './OutdatedPage'
 import { UpdatePrompt } from './UpdatePrompt'
 import { useRoute } from './router'
 
@@ -35,11 +38,11 @@ function Page() {
 }
 
 export function App() {
+  const outdated = useSyncExternalStore(onOutdated, isOutdated)
   return (
     <I18nProvider>
       <NoticeProvider>
-        <Page />
-        <UpdatePrompt />
+        {outdated ? <OutdatedPage /> : <><Page /><UpdatePrompt /></>}
       </NoticeProvider>
     </I18nProvider>
   )

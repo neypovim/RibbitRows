@@ -12,6 +12,10 @@ export const en = {
   updateAvailable: 'A new version is available.',
   updateNow: 'Update',
   later: 'Later',
+  outdatedTitle: 'Update the app',
+  outdatedHint: 'This device already has data from a newer version of Ribbit Rows. Nothing is lost, but this older version would make incomplete backups. So nothing can be changed or exported until you update.',
+  outdatedUpdate: 'Update the app now',
+  outdatedFailed: 'The new version could not be loaded. Check the internet connection and try again.',
 
   projects: 'Projects',
   projectCount_one: '{n} project',
