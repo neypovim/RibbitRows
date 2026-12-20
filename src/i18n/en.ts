@@ -380,6 +380,7 @@ export const en = {
   rowsDone: 'Completed rows: {done}',
   calculationCount: 'Yarn calculations: {n}',
   markCount: 'Marks: {n}',
+  threadCount: 'Threads: {n}',
   keepMine: 'Keep mine',
   takeImported: 'Take imported',
   takeImportedHint: 'The imported version replaces the one on this device. This cannot be undone.',

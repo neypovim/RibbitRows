@@ -1,6 +1,6 @@
 import { copyBundle } from '../domain/transfer/copy'
 import { parseProject, serializeProject, type ProjectBundle } from '../domain/transfer/format'
-import type { Chart, Progress, Project } from '../domain/types'
+import type { Chart, ChartCells, Progress, Project } from '../domain/types'
 import { db } from './db'
 import { addBundle, readBundle, replaceBundle } from './repository'
 
@@ -18,6 +18,9 @@ export interface ImportConflict {
   localCalculations: number
   localMarks: number
   importedMarks: number
+  /** Colors that have a thread. */
+  localThreads: number
+  importedThreads: number
   bundle: ProjectBundle
   exportedAt: number
 }
@@ -29,6 +32,8 @@ export type ImportResult =
 const countRows = (progress: Progress[]) => progress.reduce((sum, p) => sum + p.completedRows.length, 0)
 
 const countMarks = (charts: Chart[]) => charts.reduce((sum, c) => sum + (c.marks?.length ?? 0), 0)
+
+const countThreads = (cells: ChartCells[]) => cells.reduce((sum, c) => sum + c.palette.filter((e) => e.thread).length, 0)
 
 /** Adds a new project. If it is already here in another version, changes nothing and reports the conflict. */
 export async function importProject(file: Blob): Promise<ImportResult> {
@@ -43,6 +48,7 @@ export async function importProject(file: Blob): Promise<ImportResult> {
   const localCharts = await db.charts.where('projectId').equals(local.id).toArray()
   const localProgress = await db.progress.where('chartId').anyOf(localCharts.map((c) => c.id)).toArray()
   const localCalculations = await db.calculations.where('projectId').equals(local.id).count()
+  const localCells = await db.cells.where('projectId').equals(local.id).toArray()
   return {
     status: 'conflict',
     conflict: {
@@ -52,6 +58,8 @@ export async function importProject(file: Blob): Promise<ImportResult> {
       localCalculations,
       localMarks: countMarks(localCharts),
       importedMarks: countMarks(bundle.charts),
+      localThreads: countThreads(localCells),
+      importedThreads: countThreads(bundle.cells),
       bundle,
       exportedAt,
     },

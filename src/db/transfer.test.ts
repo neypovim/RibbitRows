@@ -111,7 +111,7 @@ describe('export and import', () => {
     await deleteProject(project.id)
     const bad: [unknown, string][] = [
       ['nonsense', 'invalid'],
-      [{ ...good, schemaVersion: 5 }, 'newer'],
+      [{ ...good, schemaVersion: 6 }, 'newer'],
       [{ ...good, images: [] }, 'invalid'],
       [{ ...good, progress: [] }, 'invalid'],
       [{ ...good, charts: [{ ...good.charts[0], crop: [...good.charts[0].crop].reverse() }, ...good.charts.slice(1)] }, 'invalid'],
@@ -518,7 +518,7 @@ describe('marks', () => {
     expect((await load(file)).status).toBe('added')
     expect(await snapshot(project.id)).toEqual(before)
     await deleteProject(project.id)
-    await expect(load({ ...file, schemaVersion: 5 })).rejects.toMatchObject({ code: 'newer' })
+    await expect(load({ ...file, schemaVersion: 6 })).rejects.toMatchObject({ code: 'newer' })
   })
 
   it('leave a backup at version 3 if there are none, or none any more', async () => {
@@ -641,4 +641,74 @@ it('never changes progress when the cells of a chart are edited', async () => {
   expect(after.project.updatedAt).toBeGreaterThan(before.project.updatedAt)
   await expect(updateCells(id, { palette: [], data: new Uint8Array(599) })).rejects.toThrow()
   await expect(updateCells('missing', cells)).rejects.toThrow()
+})
+
+describe('threads', () => {
+  const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
+  const threaded = {
+    ...cells,
+    palette: cells.palette.map((e, i) => (i === 1 ? e : { ...e, thread: { brand: 'dmc' as const, code: ['Blanc', '', '01'][i]! } })),
+  }
+  async function embroidered() {
+    const project = await createProject('Серветка', 'embroidery')
+    const id = await addCellsChart(project.id, cellsChart, threaded)
+    return { project, id }
+  }
+
+  it('make a backup version 5, which restores them exactly', async () => {
+    const { project, id } = await embroidered()
+    const before = await snapshot(project.id)
+    const file = await exportedJson(project.id)
+    expect(file.schemaVersion).toBe(5)
+    await deleteProject(project.id)
+    expect((await load(file)).status).toBe('added')
+    expect(await snapshot(project.id)).toEqual(before)
+    expect((await db.cells.get(id))?.palette).toEqual(threaded.palette)
+  })
+
+  it('are the only reason for version 5', async () => {
+    const { project, id } = await embroidered()
+    await updateCells(id, cells)
+    expect((await exportedJson(project.id)).schemaVersion).toBe(3)
+    await changeMarks(id, () => [{ id: 'a', text: 'x', row: 1 }])
+    expect((await exportedJson(project.id)).schemaVersion).toBe(4)
+    await updateCells(id, threaded)
+    expect((await exportedJson(project.id)).schemaVersion).toBe(5)
+  })
+
+  it('are read from older versions, as an older app writes them that does not know them', async () => {
+    const { project, id } = await embroidered()
+    const file = await exportedJson(project.id)
+    for (const schemaVersion of [2, 3, 4]) {
+      await deleteProject(project.id)
+      expect((await load({ ...file, schemaVersion })).status).toBe('added')
+      expect((await db.cells.get(id))?.palette).toEqual(threaded.palette)
+    }
+  })
+
+  it('are rejected if anything about them is wrong', async () => {
+    const { project, id } = await embroidered()
+    const good = await exportedJson(project.id)
+    await deleteProject(project.id)
+    const using = (thread: unknown) => ({ ...good, cells: [{ ...good.cells[0], palette: [{ ...threaded.palette[0], thread }, ...threaded.palette.slice(1)] }] })
+    for (const thread of [null, '310', [], {}, { brand: 'dmc' }, { code: '310' }, { brand: 'other', code: '310' }, { brand: 'dmc', code: 310 }, ...['', ' ', ' 310', '1'.repeat(13)].map((code) => ({ brand: 'dmc', code }))])
+      await expect(load(using(thread)), JSON.stringify(thread)).rejects.toMatchObject({ code: 'invalid' })
+    for (const table of db.tables) expect(await table.count()).toBe(0)
+    await load(using({ brand: 'dmc', code: '310', html: '<b>' }))
+    expect((await db.cells.get(id))?.palette[0]?.thread).toEqual({ brand: 'dmc', code: '310' })
+  })
+
+  it('are counted when an import conflicts, replaced with it, and come with a copy', async () => {
+    const { project, id } = await embroidered()
+    const { file } = await exportProject(project.id)
+    await updateCells(id, cells)
+    const result = await importProject(file)
+    if (result.status !== 'conflict') throw new Error('Expected a conflict')
+    expect([result.conflict.localThreads, result.conflict.importedThreads]).toEqual([0, 2])
+    const copy = await keepBoth(result.conflict, 'Copy')
+    expect((await snapshot(copy.id)).cells[0]!.palette).toEqual(threaded.palette)
+    expect((await db.cells.get(id))?.palette).toEqual(cells.palette)
+    await takeImported(result.conflict)
+    expect((await db.cells.get(id))?.palette).toEqual(threaded.palette)
+  })
 })

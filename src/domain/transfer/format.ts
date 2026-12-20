@@ -1,14 +1,16 @@
 import { MAX_PIECES, MAX_TEXT, type CalculatorForm, type PieceForm } from '../calc/form'
 import { KINDS } from '../calc/shapes'
 import { PATTERNS } from '../calc/yarn'
+import { parseThread } from '../cells/threads'
 import { isValidQuad } from '../grid/quad'
-import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad, RowMark, SavedCalculation } from '../types'
+import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad, RowMark, SavedCalculation, Thread } from '../types'
 import { MAX_CALCULATION_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_GRID, MAX_MARKS, MAX_MARK_TEXT, MAX_PALETTE, MAX_RATIO, MIN_RATIO } from '../types'
 import { fromBase64, pack, toBase64, unpack } from './bytes'
 
-/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts. */
-export const SCHEMA_VERSION = 4
-/** Written if there are no marks, so that older apps can still read the file. */
+/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts, version 5 `thread` of colors. */
+export const SCHEMA_VERSION = 5
+/** Written if there are no threads, and if there are no marks either, so that older apps can still read the file. */
+const WITHOUT_THREADS = 4
 const WITHOUT_MARKS = 3
 const FORMAT = 'ribbit-rows-project'
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -35,7 +37,12 @@ export async function serializeProject(bundle: ProjectBundle, exportedAt: number
   const cells = await Promise.all(
     bundle.cells.map(async ({ data, ...rest }) => ({ ...rest, ...(await pack(data)) })),
   )
-  const schemaVersion = bundle.charts.some((c) => c.marks?.length) ? SCHEMA_VERSION : WITHOUT_MARKS
+  // An older app would drop what it does not know without a word. A newer version makes it ask for an update instead.
+  const schemaVersion = bundle.cells.some((c) => c.palette.some((e) => e.thread))
+    ? SCHEMA_VERSION
+    : bundle.charts.some((c) => c.marks?.length)
+      ? WITHOUT_THREADS
+      : WITHOUT_MARKS
   const file = { format: FORMAT, schemaVersion, exportedAt, ...bundle, images, cells }
   return new Blob([JSON.stringify(file)], { type: 'application/json' })
 }
@@ -113,6 +120,17 @@ function parseImageData(data: string, type: string): Blob {
   }
 }
 
+/** Like marks, read from any version. */
+function parseThreadField(v: unknown): Thread | undefined {
+  if (v === undefined) return undefined
+  const o = object(v, 'thread')
+  oneOf(o, 'brand', ['dmc'])
+  const code = text(o, 'code')
+  const thread = parseThread(code)
+  check(thread !== null && thread.code === code, 'thread code')
+  return thread
+}
+
 function parsePalette(v: unknown): PaletteEntry[] {
   const palette = list(v, 'palette').map((e): PaletteEntry => {
     const { name, color, symbol } = e
@@ -120,7 +138,8 @@ function parsePalette(v: unknown): PaletteEntry[] {
     check(color === undefined || (typeof color === 'string' && /^#[0-9a-f]{6}$/.test(color)), 'color')
     check(symbol === undefined || (typeof symbol === 'string' && symbol !== '' && symbol.length <= 8), 'symbol')
     check(color !== undefined || symbol !== undefined, 'palette entry')
-    return { id: text(e, 'id'), name, ...(color !== undefined && { color }), ...(symbol !== undefined && { symbol }) }
+    const thread = parseThreadField(e.thread)
+    return { id: text(e, 'id'), name, ...(color !== undefined && { color }), ...(symbol !== undefined && { symbol }), ...(thread && { thread }) }
   })
   check(palette.length <= MAX_PALETTE, 'palette size')
   check(new Set(palette.map((e) => e.id)).size === palette.length, 'duplicate palette id')

@@ -14,7 +14,7 @@ interface Props {
 export function ConflictDialog({ conflict, busy, onChoose }: Props) {
   const { t, formatDate } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
-  const { local, localRows, importedRows, localCalculations, localMarks, importedMarks, bundle } = conflict
+  const { local, localRows, importedRows, localCalculations, localMarks, importedMarks, localThreads, importedThreads, bundle } = conflict
   const imported = bundle.project
 
   useEffect(() => {
@@ -23,13 +23,14 @@ export function ConflictDialog({ conflict, busy, onChoose }: Props) {
     return () => element?.close()
   }, [])
 
-  const version = (title: string, updatedAt: number, rows: number, calculations: number, marks: number, newer: boolean) => (
+  const version = (title: string, updatedAt: number, rows: number, calculations: number, marks: number, threads: number, newer: boolean) => (
     <div className="version">
       <strong>{title}{newer && <span className="badge">{t('newer')}</span>}</strong>
       <span>{t('lastChanged', { date: formatDate(updatedAt) })}</span>
       <span className="counts">
         <span>{t('rowsDone', { done: rows })}</span>
         <span>{t('markCount', { n: marks })}</span>
+        {local.craft === 'embroidery' && <span>{t('threadCount', { n: threads })}</span>}
         <span>{t('calculationCount', { n: calculations })}</span>
       </span>
     </div>
@@ -48,8 +49,8 @@ export function ConflictDialog({ conflict, busy, onChoose }: Props) {
       }}
     >
       <h2 id="conflict-title">{t('conflictTitle', { name: local.name })}</h2>
-      {version(t('onDevice'), local.updatedAt, localRows, localCalculations, localMarks, local.updatedAt > imported.updatedAt)}
-      {version(t('inBackup'), imported.updatedAt, importedRows, bundle.calculations.length, importedMarks, imported.updatedAt > local.updatedAt)}
+      {version(t('onDevice'), local.updatedAt, localRows, localCalculations, localMarks, localThreads, local.updatedAt > imported.updatedAt)}
+      {version(t('inBackup'), imported.updatedAt, importedRows, bundle.calculations.length, importedMarks, importedThreads, imported.updatedAt > local.updatedAt)}
       <p className="muted">{t('takeImportedHint')}</p>
       <button disabled={busy} onClick={() => onChoose('mine')}>{t('keepMine')}</button>
       <button disabled={busy} onClick={() => onChoose('both')}>{t('keepBoth')}</button>

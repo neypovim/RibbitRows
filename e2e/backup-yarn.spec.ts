@@ -44,42 +44,48 @@ test('imports backups with and without yarn calculations, and compares them in a
   expect(errors).toEqual([])
 })
 
-test('shows how many marks an import would replace', async ({ page }, info) => {
-  await resize(page, 360, 640)
-  await page.goto('')
-  await page.getByLabel('Language').selectOption('uk')
-  const input = page.locator('input[type=file]')
-  const marks = [{ id: 'a', text: 'Почати зменшення', row: 1 }, { id: 'b', text: 'Прибавка', every: 2, from: 1 }]
-  const [chart, ...others] = v2.charts
-  await input.setInputFiles(file({ ...v2, schemaVersion: 4, calculations: [], charts: [{ ...chart, marks }, ...others] }))
-  await expect(page.getByText(`Імпортовано «${v2.project.name}».`)).toBeVisible()
+for (const craft of ['knitting', 'embroidery'] as const)
+  test(`shows what an import of ${craft} would replace`, async ({ page }, info) => {
+    await resize(page, 360, 640)
+    await page.goto('')
+    await page.getByLabel('Language').selectOption('uk')
+    const input = page.locator('input[type=file]')
+    const marks = [{ id: 'a', text: 'Почати зменшення', row: 1 }, { id: 'b', text: 'Прибавка', every: 2, from: 1 }]
+    const [chart, ...others] = v2.charts
+    const project = { ...v2.project, craft }
+    const palette = v2.cells[0].palette.map((e: object, i: number) => (i < 3 ? { ...e, thread: { brand: 'dmc', code: '310' } } : e))
+    const cells = [{ ...v2.cells[0], palette }]
+    await input.setInputFiles(file({ ...v2, schemaVersion: 5, project, calculations: [], charts: [{ ...chart, marks }, ...others], cells }))
+    await expect(page.getByText(`Імпортовано «${v2.project.name}».`)).toBeVisible()
 
-  // A newer backup without marks.
-  const newer = file({ ...v2, project: { ...v2.project, updatedAt: v2.project.updatedAt + 1 } })
-  await input.setInputFiles(newer)
-  const versions = page.getByRole('dialog').locator('.version')
-  await expect(versions.nth(0)).toContainText('Міток: 2')
-  await expect(versions.nth(1)).toContainText('Міток: 0')
-  const dialog = page.getByRole('dialog')
-  for (const [language, warning, labels] of [
-    ['uk', 'Це не можна скасувати.', ['Залишити мою', 'Залишити обидві', 'Взяти імпортовану']],
-    ['en', 'This cannot be undone.', ['Keep mine', 'Keep both', 'Take imported']],
-  ] as const) {
-    if (language === 'en') {
-      await page.keyboard.press('Escape')
-      await page.getByLabel('Мова').selectOption('en')
-      await input.setInputFiles(newer)
-      await expect(versions.nth(0)).toContainText('Marks: 2')
+    // A newer backup without marks and threads.
+    const newer = file({ ...v2, project: { ...project, updatedAt: project.updatedAt + 1 } })
+    await input.setInputFiles(newer)
+    const versions = page.getByRole('dialog').locator('.version')
+    await expect(versions.nth(0)).toContainText('Міток: 2')
+    await expect(versions.nth(1)).toContainText('Міток: 0')
+    // Knitting has no threads.
+    await expect(versions.getByText('Ниток:')).toHaveText(craft === 'embroidery' ? ['Ниток: 3', 'Ниток: 0'] : [])
+    const dialog = page.getByRole('dialog')
+    for (const [language, warning, labels] of [
+      ['uk', 'Це не можна скасувати.', ['Залишити мою', 'Залишити обидві', 'Взяти імпортовану']],
+      ['en', 'This cannot be undone.', ['Keep mine', 'Keep both', 'Take imported']],
+    ] as const) {
+      if (language === 'en') {
+        await page.keyboard.press('Escape')
+        await page.getByLabel('Мова').selectOption('en')
+        await input.setInputFiles(newer)
+        await expect(versions.nth(0)).toContainText('Marks: 2')
+      }
+      for (const [width, height] of [[360, 640], [320, 568]] as const) {
+        await resize(page, width, height)
+        await checkLayout(page)
+        await page.screenshot({ path: info.outputPath(`${craft}-${language}-${width}.png`) })
+        // All of it without scrolling.
+        expect(await dialog.evaluate((e) => e.scrollTop)).toBe(0)
+        await expect(dialog.getByText(warning)).toBeInViewport({ ratio: 1 })
+        for (const name of labels) await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+        expect(await dialog.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0)
+      }
     }
-    for (const [width, height] of [[360, 640], [320, 568]] as const) {
-      await resize(page, width, height)
-      await checkLayout(page)
-      await page.screenshot({ path: info.outputPath(`marks-${language}-${width}.png`) })
-      // All of it without scrolling.
-      expect(await dialog.evaluate((e) => e.scrollTop)).toBe(0)
-      await expect(dialog.getByText(warning)).toBeInViewport({ ratio: 1 })
-      for (const name of labels) await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
-      expect(await dialog.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0)
-    }
-  }
-})
+  })
