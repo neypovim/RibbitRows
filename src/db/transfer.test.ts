@@ -112,7 +112,7 @@ describe('export and import', () => {
     await deleteProject(project.id)
     const bad: [unknown, string][] = [
       ['nonsense', 'invalid'],
-      [{ ...good, schemaVersion: 6 }, 'newer'],
+      [{ ...good, schemaVersion: 7 }, 'newer'],
       [{ ...good, images: [] }, 'invalid'],
       [{ ...good, progress: [] }, 'invalid'],
       [{ ...good, charts: [{ ...good.charts[0], crop: [...good.charts[0].crop].reverse() }, ...good.charts.slice(1)] }, 'invalid'],
@@ -214,7 +214,7 @@ describe('import conflicts', () => {
     const local = (await db.projects.get(project.id))!
     await takeImported({ ...conflict, local })
     expect((await snapshot(project.id)).calculations).toEqual(exported.calculations)
-    expect(replaced.map(loadDraft)).toEqual([null, null, null])
+    expect(replaced.map((id) => loadDraft(id))).toEqual([null, null, null])
     expect(loadDraft(elsewhere)).toEqual(EMPTY_FORM)
   })
 
@@ -519,7 +519,7 @@ describe('marks', () => {
     expect((await load(file)).status).toBe('added')
     expect(await snapshot(project.id)).toEqual(before)
     await deleteProject(project.id)
-    await expect(load({ ...file, schemaVersion: 6 })).rejects.toMatchObject({ code: 'newer' })
+    await expect(load({ ...file, schemaVersion: 7 })).rejects.toMatchObject({ code: 'newer' })
   })
 
   it('leave a backup at version 3 if there are none, or none any more', async () => {

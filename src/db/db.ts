@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
-import type { Chart, ChartCells, ChartImage, LocalState, Progress, Project, SavedCalculation, Thread, Thumbnail } from '../domain/types'
+import type { Chart, ChartCells, ChartImage, Counter, LocalState, Progress, Project, SavedCalculation, Thread, Thumbnail } from '../domain/types'
 
 export const db = new Dexie('ribbit-rows') as Dexie & {
   projects: EntityTable<Project, 'id'>
@@ -12,6 +12,7 @@ export const db = new Dexie('ribbit-rows') as Dexie & {
   cells: EntityTable<ChartCells, 'chartId'>
   /** Spelled out for the same reason. */
   calculations: Table<SavedCalculation, string, SavedCalculation>
+  counters: EntityTable<Counter, 'id'>
 }
 
 // Never edit a released version: add a new one instead.
@@ -37,6 +38,9 @@ db.version(3)
 
 // Yarn calculations of a project. There were none before, so there is nothing to upgrade.
 db.version(4).stores({ calculations: 'id, projectId' })
+
+// Counters without a chart. Their progress is in the same table as that of the charts, and nothing that was there changes.
+db.version(5).stores({ counters: 'id, projectId' })
 
 // Threads used to have a brand, too. It is left out whenever they are read, so it is not written again either.
 const onlyCode = <T extends { thread?: Thread }>(item: T): T => (item.thread ? { ...item, thread: { code: item.thread.code } } : item)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GridLayout, RowMark, RowProgress } from '../types'
-import { dismiss, dismissedAfterMove, listMarks, marksAt, nextMarks, openMarks, passedRows, rowsOf, type Dismissed } from './marks'
+import { dismiss, dismissedAfterMove, listMarks, marksAt, nextMarks, openMarks, passedRows, rowsOf, rowsText, type Dismissed } from './marks'
 import { addStitch, finishRow, initialProgress, jumpTo, removeStitch } from './progress'
 
 const g: GridLayout = { rows: 50, stitches: 3, firstRowEdge: 'bottom', stitchNumberingSide: 'right', firstRowDirection: 'rtl', alternating: false }
@@ -13,6 +13,17 @@ const at = (row: number, stitchesDone = 0): RowProgress => ({
 const tap = (p: RowProgress, row: number, stitch: number) => jumpTo(p, g, { row, stitch })
 
 describe('rows of a mark', () => {
+  it('are shortened, and have no last one without an end', () => {
+    expect(rowsText(every(6), 30)).toBe('6, 12, 18, 24, 30')
+    expect(rowsText(every(6), 116)).toBe('6, 12, 18, …, 114')
+    expect(rowsText(every(6), 116, 100)).toBe('106, 112, 118, …, 214')
+    expect(rowsText(every(6), undefined)).toBe('6, 12, 18, …')
+    expect(rowsText(every(6, 6, 18), undefined)).toBe('6, 12, 18')
+    expect(rowsText(once(700), undefined)).toBe('700')
+    expect(rowsText(once(700), 116)).toBe('')
+    // It really has none: the mark is found in every row that can be counted.
+    expect(openMarks([every(6)], new Map(), 1998)).toHaveLength(1)
+  })
   it('repeat from the first row to the last one, both included', () => {
     expect(rowsOf(every(6), 20)).toEqual([6, 12, 18])
     expect(rowsOf(every(6), 18)).toEqual([6, 12, 18])

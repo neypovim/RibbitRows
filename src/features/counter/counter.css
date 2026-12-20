@@ -1,0 +1,54 @@
+.counter-form { display: grid; gap: 12px; min-width: 0; }
+.counter-form .muted { margin-top: 4px; }
+
+/* There is no chart, so the numbers get its space. */
+.count-body { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 620px; min-height: 0; margin: 0 auto; }
+.count-main { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.count-numbers { container-type: size; position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
+.count-actions { display: grid; gap: 14px; }
+/* As large as the space allows, next to what else is there: the label, the total and the line below. */
+.tracker.counting .counters { --rest: 134px; --numeral: min(130px, 100cqb - var(--rest)); }
+.tracker.counting .counters.single { grid-template-columns: minmax(0, 1fr); --numeral: min(220px, 100cqb - var(--rest)); }
+.tracker.counting .counter { display: grid; container-type: inline-size; padding: 10px 14px; border-radius: 24px; }
+.tracker.counting .counter-label { display: block; }
+.tracker.counting .counter-value { font-size: min(var(--numeral), calc(100cqi / (var(--digits) * 0.62))); }
+.counting .single .counter { text-align: center; }
+.counting .single .counter-total { justify-content: center; font-size: 1.2rem; }
+/* Without space for both, the stitches stay and the complete rows are left out. */
+.counting .one-line { height: 1.5em; line-height: 1.5; overflow: hidden; }
+.count-mark { height: 50px; }
+/* It is right above, in large numbers. */
+.count-mark .current-row { display: none; }
+.counting .mark-full.in-panel { bottom: 0; }
+/* The areas of the page of a chart do not exist here. */
+.counting .controls { grid-area: auto; }
+.counting .controls.rows-only { grid-template-columns: 64px minmax(0, 1fr); }
+.counting .rows-only .add { min-height: 96px; }
+
+/* Phones on their side: the numbers beside the buttons. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .count-body { flex-direction: row; gap: 16px; max-width: 900px; }
+  .count-body > * { flex: 1 1 0; min-width: 0; }
+  .count-main, .count-numbers { gap: 6px; }
+  .count-actions { align-content: center; gap: 8px; }
+  .tracker.counting .counters { --rest: 126px; }
+  .tracker.counting .counter { padding: 4px 14px; border-radius: 18px; }
+  .counting .rows-only .add { min-height: 84px; }
+}
+/* The side of the row and the stitches of the part, in half of a small screen. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 600px) {
+  .counting .with-info .tracker-line p { gap: 0 8px; font-size: 0.78rem; }
+}
+/* Not tall enough for the line of the progress, too. */
+@media (orientation: landscape) and (max-height: 350px) {
+  .with-note .progress-line { display: none; }
+  .tracker.counting .with-note .counters { --rest: 94px; }
+}
+
+/* A part of the calculation has changed. */
+.count-note { display: flex; align-items: center; gap: 8px; flex: none; min-height: 52px; padding: 4px 14px; border: 0; border-radius: 18px; background: var(--yellow); box-shadow: none; font-size: 0.95rem; line-height: 1.2; text-align: left; }
+.count-note > span { flex: 1; min-width: 0; }
+.count-note:active:not(:disabled) { transform: none; box-shadow: none; opacity: 0.8; }
+.part-note { display: grid; gap: 8px; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--yellow); }
+.part-note .bar > button { flex: 1 1 110px; padding: 0 8px; }
+dialog .part-note { padding: 0; border: 0; background: none; }

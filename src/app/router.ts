@@ -17,6 +17,7 @@ export const paths = {
   projectYarn: (projectId: string) => `#/project/${projectId}/yarn`,
   /** A saved yarn calculation. */
   calculation: (id: string) => `#/calculation/${id}`,
+  counter: (id: string) => `#/counter/${id}`,
   grid: (chartId: string) => `#/chart/${chartId}/grid`,
 }
 

@@ -1,19 +1,21 @@
 import { paths } from '../../app/router'
 import { evaluate } from '../../domain/calc/form'
-import type { Project, YarnCalculation } from '../../domain/types'
+import type { Counter, Project, YarnCalculation } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { FormulaNote } from '../calculators/FormulaNote'
 import { MissingList, PartialNote } from '../calculators/MissingList'
 import { CalculationCard, type Attempt } from './CalculationCard'
+import { PartsList } from './PartsList'
 
 interface Props {
   project: Project
   calculations: YarnCalculation[]
+  counters: Counter[]
   attempt: Attempt
 }
 
 /** The saved yarn calculations of a project. Their results are calculated anew, with the formulas of this app. */
-export function YarnSection({ project, calculations, attempt }: Props) {
+export function YarnSection({ project, calculations, counters, attempt }: Props) {
   const { t } = useI18n()
   // Embroidery is not calculated here, but nothing that was saved may be hidden.
   if (project.craft === 'embroidery' && calculations.length === 0) return null
@@ -26,6 +28,7 @@ export function YarnSection({ project, calculations, attempt }: Props) {
         <CalculationCard key={calculation.id} calculation={calculation} attempt={attempt}>
           <Summary calculation={calculation} />
           <FormulaNote version={calculation.formulaVersion} />
+          {project.craft === 'knitting' && <PartsList calculation={calculation} counters={counters} attempt={attempt} />}
         </CalculationCard>
       ))}
       <a className="button" href={paths.projectYarn(project.id)}>{t('calculateYarn')}</a>

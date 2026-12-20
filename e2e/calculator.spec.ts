@@ -16,14 +16,14 @@ test('calculates yarn for a piece, with and without a swatch', async ({ page }, 
   await page.screenshot({ path: info.outputPath('calc-home.png') })
   await page.getByRole('link', { name: 'Calculators' }).tap()
   await checkLayout(page)
-  await page.getByRole('link', { name: 'Yarn calculator' }).tap()
+  await page.getByRole('link', { name: 'Yarn and parts calculator' }).tap()
   await expect(page.getByRole('status').getByRole('listitem')).toHaveText([
-    'Yarn: enter grams per skein, meters per skein', 'Gauge: enter stitches per 10 cm, rows per 10 cm', 'Pieces: add at least one',
+    'Yarn: enter grams per skein, meters per skein', 'Gauge: enter stitches per 10 cm, rows per 10 cm', 'Parts: add at least one',
   ])
 
   await fill(page, YARN)
-  await page.getByRole('button', { name: 'Add a piece' }).tap()
-  await fill(page, { 'Name of the piece': 'Blanket', 'Width, cm': '50', 'Length, cm': '60' })
+  await page.getByRole('button', { name: 'Add a part' }).tap()
+  await fill(page, { 'Name of the part': 'Blanket', 'Width, cm': '50', 'Length, cm': '60' })
   // The same numbers as calculated by hand for the unit tests.
   await expect(page.locator('.piece summary')).toContainText('cast on 100 · 168 rows')
   await expect(page.getByText('Rough estimate', { exact: true }).first()).toBeVisible()
@@ -69,12 +69,12 @@ test('fills in a sweater from a template, and leaves open what has no standard',
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('calc-template.png'), fullPage: true })
   await fill(page, { 'Hem height': '6', 'Cuff height': '5', 'Sleeve width above the cuff, all around': '22', 'Around the neckline': '46' })
-  await page.getByRole('button', { name: 'Add these pieces' }).tap()
+  await page.getByRole('button', { name: 'Add these parts' }).tap()
   await expect(page.locator('.piece')).toHaveCount(5)
-  await expect(page.getByRole('status').getByRole('listitem')).toHaveText(['Gauge: enter rib stitches per 10 cm, rib rows per 10 cm', 'Piece “Neckband”: enter length'])
+  await expect(page.getByRole('status').getByRole('listitem')).toHaveText(['Gauge: enter rib stitches per 10 cm, rib rows per 10 cm', 'Part “Neckband”: enter length'])
   // Body and sleeves do not wait for the rest, but their total does not look like the whole sweater.
-  await expect(page.getByRole('status')).toContainText('Pieces counted: 2 of 5. Not counted: Hem, Cuff, Neckband.')
-  await expect(total(page, 'Enough for sure (counted pieces only)')).toContainText('The counted pieces take')
+  await expect(page.getByRole('status')).toContainText('Parts counted: 2 of 5. Not counted: Hem, Cuff, Neckband.')
+  await expect(total(page, 'Enough for sure (counted parts only)')).toContainText('The counted parts take')
   await expect(page.locator('.result-bar')).toContainText('Partial total')
   await expect(page.getByText('same dye lot')).toHaveCount(0)
   await fill(page, { 'Rib stitches per 10 cm': '22', 'Rib rows per 10 cm': '30' })

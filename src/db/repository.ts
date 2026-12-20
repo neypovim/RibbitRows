@@ -1,9 +1,11 @@
 import { CROSS_STITCH_VERSION } from '../domain/calc/crossStitch'
 import type { CalculatorForm } from '../domain/calc/form'
+import { findPart, type Part } from '../domain/calc/parts'
 import { FORMULA_VERSION } from '../domain/calc/yarn'
+import { counterGrid, fitCounter, followPart, hasStarted, keepNumbers, partName, startAtRow, takeOverPart } from '../domain/progress/counter'
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
-import { MAX_CALCULATION_NAME, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Craft, type CrossStitchCalculation, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
+import { MAX_CALCULATION_NAME, MAX_COUNTER_NAME, MAX_GRID, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Counter, type CounterSource, type Craft, type CrossStitchCalculation, type GridLayout, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
 import { removeDrafts } from '../platform/calculatorForms'
 import { db } from './db'
 
@@ -42,14 +44,17 @@ export async function deleteProject(id: string): Promise<void> {
 }
 
 interface Removed {
-  chartIds: string[]
+  /** Of the charts and the counters: everything that had progress. */
+  countedIds: string[]
   calculationIds: string[]
 }
 
 /** Must run inside a transaction. The drafts of the calculations have to be removed after it has succeeded. */
 async function removeAll(projectId: string): Promise<Removed> {
   const chartIds = await db.charts.where('projectId').equals(projectId).primaryKeys()
-  await db.progress.bulkDelete(chartIds)
+  const countedIds = [...chartIds, ...(await db.counters.where('projectId').equals(projectId).primaryKeys())]
+  await db.progress.bulkDelete(countedIds)
+  await db.counters.where('projectId').equals(projectId).delete()
   await db.thumbnails.bulkDelete(chartIds)
   await db.charts.where('projectId').equals(projectId).delete()
   await db.images.where('projectId').equals(projectId).delete()
@@ -58,7 +63,7 @@ async function removeAll(projectId: string): Promise<Removed> {
   await db.calculations.bulkDelete(calculationIds)
   await db.localState.delete(projectId)
   await db.projects.delete(projectId)
-  return { chartIds, calculationIds }
+  return { countedIds, calculationIds }
 }
 
 export type NewChart = Omit<ImageChart, 'id' | 'projectId' | 'order' | 'source' | 'imageId' | 'marks' | 'threads'>
@@ -151,16 +156,20 @@ export async function updateCells(id: string, cells: NewCells): Promise<void> {
   })
 }
 
-/** Changes the marks that are stored now, whatever else has changed in the chart. */
-export async function changeMarks(chartId: string, change: (marks: RowMark[]) => RowMark[]): Promise<void> {
-  await db.transaction('rw', db.projects, db.charts, async () => {
-    const chart = await db.charts.get(chartId)
-    if (!chart) throw new Error('Chart not found')
-    const { marks: before = [], ...rest } = chart
+/** Changes the marks that a chart or a counter has now, whatever else has changed in it. */
+export async function changeMarks(id: string, change: (marks: RowMark[]) => RowMark[]): Promise<void> {
+  const changed = <T extends { marks?: RowMark[] }>({ marks: before = [], ...rest }: T) => {
     const marks = change(before)
     if (marks.length > MAX_MARKS) throw new Error('Too many marks')
-    await db.charts.put(marks.length > 0 ? { ...rest, marks } : rest)
-    await touch(chart.projectId)
+    return marks.length > 0 ? { ...rest, marks } : rest
+  }
+  await db.transaction('rw', db.projects, db.charts, db.counters, async () => {
+    const chart = await db.charts.get(id)
+    const counter = chart ? undefined : await db.counters.get(id)
+    if (chart) await db.charts.put(changed(chart) as Chart)
+    else if (counter) await db.counters.put(changed(counter) as Counter)
+    else throw new Error('Nothing with marks found')
+    await touch((chart ?? counter)!.projectId)
   })
 }
 
@@ -190,22 +199,118 @@ export async function deleteChart(id: string): Promise<void> {
   })
 }
 
+export type NewCounter = Omit<Counter, 'id' | 'projectId' | 'order' | 'marks'>
+
+/** With a tidy name, or an error if the counter cannot be used. */
+function checked<T extends NewCounter>(counter: T): T {
+  const name = counter.name.trim().slice(0, MAX_COUNTER_NAME)
+  if (!name) throw new Error('A counter needs a name')
+  for (const n of [counter.rows, counter.stitches])
+    if (n !== undefined && !(Number.isInteger(n) && n >= 1 && n <= MAX_GRID)) throw new Error('Not a number of rows or stitches')
+  return { ...counter, name }
+}
+
+/** Adds a counter at the end of the list of a project. Returns its id. There is at most one for every part that is knitted. */
+export async function addCounter(projectId: string, counter: NewCounter, firstRow = 1): Promise<string> {
+  if (!(Number.isInteger(firstRow) && firstRow >= 1 && firstRow <= counterGrid(counter).rows)) throw new Error('Not a row of the counter')
+  const id = crypto.randomUUID()
+  await db.transaction('rw', db.projects, db.counters, db.calculations, db.progress, async () => {
+    if (!(await db.projects.get(projectId))) throw new Error('Project not found')
+    const existing = await db.counters.where('projectId').equals(projectId).toArray()
+    const { source } = counter
+    if (source) {
+      if ((await db.calculations.get(source.calculationId))?.projectId !== projectId) throw new Error('Calculation not found')
+      const same = (other?: CounterSource) => other?.calculationId === source.calculationId && other.pieceId === source.pieceId && other.copy === source.copy
+      if (existing.some((c) => same(c.source))) throw new Error('This part has a counter already')
+    }
+    const order = Math.max(-1, ...existing.map((c) => c.order)) + 1
+    await db.counters.add({ ...checked(counter), id, projectId, order })
+    await db.progress.add(startAtRow(id, firstRow))
+    await touch(projectId)
+  })
+  return id
+}
+
 /**
- * Applies a change to the stored progress, so quick taps never work from stale state.
+ * Starts a counter for a part of a saved calculation, with the numbers that it has now. Returns its id, or that of
+ * the counter that was started before, for example by a double tap. `unnamed` is for a part without a name.
+ */
+export async function startPart(calculationId: string, pieceId: string, copy: number, unnamed: string): Promise<string> {
+  return db.transaction('rw', db.projects, db.counters, db.calculations, db.progress, async () => {
+    const calculation = await db.calculations.get(calculationId)
+    const part = calculation && !calculation.kind && findPart(calculation.inputs, { pieceId, copy })
+    if (typeof part !== 'object') throw new Error('Part not found')
+    const { projectId } = calculation!
+    const existing = (await db.counters.where('projectId').equals(projectId).toArray())
+      .find(({ source: s }) => s?.calculationId === calculationId && s.pieceId === pieceId && s.copy === copy)
+    if (existing) return existing.id
+    const numbers = { rows: part.rows, ...(part.stitches !== undefined && { stitches: part.stitches }) }
+    return addCounter(projectId, { name: partName(part.name || unnamed, copy, part.copies), ...numbers, source: { calculationId, pieceId, copy, ...numbers } })
+  })
+}
+
+/** Changes a counter that is stored now. Its progress is kept, also the rows beyond a new end. */
+export async function changeCounter(id: string, change: (counter: Counter) => Counter): Promise<void> {
+  await db.transaction('rw', db.projects, db.counters, db.progress, async () => {
+    const counter = await db.counters.get(id)
+    const progress = await db.progress.get(id)
+    if (!counter || !progress) throw new Error('Counter not found')
+    const changed = checked(change(counter))
+    await db.counters.put(changed)
+    await db.progress.put(fitCounter(progress, changed))
+    await touch(counter.projectId)
+  })
+}
+
+/**
+ * The user has decided whether a counter takes over the new numbers of its part, or keeps its own. Does nothing if
+ * the part has changed again since they were shown: then the user has to see the newest ones first.
+ */
+export async function settlePart(id: string, shown: Pick<Part, 'rows' | 'stitches'>, takeOver: boolean): Promise<void> {
+  await db.transaction('rw', db.projects, db.counters, db.calculations, db.progress, async () => {
+    const source = (await db.counters.get(id))?.source
+    const calculation = source && (await db.calculations.get(source.calculationId))
+    const part = source && calculation && !calculation.kind && findPart(calculation.inputs, source)
+    if (typeof part !== 'object' || part.rows !== shown.rows || part.stitches !== shown.stitches) return
+    await changeCounter(id, (counter) => (takeOver ? takeOverPart(counter, part) : keepNumbers(counter, part)))
+  })
+}
+
+export async function deleteCounter(id: string): Promise<void> {
+  await db.transaction('rw', db.projects, db.counters, db.progress, async () => {
+    const counter = await db.counters.get(id)
+    if (!counter) return
+    await db.progress.delete(id)
+    await db.counters.delete(id)
+    await touch(counter.projectId)
+  })
+}
+
+/** Counters of parts that are gone stay, with their numbers and progress, like ones made by hand. Must run inside a transaction. */
+async function releaseCounters(calculation: Pick<SavedCalculation, 'id' | 'projectId'>, isGone: (source: CounterSource) => boolean): Promise<void> {
+  const counters = await db.counters.where('projectId').equals(calculation.projectId).toArray()
+  for (const { source, ...counter } of counters) if (source?.calculationId === calculation.id && isGone(source)) await db.counters.put(counter)
+}
+
+/**
+ * Applies a change to the stored progress of a chart or a counter, so quick taps never work from stale state.
  * Returns the progress before and after the change, or null if nothing changed.
  */
 export async function changeProgress(
-  chartId: string,
-  change: (progress: Progress, chart: Chart) => Progress,
+  id: string,
+  change: (progress: Progress, grid: GridLayout) => Progress,
 ): Promise<{ before: Progress; after: Progress } | null> {
-  return db.transaction('rw', db.projects, db.charts, db.progress, async () => {
-    const chart = await db.charts.get(chartId)
-    const before = await db.progress.get(chartId)
-    if (!chart || !before) return null
-    const after = change(before, chart)
+  return db.transaction('rw', db.projects, db.charts, db.counters, db.progress, async () => {
+    const chart = await db.charts.get(id)
+    const counter = chart ? undefined : await db.counters.get(id)
+    const before = await db.progress.get(id)
+    const owner = chart ?? counter
+    if (!owner || !before) return null
+    // A step that is undone may be from before the numbers of the counter have changed.
+    const after = counter ? fitCounter(change(before, counterGrid(counter)), counter) : change(before, chart!)
     if (after === before) return null
     await db.progress.put(after)
-    await touch(chart.projectId)
+    await touch(owner.projectId)
     return { before, after }
   })
 }
@@ -257,11 +362,24 @@ async function changeCalculation(id: string, change: (calculation: SavedCalculat
   })
 }
 
-/** Saves changed inputs. They were calculated with the formulas of this app, whatever they were saved with before. */
+/**
+ * Saves changed inputs. They were calculated with the formulas of this app, whatever they were saved with before.
+ * Counters of its parts follow only if nothing has been counted yet. Others keep their numbers until the user decides.
+ */
 export async function updateCalculation(id: string, inputs: CalculatorForm): Promise<void> {
-  await changeCalculation(id, (c) => {
-    if (c.kind) throw new Error('Another kind of calculation')
-    return { ...c, inputs, formulaVersion: FORMULA_VERSION }
+  await db.transaction('rw', db.projects, db.calculations, db.counters, db.progress, async () => {
+    await changeCalculation(id, (c) => {
+      if (c.kind) throw new Error('Another kind of calculation')
+      return { ...c, inputs, formulaVersion: FORMULA_VERSION }
+    })
+    const calculation = (await db.calculations.get(id))!
+    await releaseCounters(calculation, (source) => findPart(inputs, source) === 'gone')
+    for (const counter of await db.counters.where('projectId').equals(calculation.projectId).toArray()) {
+      if (counter.source?.calculationId !== id) continue
+      const part = findPart(inputs, counter.source)
+      const progress = await db.progress.get(counter.id)
+      if (typeof part === 'object' && progress && !hasStarted(progress)) await db.counters.put(followPart(counter, part))
+    }
   })
   removeDrafts([id])
 }
@@ -284,10 +402,11 @@ export async function duplicateCalculation(id: string, name: string): Promise<st
 }
 
 export async function deleteCalculation(id: string): Promise<void> {
-  await db.transaction('rw', db.projects, db.calculations, async () => {
+  await db.transaction('rw', db.projects, db.calculations, db.counters, async () => {
     const calculation = await db.calculations.get(id)
     if (!calculation) return
     await db.calculations.delete(id)
+    await releaseCounters(calculation, () => true)
     await touch(calculation.projectId)
   })
   removeDrafts([id])
@@ -295,15 +414,16 @@ export async function deleteCalculation(id: string): Promise<void> {
 
 /** A consistent snapshot of everything that belongs to a project. */
 export async function readBundle(projectId: string): Promise<ProjectBundle> {
-  return db.transaction('r', [db.projects, db.charts, db.images, db.progress, db.cells, db.calculations], async () => {
+  return db.transaction('r', [db.projects, db.charts, db.images, db.progress, db.cells, db.calculations, db.counters], async () => {
     const project = await db.projects.get(projectId)
     if (!project) throw new Error('Project not found')
     const charts = await db.charts.where('projectId').equals(projectId).toArray()
     const images = await db.images.where('projectId').equals(projectId).toArray()
-    const progress = await db.progress.where('chartId').anyOf(charts.map((c) => c.id)).toArray()
+    const counters = await db.counters.where('projectId').equals(projectId).toArray()
+    const progress = await db.progress.where('chartId').anyOf([...charts, ...counters].map((c) => c.id)).toArray()
     const cells = await db.cells.where('projectId').equals(projectId).toArray()
     const calculations = await db.calculations.where('projectId').equals(projectId).toArray()
-    return { project, charts, images, progress, cells, calculations }
+    return { project, charts, images, progress, cells, calculations, counters }
   })
 }
 
@@ -311,12 +431,15 @@ export async function readBundle(projectId: string): Promise<ProjectBundle> {
 export async function addBundle(bundle: ProjectBundle, exportedAt: number): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     if (await db.projects.get(bundle.project.id)) throw new TransferError('exists')
+    // Version 0.4.0 can open this database, too. It leaves the counters of a project behind that it deletes.
+    await removeAll(bundle.project.id)
     await db.projects.add(bundle.project)
     await db.charts.bulkAdd(bundle.charts)
     await db.images.bulkAdd(bundle.images)
     await db.progress.bulkAdd(bundle.progress)
     await db.cells.bulkAdd(bundle.cells)
     await db.calculations.bulkAdd(bundle.calculations)
+    await db.counters.bulkAdd(bundle.counters)
     await db.localState.add({ projectId: bundle.project.id, lastExportedAt: exportedAt, reminderSnoozedUntil: 0 })
   })
 }
@@ -324,10 +447,10 @@ export async function addBundle(bundle: ProjectBundle, exportedAt: number): Prom
 /**
  * Replaces a project with its imported version, or changes nothing if any step fails.
  * Refuses if the project has changed since the user compared the two versions.
- * Returns the ids of the replaced charts.
+ * Returns the ids of the replaced charts and counters.
  */
 export async function replaceBundle(bundle: ProjectBundle, exportedAt: number, expectedUpdatedAt: number): Promise<string[]> {
-  const { chartIds, calculationIds } = await db.transaction('rw', db.tables, async () => {
+  const { countedIds, calculationIds } = await db.transaction('rw', db.tables, async () => {
     const local = await db.projects.get(bundle.project.id)
     if (local?.updatedAt !== expectedUpdatedAt) throw new TransferError('changed')
     const removed = await removeAll(bundle.project.id)
@@ -336,7 +459,7 @@ export async function replaceBundle(bundle: ProjectBundle, exportedAt: number, e
   })
   // Unsaved changes belong to the replaced version, even if the imported one has the same id.
   removeDrafts(calculationIds)
-  return chartIds
+  return countedIds
 }
 
 export async function markExported(projectId: string, exportedAt: number): Promise<void> {

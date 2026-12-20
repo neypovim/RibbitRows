@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { goTo, paths } from '../../app/router'
 import { db } from '../../db/db'
 import { createProject } from '../../db/repository'
-import type { ChartState } from '../../domain/progress/summary'
+import type { ChartState, CountedState } from '../../domain/progress/summary'
 import type { Craft } from '../../domain/types'
 import { useI18n, type Language, type MessageKey } from '../../i18n'
 import { getAppInfo } from '../../platform/appInfo'
@@ -20,6 +20,7 @@ import './projects.css'
 async function loadProjects() {
   const projects = await db.projects.orderBy('updatedAt').reverse().toArray()
   const charts = await db.charts.toArray()
+  const counters = await db.counters.toArray()
   const progress = new Map((await db.progress.toArray()).map((p) => [p.chartId, p]))
   return projects.map((project) => ({
     project,
@@ -29,6 +30,13 @@ async function loadProjects() {
       .flatMap((chart): ChartState[] => {
         const p = progress.get(chart.id)
         return p ? [{ chart, progress: p }] : []
+      }),
+    counters: counters
+      .filter((c) => c.projectId === project.id)
+      .sort((a, b) => a.order - b.order)
+      .flatMap((counter): CountedState[] => {
+        const p = progress.get(counter.id)
+        return p ? [{ counter, progress: p }] : []
       }),
   }))
 }
@@ -93,7 +101,7 @@ export function ProjectsPage() {
         <div className="reminders"><BackupReminder /></div>
         {projects?.length === 0 && <p className="card">{t('noProjects')}</p>}
         <div className="project-grid">
-          {projects?.map(({ project, states }) => <ProjectCard key={project.id} project={project} states={states} />)}
+          {projects?.map(({ project, states, counters }) => <ProjectCard key={project.id} project={project} states={states} counters={counters} />)}
 
           <form className="new-project" onSubmit={create}>
             <h3>{t('newProject')}</h3>

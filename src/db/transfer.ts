@@ -1,6 +1,6 @@
 import { copyBundle } from '../domain/transfer/copy'
 import { parseProject, serializeProject, type ProjectBundle } from '../domain/transfer/format'
-import type { Chart, ChartCells, Progress, Project } from '../domain/types'
+import type { Chart, ChartCells, Progress, Project, RowMark } from '../domain/types'
 import { db, isOutdated, OutdatedError } from './db'
 import { addBundle, readBundle, replaceBundle } from './repository'
 
@@ -15,6 +15,7 @@ export async function exportProject(projectId: string): Promise<{ file: Blob; ex
 
 export interface ImportConflict {
   local: Project
+  /** Of charts and counters, like the marks. */
   localRows: number
   importedRows: number
   localCalculations: number
@@ -23,6 +24,7 @@ export interface ImportConflict {
   /** Colors that have a thread, and typed threads of charts with an image. */
   localThreads: number
   importedThreads: number
+  localCounters: number
   bundle: ProjectBundle
   exportedAt: number
 }
@@ -33,7 +35,7 @@ export type ImportResult =
 
 const countRows = (progress: Progress[]) => progress.reduce((sum, p) => sum + p.completedRows.length, 0)
 
-const countMarks = (charts: Chart[]) => charts.reduce((sum, c) => sum + (c.marks?.length ?? 0), 0)
+const countMarks = (all: { marks?: RowMark[] }[]) => all.reduce((sum, c) => sum + (c.marks?.length ?? 0), 0)
 
 const countThreads = (charts: Chart[], cells: ChartCells[]) =>
   charts.reduce((sum, c) => sum + (c.source === 'image' ? (c.threads?.length ?? 0) : 0), 0) +
@@ -50,7 +52,8 @@ export async function importProject(file: Blob): Promise<ImportResult> {
   if (local.updatedAt === bundle.project.updatedAt) return { status: 'same', project: local }
 
   const localCharts = await db.charts.where('projectId').equals(local.id).toArray()
-  const localProgress = await db.progress.where('chartId').anyOf(localCharts.map((c) => c.id)).toArray()
+  const localCounters = await db.counters.where('projectId').equals(local.id).toArray()
+  const localProgress = await db.progress.where('chartId').anyOf([...localCharts, ...localCounters].map((c) => c.id)).toArray()
   const localCalculations = await db.calculations.where('projectId').equals(local.id).count()
   const localCells = await db.cells.where('projectId').equals(local.id).toArray()
   return {
@@ -60,17 +63,18 @@ export async function importProject(file: Blob): Promise<ImportResult> {
       localRows: countRows(localProgress),
       importedRows: countRows(bundle.progress),
       localCalculations,
-      localMarks: countMarks(localCharts),
-      importedMarks: countMarks(bundle.charts),
+      localMarks: countMarks([...localCharts, ...localCounters]),
+      importedMarks: countMarks([...bundle.charts, ...bundle.counters]),
       localThreads: countThreads(localCharts, localCells),
       importedThreads: countThreads(bundle.charts, bundle.cells),
+      localCounters: localCounters.length,
       bundle,
       exportedAt,
     },
   }
 }
 
-/** Returns the ids of the charts that were replaced. */
+/** Returns the ids of the charts and counters that were replaced. */
 export function takeImported({ bundle, exportedAt, local }: ImportConflict): Promise<string[]> {
   return replaceBundle(bundle, exportedAt, local.updatedAt)
 }

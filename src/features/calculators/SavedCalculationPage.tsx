@@ -31,7 +31,7 @@ function Editor({ calculation, project }: { calculation: YarnCalculation; projec
   const { t } = useI18n()
   const notify = useNotify()
   const { id, inputs, formulaVersion } = calculation
-  const [draft] = useState(() => loadDraft(id))
+  const [draft] = useState(() => loadDraft(id, inputs.pieces))
   const [form, setForm] = useState(draft ?? inputs)
   const [basis, setBasis] = useState(() => (draft ? loadDraftBasis(id) : swatchBasis(inputs)))
   const [restored, setRestored] = useState(draft !== null)

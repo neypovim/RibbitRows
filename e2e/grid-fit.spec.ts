@@ -24,7 +24,7 @@ async function openGridFit(page: Page) {
   await page.goto('')
   await page.getByLabel('Project name').fill('Grid')
   await page.getByRole('button', { name: 'Create' }).click()
-  await page.getByRole('link', { name: 'Add chart' }).click()
+  await page.getByRole('link', { name: 'Add pattern chart' }).click()
   await page.getByLabel('Chart image').setInputFiles({ name: 'Panel.png', mimeType: 'image/png', buffer: generateChart() })
   const canvas = page.getByRole('img', { name: 'Chart image with crop handles.' })
   await expect(canvas).toBeVisible()

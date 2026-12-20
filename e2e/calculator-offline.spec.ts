@@ -12,7 +12,7 @@ test('calculates mittens in Ukrainian on a small phone without a connection', as
   await page.reload()
   await page.getByRole('link', { name: 'Калькулятори' }).tap()
   await checkLayout(page)
-  await page.getByRole('link', { name: 'Калькулятор пряжі' }).tap()
+  await page.getByRole('link', { name: 'Розрахунок пряжі та деталей' }).tap()
 
   const fill = async (values: Record<string, string>) => {
     for (const [label, value] of Object.entries(values)) await page.getByLabel(label, { exact: true }).fill(value)
