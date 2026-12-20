@@ -133,9 +133,13 @@ dialog button { min-height: 52px; }
 .badge { margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--hero); color: var(--card); font-size: 0.8rem; }
 
 .adjuster { display: grid; gap: 12px; }
-/* The chart stays in view while the controls below it are used. */
+/* The chart stays in view while its grid is adjusted. */
 @media (min-height: 600px) {
-  .adjuster .crop-area { position: sticky; top: 8px; z-index: 1; }
+  .adjuster .crop-area:not(.preview) { position: sticky; top: 8px; z-index: 1; }
+}
+/* Phones: the preview scrolls away with the page, and leaves room for the form. */
+@media (max-width: 599px), (orientation: landscape) and (max-height: 560px) {
+  .crop-area.preview { height: 40dvh; min-height: 150px; }
 }
 .adjuster .step { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .nudges { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }

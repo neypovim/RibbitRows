@@ -168,7 +168,7 @@ function CreateForm({ project }: { project?: Project }) {
       {pixels && status !== 'failed' && (
         <>
           <section className="adjuster">
-            <div className="crop-area">
+            <div className="crop-area preview">
               {picture && <ZoomCanvas ref={canvas} picture={picture} label={t('previewCanvas')} draw={() => {}} />}
             </div>
             <div className="bar">
