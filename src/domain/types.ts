@@ -41,6 +41,9 @@ export const DEFAULT_LAYOUT = {
   stitchOffset: 0,
 } as const
 
+/** Reminds the user of something in a row of the chart, or in every nth row from the first one on. */
+export type RowMark = { id: string; text: string } & ({ row: number } | { every: number; from: number; to?: number })
+
 interface ChartBase extends GridLayout {
   id: string
   projectId: string
@@ -49,6 +52,8 @@ interface ChartBase extends GridLayout {
   /** Garment row = chart row + rowOffset; garment stitch = chart stitch + stitchOffset. */
   rowOffset: number
   stitchOffset: number
+  /** Left out if there are none. They may lie beyond the last row, after the grid was made smaller. */
+  marks?: RowMark[]
 }
 
 /** A grid laid over an uploaded image. */
@@ -141,6 +146,10 @@ export interface LocalState {
 
 /** Longest name of a saved calculation. */
 export const MAX_CALCULATION_NAME = 100
+/** Most marks of a chart, and the longest text of one. */
+export const MAX_MARKS = 50
+export const MAX_MARK_TEXT = 100
+
 /** Largest accepted number of rows or stitches. */
 export const MAX_GRID = 2000
 /** Charts made of cells are redrawn and edited, so they are smaller. */
