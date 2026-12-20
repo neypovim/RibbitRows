@@ -6,6 +6,7 @@ import { seedFrog } from './seed'
 const START = frogData()
 const canvas = (page: Page) => page.locator('.zoom-canvas')
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const hint = (page: Page) => page.locator('.editor-hint')
 const entry = (page: Page, name: string) => page.locator('.legend').getByRole('button', { name: `${name}:` })
 
 /** Where a cell is while the whole chart is shown, with a margin of 20. */
@@ -58,9 +59,14 @@ test('edits cells and colors, saves them, and never changes progress', async ({ 
 
   await entry(page, 'coral').tap()
   await tool(page, 'Paint').tap()
+  // The cells are too small for a finger, so the first tap only zooms in to the cell.
   await canvas(page).tap({ position: await position(page, 0, 0) })
+  await expect(hint(page)).toContainText('Tap again')
+  await expect(tool(page, 'Undo')).toBeDisabled()
+  await canvas(page).tap()
   await expect(entry(page, 'coral')).toHaveText(`5${counts(5) + 1}`)
   await expect.poll(async () => (await stored(page)).data).toEqual(with_({ 0: 5 }))
+  await tool(page, 'Whole chart').tap()
 
   // A quick stroke has no gaps.
   const box = (await canvas(page).boundingBox())!
@@ -82,7 +88,7 @@ test('edits cells and colors, saves them, and never changes progress', async ({ 
   await tool(page, 'Undo').tap()
 
   // The color picker of the chart, then filling an area.
-  await tool(page, 'Pick a color from the chart').tap()
+  await tool(page, 'Pick color from the chart').tap()
   await canvas(page).tap({ position: await position(page, 10, 9) })
   await expect(entry(page, 'ink')).toHaveAttribute('aria-pressed', 'true')
   await expect(tool(page, 'Paint')).toHaveAttribute('aria-pressed', 'true')
@@ -118,6 +124,49 @@ test('edits cells and colors, saves them, and never changes progress', async ({ 
     await checkLayout(page)
     await page.screenshot({ path: info.outputPath(`editor-${width}.png`) })
   }
+})
+
+test('paints exactly one cell with an unsteady finger on a small phone', async ({ page }, info) => {
+  await resize(page, 360, 640)
+  await openEditor(page)
+  await expect(hint(page)).toHaveText('Choose “Paint” to change cells')
+  await expect(tool(page, 'Move the chart')).toHaveAttribute('aria-pressed', 'true')
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('hint.png') })
+  const client = await page.context().newCDPSession(page)
+  const box = (await canvas(page).boundingBox())!
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const swipe = async (...points: [number, number][]) => {
+    for (const [i, [x, y]] of points.entries())
+      await client.send('Input.dispatchTouchEvent', { type: i === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: middle.x + x, y: middle.y + y, id: 0 }] })
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+
+  await entry(page, 'coral').tap()
+  await tool(page, 'Paint').tap()
+  await expect(hint(page)).toHaveText('Tap a cell to paint it')
+  await canvas(page).tap({ position: await position(page, 5, 4) })
+  await expect(hint(page)).toContainText('Tap again')
+  await expect(tool(page, 'Undo')).toBeDisabled()
+  expect((await stored(page)).data).toEqual(START)
+
+  // Cells are 39 x 28 pixels now, with this one in the middle. The finger slips over its border.
+  const cell = 4 * FROG.stitches + 5
+  await swipe([15, 0], [20, 2], [24, 3])
+  await expect(page.getByRole('status')).toContainText('Row 40, stitch 31')
+  await expect(hint(page)).toBeEmpty()
+  await expect.poll(async () => (await stored(page)).data).toEqual(with_({ [cell]: 5 }))
+  await page.screenshot({ path: info.outputPath('one-cell.png') })
+
+  // One tap for each cell from here on, and a longer movement is still a line.
+  await swipe([0, 28])
+  await swipe([0, 56], [20, 56], [78, 56])
+  const below = cell + FROG.stitches
+  const all = with_(Object.fromEntries([cell, below, below + FROG.stitches, below + FROG.stitches + 1, below + FROG.stitches + 2].map((i) => [i, 5])))
+  await expect.poll(async () => (await stored(page)).data).toEqual(all)
+  for (let i = 0; i < 3; i++) await tool(page, 'Undo').tap()
+  await expect(tool(page, 'Undo')).toBeDisabled()
+  await expect.poll(async () => (await stored(page)).data).toEqual(START)
 })
 
 test('paints with one finger, and moves the chart with two', async ({ page }) => {

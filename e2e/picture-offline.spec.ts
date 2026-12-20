@@ -29,6 +29,9 @@ test('makes, edits, tracks and backs up a chart from a picture without a connect
   const green = page.locator('.legend').getByRole('button', { name: 'Колір 1,' })
   const before = await green.textContent()
   await checkLayout(page)
+  await expect(page.locator('.editor-hint')).toHaveText('Оберіть «Малювати», щоб змінювати клітинки')
+  // In one line, even here.
+  expect((await page.locator('.editor-hint').boundingBox())!.height).toBeLessThan(32)
   await page.screenshot({ path: info.outputPath('offline-editor.png') })
   await green.tap()
   await page.getByRole('button', { name: 'Залити ділянку' }).tap()

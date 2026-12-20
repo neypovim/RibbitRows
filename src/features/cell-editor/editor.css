@@ -20,9 +20,14 @@
 .editor-canvas { grid-area: canvas; position: relative; min-height: 0; border-radius: 18px; overflow: hidden; }
 .editor-canvas .zoom-canvas { position: absolute; inset: 0; background: var(--night-ring); }
 
+/* Over the chart, so that nothing moves when it goes away. Taps go through. */
+.editor-hint { position: absolute; bottom: 8px; left: 50%; width: max-content; max-width: calc(100% - 8px); padding: 5px 8px; border: 2px solid var(--ink); border-radius: 14px; background: var(--yellow); color: var(--ink); font-size: 0.75rem; font-weight: 600; line-height: 1.25; text-align: center; transform: translateX(-50%); pointer-events: none; }
+.editor-hint:empty { display: none; }
+
 .editor-panel { grid-area: panel; display: grid; grid-template: 'tools' auto 'legend' auto 'colours' auto 'view' auto / minmax(0, 1fr); align-content: start; gap: 8px; min-width: 0; min-height: 0; }
-.editor-tools { grid-area: tools; display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 5px; }
-.editor-view { grid-area: view; display: grid; grid-template-columns: repeat(3, minmax(44px, 1fr)); gap: 5px; }
+.editor-tools { grid-area: tools; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.editor-tools span { font-size: 0.8rem; font-weight: 600; }
+.editor-view { grid-area: view; display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 5px; }
 .editor-colours { grid-area: colours; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .editor-panel :is(button, .button) { display: grid; place-items: center; min-height: 44px; padding: 2px 6px; border-color: var(--night-ring); background: none; box-shadow: none; color: var(--cream); font-size: 0.9rem; line-height: 1.15; text-align: center; }
 .editor-panel :is(button, .button):active:not(:disabled) { transform: none; box-shadow: none; background: var(--night-ring); }

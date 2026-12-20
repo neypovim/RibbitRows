@@ -40,7 +40,7 @@ interface Props {
   start?: { point: Point; minScale: number }
   onTap?: (image: Point) => void
   /** Starts a drag if something draggable is under the pointer. */
-  onGrab?: (screen: Point, view: View, size: Size) => Drag | null
+  onGrab?: (screen: Point, view: View, size: Size, touch: boolean) => Drag | null
 }
 
 const PADDING = 20
@@ -159,8 +159,8 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, star
       },
       onPan: (dx, dy) => view.current && setView({ ...view.current, x: view.current.x + dx, y: view.current.y + dy }),
       onPinch: zoom,
-      onGrab: (p) => {
-        drag = view.current ? (latest.current.onGrab?.(p, view.current, size.current) ?? null) : null
+      onGrab: (p, touch) => {
+        drag = view.current ? (latest.current.onGrab?.(p, view.current, size.current, touch) ?? null) : null
         return drag !== null
       },
       onGrabMove: (p) => view.current && drag?.move(screenToImage(p, view.current)),

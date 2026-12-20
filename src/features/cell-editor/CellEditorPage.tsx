@@ -6,7 +6,8 @@ import { updateCells } from '../../db/repository'
 import { ensureThumbnail } from '../../db/thumbnails'
 import { CellsEditor, countCells, MAX_EDITOR_COLOURS, type Cell } from '../../domain/cells/editor'
 import { hexToRgb } from '../../domain/cells/pixels'
-import { screenToImage } from '../../domain/grid/mapping'
+import { columnToStitch, lineToRow } from '../../domain/grid/layout'
+import { screenToImage, type View } from '../../domain/grid/mapping'
 import type { CellsChart, ChartCells, Craft, PaletteEntry, Point } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { cellsPicture } from '../../ui/cellsPicture'
@@ -14,6 +15,7 @@ import { Icon } from '../../ui/Icon'
 import { useNotify } from '../../ui/Notice'
 import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import './editor.css'
+import { COMFORTABLE_CELL, paintDrag } from './paintDrag'
 import { createSaver } from './saver'
 
 const TOOLS = ['hand', 'paint', 'fill', 'pick'] as const
@@ -66,6 +68,12 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
   const [selected, setSelected] = useState(Math.min(1, cells.palette.length))
   const [merging, setMerging] = useState(false)
   const [saving, setSaving] = useState(false)
+  /** Where the last tap or stroke ended. */
+  const [last, setLast] = useState<Cell | null>(null)
+  /** Until then, a hint says how to do it. */
+  const [painted, setPainted] = useState(false)
+  /** A tap has zoomed in instead of painting. */
+  const [zoomed, setZoomed] = useState(false)
   const [saver] = useState(() =>
     createSaver(
       () => updateCells(chart.id, { palette: editor.palette, data: editor.data.slice() }),
@@ -92,6 +100,18 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
     column: Math.floor((p.x / picture.width) * chart.stitches),
     line: Math.floor((p.y / picture.height) * chart.rows),
   })
+  const cellSize = { width: picture.width / chart.stitches, height: picture.height / chart.rows }
+  const shorterSide = Math.min(cellSize.width, cellSize.height)
+  const drawLast = (ctx: CanvasRenderingContext2D, view: View) => {
+    if (!last) return
+    const [w, h] = [cellSize.width * view.scale, cellSize.height * view.scale]
+    // Light on dark, so that it can be seen on every color.
+    for (const [style, width] of [['#ffffff', 5], ['#000000', 2]] as const) {
+      ctx.strokeStyle = style
+      ctx.lineWidth = width
+      ctx.strokeRect(view.x + last.column * w, view.y + last.line * h, w, h)
+    }
+  }
 
   const travel = (direction: 'undo' | 'redo') => {
     if (direction === 'undo' ? !editor.canUndo : !editor.canRedo) return
@@ -99,6 +119,7 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
     // The selected color may not exist at that point.
     setSelected((n) => Math.min(n, editor.palette.length))
     setMerging(false)
+    setLast(null)
     changed()
   }
   const keys = useRef(travel)
@@ -158,7 +179,8 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
   const entryName = (n: number) => (n === 0 ? t('emptyCells') : palette[n - 1]!.name || t('colourName', { n }))
   const status = merging
     ? t('mergeHint', { name: entryName(selected) })
-    : `${t('gridSize', { stitches: chart.stitches, rows: chart.rows })} · ${t(saving ? 'savingChanges' : 'savedChanges')}`
+    : `${last ? t('cellPosition', { row: lineToRow(chart, last.line), stitch: columnToStitch(chart, last.column) }) : t('gridSize', { stitches: chart.stitches, rows: chart.rows })} · ${t(saving ? 'savingChanges' : 'savedChanges')}`
+  const hint = zoomed ? t('zoomedHint') : painted ? '' : tool === 'hand' ? t('choosePaintHint') : tool === 'paint' ? t('paintHint') : ''
 
   return (
     <main className="editor">
@@ -176,29 +198,37 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
           ref={canvas}
           picture={picture}
           label={t('editorCanvas')}
-          draw={() => {}}
+          draw={drawLast}
           onTap={tap}
-          onGrab={(p, view) => {
+          onGrab={(p, view, _, touch) => {
             if (tool !== 'paint') return null
-            show(editor.startStroke(cellAt(screenToImage(p, view)), selected))
-            return {
+            return paintDrag({ start: screenToImage(p, view), scale: view.scale, cell: shorterSide * view.scale, touch }, {
+              begin: (q) => show(editor.startStroke(cellAt(q), selected)),
               move: (q) => show(editor.continueStroke(cellAt(q))),
-              end: () => {
-                if (editor.endStroke()) changed()
+              end: (q) => {
+                const cell = cellAt(q)
+                setLast(editor.valueAt(cell) === null ? null : cell)
+                setZoomed(false)
+                if (!editor.endStroke()) return
+                setPainted(true)
+                changed()
               },
               cancel: () => show(editor.cancelStroke()),
-            }
+              tooSmall: (q) => {
+                canvas.current?.centre(q, COMFORTABLE_CELL / shorterSide)
+                setZoomed(true)
+              },
+            })
           }}
         />
+        <p className="editor-hint" aria-live="polite">{hint}</p>
       </div>
 
       <div className="editor-panel">
         <div className="editor-tools">
           {TOOLS.map((name) => (
-            <button key={name} aria-pressed={tool === name} aria-label={t(`tool_${name}`)} title={t(`tool_${name}`)} onClick={() => setTool(name)}><Icon name={name} /></button>
+            <button key={name} aria-pressed={tool === name} aria-label={t(`tool_${name}`)} title={t(`tool_${name}`)} onClick={() => { setTool(name); setZoomed(false) }}><Icon name={name} /><span>{t(`toolLabel_${name}`)}</span></button>
           ))}
-          <button aria-label={t('undo')} title={t('undo')} disabled={!editor.canUndo} onClick={() => travel('undo')}><Icon name="undo" /></button>
-          <button aria-label={t('redo')} title={t('redo')} disabled={!editor.canRedo} onClick={() => travel('redo')}><Icon name="redo" /></button>
         </div>
 
         <div className="legend" role="group" aria-label={t('legend')}>
@@ -222,6 +252,8 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
         </div>
 
         <div className="editor-view">
+          <button aria-label={t('undo')} title={t('undo')} disabled={!editor.canUndo} onClick={() => travel('undo')}><Icon name="undo" /></button>
+          <button aria-label={t('redo')} title={t('redo')} disabled={!editor.canRedo} onClick={() => travel('redo')}><Icon name="redo" /></button>
           <button aria-label={t('zoomIn')} title={t('zoomIn')} onClick={() => canvas.current?.zoomBy(1.5)}><Icon name="plus" /></button>
           <button aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}><Icon name="minus" /></button>
           <button aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}><Icon name="fit" /></button>

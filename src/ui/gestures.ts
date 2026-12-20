@@ -5,7 +5,7 @@ export interface GestureHandlers {
   onPan(dx: number, dy: number): void
   onPinch(anchor: Point, ratio: number): void
   /** Return true to take over the drag, for example on a crop handle. */
-  onGrab?(p: Point): boolean
+  onGrab?(p: Point, touch: boolean): boolean
   onGrabMove?(p: Point): void
   onGrabEnd?(): void
   /** The drag was interrupted, by a second finger or by the system. Without this, it ends normally. */
@@ -31,7 +31,7 @@ export class Gestures {
       return
     }
     this.start = { p, time, threshold: touch ? 10 : 4 }
-    this.mode = this.handlers.onGrab?.(p) ? 'grab' : 'pending'
+    this.mode = this.handlers.onGrab?.(p, touch) ? 'grab' : 'pending'
   }
 
   move(id: number, p: Point): void {
