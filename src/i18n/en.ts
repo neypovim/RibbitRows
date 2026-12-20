@@ -135,6 +135,7 @@ export const en = {
   markGarmentRows: 'in the garment: {rows}',
   markOutside: 'From row {row}, outside the chart',
   markDeleted: 'Deleted: {text}',
+  markRow: 'Row {row}',
   markAt: 'Row {row}:',
   markMore: '{n} more',
   marksPassed: 'Passed on the way:',

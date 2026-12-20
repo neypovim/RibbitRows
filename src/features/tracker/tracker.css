@@ -81,7 +81,7 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 .counter-value { font-family: var(--font-display); font-weight: 700; line-height: 0.95; letter-spacing: -0.02em; font-size: min(var(--numeral, 80px), calc(100cqi / (var(--digits) * 0.62))); font-variant-numeric: tabular-nums; }
 .counter-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 0.95rem; }
 
-.tracker-line { display: grid; gap: 4px; }
+.tracker-line { grid-area: line; display: grid; gap: 4px; }
 .tracker-line p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--night-muted); font-size: 0.95rem; }
 .tracker-line strong { color: var(--lime); }
 
@@ -98,7 +98,15 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 .mark-banner :focus-visible { outline-color: var(--ink); outline-offset: -5px; }
 .tracker-canvas .zoom-canvas { position: absolute; inset: 0; background: var(--night); }
 
-.controls { grid-area: controls; display: grid; align-content: end; grid-template-columns: 64px 1fr 1.3fr; gap: 14px 10px; }
+/* The controls are at the bottom, and a card with marks may use what is left above them. It takes no space itself. */
+.panel-rest { grid-area: controls; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 0; }
+.card-space { position: relative; flex: 1 1 0; min-height: 0; }
+.card-space > div { position: absolute; inset: 0 0 14px; display: flex; flex-direction: column; }
+.mark-banner.in-panel { border-radius: 20px; overflow: hidden; }
+.mark-banner.in-panel > div { padding: 10px 0 10px 16px; font-size: 1.35rem; font-weight: 600; line-height: 1.25; }
+.mark-banner.in-panel .mark-row { font-size: 0.9rem; }
+
+.controls { grid-area: controls; flex: none; display: grid; align-content: end; grid-template-columns: 64px 1fr 1.3fr; gap: 14px 10px; }
 .controls button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; padding: 4px 8px; border: 0; border-radius: 20px; background: var(--cream); --shadow: var(--cream-shadow); line-height: 1.15; }
 .controls .add { grid-column: 1 / -1; min-height: 84px; border-radius: 28px; background: var(--lime); box-shadow: 0 6px 0 var(--lime-shadow); font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; }
 .controls .add:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--lime-shadow); }
@@ -131,6 +139,13 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 @media (min-width: 1000px) {
   :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters line controls' auto 'counters tools controls' auto / minmax(0, 380px) minmax(252px, 1fr) minmax(0, 420px); align-items: center; }
   :is([data-dock='top'], [data-dock='bottom']) .tools { grid-template-columns: repeat(5, 48px); justify-content: center; }
+}
+/* Wide enough for a card with marks between the tools and the controls. */
+@media (min-width: 1500px) and (min-height: 741px) {
+  :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters line line controls' auto 'counters tools card controls' 1fr / minmax(0, 380px) 272px minmax(0, 1fr) minmax(0, 420px); }
+  :is([data-dock='top'], [data-dock='bottom']) .panel-rest { display: contents; }
+  :is([data-dock='top'], [data-dock='bottom']) .card-space { grid-area: card; align-self: stretch; }
+  :is([data-dock='top'], [data-dock='bottom']) .card-space > div { inset: 0; }
 }
 /* Phones on their side. */
 @media (orientation: landscape) and (max-height: 560px) {

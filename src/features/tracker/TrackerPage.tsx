@@ -25,6 +25,7 @@ import { MarksDialog } from './MarksDialog'
 import { MovePanel } from './MovePanel'
 import './tracker.css'
 import { canUndo, remember, takeLast } from './undo'
+import { useCardSpace } from './useCardSpace'
 import { useDock } from './useDock'
 
 /** Height of a strip with one line, as in the styles. */
@@ -95,7 +96,9 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const showBanner = open.length > 0 || passed.length > 0
 
   const [stripHeight, setStripHeight] = useState(0)
-  const strip = showBanner ? stripHeight : 0
+  const space = useRef<HTMLDivElement>(null)
+  const card = useCardSpace(space)
+  const strip = showBanner && !card ? stripHeight : 0
 
   useEffect(() => canvas.current?.reveal(next), [next.x, next.y])
   useLayoutEffect(() => {
@@ -106,7 +109,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [showBanner])
+  }, [showBanner, card])
   // The strip must not hide the current row. Nothing moves when the strip goes away.
   useEffect(() => {
     if (strip > 0) canvas.current?.reveal(next)
@@ -156,6 +159,21 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const arrow = direction === 'rtl' ? '←' : '→'
   // In flat knitting, right-side rows are worked from right to left.
   const side = craft === 'knitting' && chart.alternating ? ` · ${t(direction === 'rtl' ? 'rightSide' : 'wrongSide')}` : ''
+  const reminder = showBanner && (
+    <MarkBanner
+      ref={card ? undefined : banner}
+      card={card}
+      t={t}
+      row={progress.currentRow}
+      open={open}
+      marks={marks}
+      passed={passed}
+      onDismiss={() => {
+        dismissBanner(chart.id, progress.currentRow, marks)
+        setBanner(bannerState(chart.id))
+      }}
+    />
+  )
   return (
     <main className="tracker">
       <header className="tracker-head">
@@ -205,29 +223,21 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
             <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}><Icon name="target" /></button>
             <MovePanel panel={panel} dock={dock} onDock={setDock} />
           </div>
-          <div className="controls">
-            <button className="add" onClick={() => void change(addStitch)} disabled={finished}>{t('addStitch')}</button>
-            <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void undo()} disabled={!undoable}><Icon name="undo" size={28} /></button>
-            <button onClick={() => void change(removeStitch)}>{t('removeStitch')}</button>
-            <button className="finish" onClick={() => void change(finishRow)} disabled={finished}><Icon name="check" />{t('finishRow')}</button>
+          <div className="panel-rest">
+            <div className="card-space">
+              <div ref={space} aria-live="polite">{card && reminder}</div>
+            </div>
+            <div className="controls">
+              <button className="add" onClick={() => void change(addStitch)} disabled={finished}>{t('addStitch')}</button>
+              <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void undo()} disabled={!undoable}><Icon name="undo" size={28} /></button>
+              <button onClick={() => void change(removeStitch)}>{t('removeStitch')}</button>
+              <button className="finish" onClick={() => void change(finishRow)} disabled={finished}><Icon name="check" />{t('finishRow')}</button>
+            </div>
           </div>
         </div>
         <div className="tracker-canvas">
           <div className="strip" style={{ top: AXES.top }} aria-live="polite">
-            {showBanner && (
-              <MarkBanner
-                ref={banner}
-                t={t}
-                row={progress.currentRow}
-                open={open}
-                marks={marks}
-                passed={passed}
-                onDismiss={() => {
-                  dismissBanner(chart.id, progress.currentRow, marks)
-                  setBanner(bannerState(chart.id))
-                }}
-              />
-            )}
+            {!card && reminder}
           </div>
           <ZoomCanvas
             ref={canvas}
@@ -235,7 +245,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
             label={t('chartCanvas')}
             insets={AXES}
             strip={strip}
-            reserve={marks.length > 0 && !finished ? STRIP_HEIGHT : 0}
+            reserve={marks.length > 0 && !finished && !card ? STRIP_HEIGHT : 0}
             start={{ point: next, minScale }}
             draw={(ctx, view, size) => {
               drawProgress(ctx, view, progress, chart, grid, colours)

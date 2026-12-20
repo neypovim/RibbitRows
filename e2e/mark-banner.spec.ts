@@ -210,3 +210,79 @@ test('keeps the current row in view with the panel on every side', async ({ page
     await page.screenshot({ path: info.outputPath(`${dock}-${width}x${height}.png`) })
   }
 })
+
+for (const [width, height, place] of [[1920, 1000, 'card'], [360, 640, 'strip']] as const)
+  test(`shows a ${place} without moving anything at ${width} x ${height}`, async ({ page }, info) => {
+    const text = 'Почати зменшення з обох боків'
+    await open(page, [{ id: 'a', text, row: 42 }])
+    await resize(page, width, height)
+    for (const dock of ['left', 'right', 'bottom', 'top']) {
+      await page.evaluate((side) => localStorage.setItem('tracker-dock', side), dock)
+      await page.reload()
+      const at = `${dock} at ${width} x ${height}`
+      await expect(page.locator('.zoom-canvas')).toBeVisible()
+      if ((await row(page).textContent()) === '42') await control(page, '−1 петля').tap()
+      await expect(row(page), at).toHaveText('41')
+      const boxes = async () => {
+        await page.waitForFunction(() => document.getAnimations().length === 0)
+        return page
+          .locator('.tracker-head, .counter, .tracker-line, .tools button, .controls button, .zoom-canvas')
+          .evaluateAll((all) => all.map((e) => `${e.className || e.getAttribute('aria-label')} ${JSON.stringify(e.getBoundingClientRect())}`))
+      }
+      const before = await boxes()
+      await finish(page)
+      await expect(banner(page), at).toBeVisible()
+      await expect(page.locator(place === 'card' ? '.panel .mark-banner' : '.tracker-canvas .mark-banner'), at).toHaveCount(1)
+      await expect(banner(page).locator('p'), at).toHaveText(place === 'card' ? ['Ряд 42', text] : [`Ряд 42: ${text}`])
+      expect(await boxes(), at).toEqual(before)
+      await checkLayout(page)
+      const shown = (await banner(page).boundingBox())!
+      // The button is at the right end, beside the text.
+      const close = (await page.getByRole('button', { name: 'Закрити нагадування' }).boundingBox())!
+      expect(close.x + close.width, at).toBeCloseTo(shown.x + shown.width, 0)
+      expect(close.y, at).toBeCloseTo(shown.y, 0)
+      // The card covers no control, and the strip does not cover the current row.
+      const chart = (await page.locator('.zoom-canvas').boundingBox())!
+      if (place === 'card') {
+        const covered = await page.locator('.counter, .tracker-line, .tools button, .controls button, .zoom-canvas').evaluateAll((all, b) =>
+          all.filter((e) => {
+            const r = e.getBoundingClientRect()
+            return r.left < b.x + b.width && r.right > b.x && r.top < b.y + b.height && r.bottom > b.y
+          }).length, shown)
+        expect(covered, at).toBe(0)
+      }
+      const hidden = place === 'card' ? 28 : shown.y + shown.height - chart.y
+      await expect.poll(async () => (await currentRow(page)).top, at).toBeGreaterThanOrEqual(hidden)
+      expect((await currentRow(page)).bottom, at).toBeLessThan(chart.height)
+      await page.screenshot({ path: info.outputPath(`${place}-${dock}.png`) })
+
+      const drawing = () => page.locator('.zoom-canvas').evaluate((e: HTMLCanvasElement) => e.toDataURL())
+      const picture = await drawing()
+      await dismiss(page)
+      await expect(banner(page), at).toHaveCount(0)
+      expect(await boxes(), at).toEqual(before)
+      expect(await drawing(), at).toBe(picture)
+    }
+  })
+
+test('scrolls long marks in the card, and keeps its button', async ({ page }, info) => {
+  const long = 'Довгий опис того, що саме треба зробити в цьому ряді, '.repeat(2)
+  await open(page, [1, 2, 3, 4].map((n) => ({ id: String(n), text: `${n} ${long}`.slice(0, 100), row: 42 })))
+  await resize(page, 1920, 1000)
+  for (const dock of ['left', 'bottom']) {
+    await page.evaluate((side) => localStorage.setItem('tracker-dock', side), dock)
+    await page.reload()
+    await expect(page.locator('.zoom-canvas')).toBeVisible()
+    if ((await row(page).textContent()) === '41') await finish(page)
+    await expect(page.locator('.panel .mark-banner')).toContainText('ще 1')
+    await checkLayout(page)
+    const card = (await banner(page).boundingBox())!
+    const space = (await page.locator('.card-space').boundingBox())!
+    expect(card.y + card.height, dock).toBeLessThanOrEqual(space.y + space.height + 1)
+    await banner(page).getByText('ще 1').scrollIntoViewIfNeeded()
+    await expect(banner(page).getByText('ще 1')).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: info.outputPath(`long-${dock}.png`) })
+  }
+  await dismiss(page)
+  await expect(banner(page)).toHaveCount(0)
+})

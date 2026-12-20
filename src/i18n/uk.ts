@@ -137,6 +137,7 @@ export const uk: Messages = {
   markGarmentRows: 'у виробі: {rows}',
   markOutside: 'З ряду {row}, поза схемою',
   markDeleted: 'Видалено: {text}',
+  markRow: 'Ряд {row}',
   markAt: 'Ряд {row}:',
   markMore: 'ще {n}',
   marksPassed: 'Пройдено дорогою:',

@@ -5,7 +5,9 @@ import type { Translate } from '../../i18n'
 import { Icon } from '../../ui/Icon'
 
 interface Props {
-  ref: Ref<HTMLDivElement>
+  ref?: Ref<HTMLDivElement>
+  /** In the panel, with larger text. Otherwise a strip over the top of the chart. */
+  card: boolean
   t: Translate
   row: number
   /** The marks of the current row that are not dismissed. */
@@ -15,17 +17,22 @@ interface Props {
   onDismiss: () => void
 }
 
-/** A strip over the top of the chart. Nothing makes room for it, so nothing jumps. */
-export function MarkBanner({ ref, t, row, open, marks, passed, onDismiss }: Props) {
+/** Nothing makes room for it, so nothing jumps. */
+export function MarkBanner({ ref, card, t, row, open, marks, passed, onDismiss }: Props) {
   const lines = ({ items }: Listed) =>
     items.map((item) => <p key={`${item.row} ${item.mark.id}`}><strong>{t('markAt', { row: item.row })}</strong> {item.mark.text}</p>)
   const rest = ({ more }: Listed) => more > 0 && <strong>{t('markMore', { n: more })}</strong>
   const here = listMarks(open, [row])
   const behind = listMarks(marks, passed)
   return (
-    <div ref={ref} className="mark-banner">
+    <div ref={ref} className={card ? 'mark-banner in-panel' : 'mark-banner'}>
       <div>
-        {lines(here)}
+        {card && open.length > 0 ? (
+          <>
+            <p className="mark-row">{t('markRow', { row })}</p>
+            {here.items.map(({ mark }) => <p key={mark.id}>{mark.text}</p>)}
+          </>
+        ) : lines(here)}
         {here.more > 0 && <p>{rest(here)}</p>}
         {passed.length > 0 && (
           <>
