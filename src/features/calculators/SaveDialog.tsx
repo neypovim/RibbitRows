@@ -54,7 +54,6 @@ export function SaveDialog({ title, inputs, initialName, projectId, onClose, onS
         : await addCalculation(target, name, inputs)
       // Not awaited: some browsers ask the user, and that must not block the app.
       if (target === NEW) void requestPersistence()
-      notify(t('calculationSaved'))
       onSaved(id)
     } catch {
       setBusy(false)

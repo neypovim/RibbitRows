@@ -2,6 +2,8 @@
 .page.calculator { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .calculator-head { display: grid; gap: 12px; min-width: 0; }
 .calculator-actions { display: grid; gap: 12px; }
+.calculator-actions [role='status'] { text-align: center; font-weight: 600; }
+.calculator-actions [role='status']:empty { display: none; }
 .note { display: grid; gap: 10px; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--yellow); }
 .save-form { display: grid; gap: 14px; min-width: 0; }
 .calculator-form { display: grid; gap: 20px; min-width: 0; }
@@ -45,5 +47,9 @@ html:has(.result-bar) { scroll-padding-bottom: calc(84px + env(safe-area-inset-b
   .calculator > .calculator-head { grid-column: 1 / -1; }
   .results { position: sticky; top: 16px; }
   .result-bar { display: none; }
+}
+@media (max-width: 600px) {
+  .calculation .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calculation .bar > * { padding: 0 6px; }
 }
 .project-name { overflow-wrap: anywhere; }

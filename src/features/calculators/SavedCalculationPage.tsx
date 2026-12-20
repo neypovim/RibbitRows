@@ -33,6 +33,7 @@ function Editor({ calculation, project }: { calculation: SavedCalculation; proje
   const [form, setForm] = useState(draft ?? inputs)
   const [restored, setRestored] = useState(draft !== null)
   const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [copying, setCopying] = useState(false)
   const changed = !sameInputs(form, inputs)
 
@@ -54,7 +55,7 @@ function Editor({ calculation, project }: { calculation: SavedCalculation; proje
     try {
       await updateCalculation(id, form)
       setRestored(false)
-      notify(t('calculationSaved'))
+      setSaved(true)
     } catch {
       notify(t('saveFailed'))
     } finally {
@@ -95,6 +96,8 @@ function Editor({ calculation, project }: { calculation: SavedCalculation; proje
             <button type="button" className="primary" disabled={busy || !(changed || formulaAge(formulaVersion) === 'older')} onClick={() => void save()}>{t('save')}</button>
             <button type="button" disabled={busy} onClick={() => setCopying(true)}>{t('saveAsCopy')}</button>
             {changed && discardButton}
+            {/* Not a message at the top: that would cover the way back. */}
+            <p role="status">{saved && !changed && t('calculationSaved')}</p>
           </>
         }
       />
