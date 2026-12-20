@@ -22,6 +22,17 @@
 .tracker-head p { color: var(--night-muted); font-size: 0.9rem; }
 .round { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 2px solid var(--night-ring); border-radius: 50%; color: var(--cream); }
 .round:active { background: var(--night-ring); }
+button.round { min-height: 46px; padding: 0; background: none; box-shadow: none; }
+button.round:active:not(:disabled) { transform: none; box-shadow: none; background: var(--night-ring); }
+
+.marks ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.marks li { display: grid; gap: 6px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 14px; overflow-wrap: anywhere; }
+.marks li button { flex: 1; min-height: 44px; }
+.mark-deleted { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.mark-deleted:empty { display: none; }
+.mark-deleted > span { flex: 1; min-width: 0; }
+.mark-form { display: grid; gap: 12px; }
+.mark-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 12px; }
 
 /* The panel and the chart share the space below the header. */
 .workspace { position: relative; display: grid; gap: var(--gap); min-height: 0; grid-template: 'chart' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr); }

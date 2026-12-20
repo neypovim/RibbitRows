@@ -18,6 +18,7 @@ import { imagePicture, type Picture } from '../../ui/picture'
 import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import { useBitmap } from '../../ui/useBitmap'
 import { AXES, drawAxes, drawProgress, nextStitchCentre, readColours } from './drawProgress'
+import { MarksDialog } from './MarksDialog'
 import { MovePanel } from './MovePanel'
 import './tracker.css'
 import { canUndo, remember, takeLast } from './undo'
@@ -70,6 +71,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const panel = useRef<HTMLDivElement>(null)
   const [dock, setDock] = useDock()
   const [undoable, setUndoable] = useState(() => canUndo(chart.id))
+  const [showMarks, setShowMarks] = useState(false)
   const [colours] = useState(readColours)
   useWakeLock()
 
@@ -118,6 +120,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
           <h1>{projectName}</h1>
           <p>{chart.name} · {t(craft).toLocaleLowerCase(language)}</p>
         </div>
+        <button className="round" aria-label={t('marks')} title={t('marks')} onClick={() => setShowMarks(true)}><Icon name="flag" /></button>
         <a className="round" href={paths.grid(chart.id)} aria-label={t('editGrid')} title={t('editGrid')}><Icon name="sliders" /></a>
       </header>
 
@@ -180,6 +183,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
           />
         </div>
       </div>
+      {showMarks && <MarksDialog chart={chart} currentRow={progress.currentRow} onClose={() => setShowMarks(false)} />}
     </main>
   )
 }

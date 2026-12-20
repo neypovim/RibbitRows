@@ -10,14 +10,15 @@ interface NumberProps {
   invalid: boolean
   /** Numeric phone keypads often have no minus. */
   negative?: boolean
+  placeholder?: string
   onChange: (value: string) => void
 }
 
-export function NumberField({ label, value, invalid, negative = false, onChange }: NumberProps) {
+export function NumberField({ label, value, invalid, negative = false, placeholder, onChange }: NumberProps) {
   return (
     <label className="field">
       {label}
-      <input inputMode={negative ? 'text' : 'numeric'} value={value} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)} />
+      <input inputMode={negative ? 'text' : 'numeric'} value={value} placeholder={placeholder} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)} />
     </label>
   )
 }
