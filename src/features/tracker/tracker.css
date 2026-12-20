@@ -47,7 +47,7 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 .panel { grid-area: panel; position: relative; z-index: 1; display: grid; grid-template: 'counters' auto 'line' auto 'tools' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); gap: var(--gap); min-width: 0; }
 .counters { grid-area: counters; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 
-.tools { grid-area: tools; display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 5px; }
+.tools { grid-area: tools; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 4px; }
 .tools > button, .move-panel > button { display: grid; place-items: center; width: 100%; min-height: 44px; padding: 0; border-color: var(--night-ring); border-radius: 14px; background: none; box-shadow: none; color: var(--cream); }
 .tools > button:active:not(:disabled), .move-panel > button:active:not(:disabled) { transform: none; box-shadow: none; background: var(--night-ring); }
 /* Stays above the sides, so that a second tap cancels. */
@@ -79,6 +79,8 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 .counter.cream { background: var(--cream); }
 .counter-label { font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .counter-value { font-family: var(--font-display); font-weight: 700; line-height: 0.95; letter-spacing: -0.02em; font-size: min(var(--numeral, 80px), calc(100cqi / (var(--digits) * 0.62))); font-variant-numeric: tabular-nums; }
+/* Only in the small panel. */
+.counter-arrow { display: none; }
 .counter-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 0.95rem; }
 
 .tracker-line { grid-area: line; display: grid; gap: 4px; }
@@ -134,15 +136,15 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 }
 @media (min-width: 760px), (orientation: landscape) and (max-height: 560px) {
   :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters controls tools' auto 'line controls tools' auto / minmax(0, 1fr) minmax(0, 1.2fr) 148px; column-gap: 16px; }
-  :is([data-dock='top'], [data-dock='bottom']) .tools { grid-template-columns: repeat(3, 44px); gap: 8px; align-content: center; }
+  :is([data-dock='top'], [data-dock='bottom']) .tools { grid-auto-flow: row; grid-template-columns: repeat(3, 44px); gap: 8px; align-content: center; }
 }
 @media (min-width: 1000px) {
-  :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters line controls' auto 'counters tools controls' auto / minmax(0, 380px) minmax(252px, 1fr) minmax(0, 420px); align-items: center; }
-  :is([data-dock='top'], [data-dock='bottom']) .tools { grid-template-columns: repeat(5, 48px); justify-content: center; }
+  :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters line controls' auto 'counters tools controls' auto / minmax(0, 380px) minmax(284px, 1fr) minmax(0, 420px); align-items: center; }
+  :is([data-dock='top'], [data-dock='bottom']) .tools { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 44px; gap: 4px; justify-content: center; }
 }
 /* Wide enough for a card with marks between the tools and the controls. */
 @media (min-width: 1500px) and (min-height: 741px) {
-  :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters line line controls' auto 'counters tools card controls' 1fr / minmax(0, 380px) 272px minmax(0, 1fr) minmax(0, 420px); }
+  :is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters line line controls' auto 'counters tools card controls' 1fr / minmax(0, 380px) 284px minmax(0, 1fr) minmax(0, 420px); }
   :is([data-dock='top'], [data-dock='bottom']) .panel-rest { display: contents; }
   :is([data-dock='top'], [data-dock='bottom']) .card-space { grid-area: card; align-self: stretch; }
   :is([data-dock='top'], [data-dock='bottom']) .card-space > div { inset: 0; }
@@ -176,6 +178,9 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
   .controls .add { min-height: 48px; }
   .controls button { min-height: 44px; }
   .tracker-line { line-height: 1.1; }
+  .placement span { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 8px; padding: 2px 10px; }
+  /* Beside the Move button, which is at the right end of the panel. */
+  .placement .right { justify-items: start; }
 }
 /* A phone held upright with the panel at the side: one narrow column, so most of the width is left for the chart. */
 @media (max-width: 599px) and (orientation: portrait) {
@@ -184,7 +189,7 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
   :is([data-dock='left'], [data-dock='right']) .counter { padding: 6px 12px; border-radius: 18px; }
   :is([data-dock='left'], [data-dock='right']) .direction { display: none; }
   :is([data-dock='left'], [data-dock='right']) .tracker-line p { justify-content: center; gap: 0 6px; }
-  :is([data-dock='left'], [data-dock='right']) .tools { grid-template-columns: 1fr 1fr; }
+  :is([data-dock='left'], [data-dock='right']) .tools { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
   /* At the top, where the Move button does not hide the label of its own side. */
   :is([data-dock='left'], [data-dock='right']) .panel { grid-template: 'tools' auto 'counters' auto 'line' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); }
   :is([data-dock='left'], [data-dock='right']) .move-panel { grid-column: 1 / -1; order: -1; }

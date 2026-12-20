@@ -30,3 +30,18 @@ export async function resize(page: Page, width: number, height: number) {
   await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 }
+
+/** Where the outline of the current row is on the chart: only it and the number of the row have this color. */
+export const currentRow = (page: Page) =>
+  page.locator('.zoom-canvas').evaluate((e: HTMLCanvasElement) => {
+    const { data } = e.getContext('2d')!.getImageData(0, 0, e.width, e.height)
+    let top = -1
+    let bottom = -1
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] !== 255 || data[i + 1] !== 138 || data[i + 2] !== 92) continue
+      bottom = Math.floor(i / 4 / e.width)
+      if (top < 0) top = bottom
+    }
+    const ratio = e.width / e.clientWidth
+    return { top: top / ratio, bottom: (bottom + 1) / ratio }
+  })

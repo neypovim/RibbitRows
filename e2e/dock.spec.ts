@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { checkLayout, resize } from './layout'
+import { checkLayout, currentRow, resize } from './layout'
 import { seed } from './seed'
 
 const SIDES = { top: 'Зверху', left: 'Ліворуч', right: 'Праворуч', bottom: 'Знизу' }
@@ -10,6 +10,7 @@ const move = (page: Page) => page.getByRole('button', { name: 'Переміст�
 const sides = (page: Page) => page.getByRole('group', { name: 'Куди поставити панель?' })
 const side = (page: Page, dock: Dock) => sides(page).getByRole('button', { name: SIDES[dock] })
 const status = (page: Page) => page.locator('.status')
+const size = (page: Page) => page.getByRole('button', { name: 'Компактна панель' })
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!
 
 async function open(page: Page, width: number, height: number) {
@@ -54,9 +55,32 @@ async function checkDock(page: Page, dock: Dock) {
   return chart
 }
 
-for (const [width, height] of [[390, 844], [375, 720], [360, 640], [320, 568], [620, 900], [768, 1024], [568, 320], [844, 390], [1280, 828]] as const)
-  test(`moves to every side at ${width} x ${height}`, async ({ page }, info) => {
+/** The chart has most of the screen, and the button that is used the most is easy to tap and far from finishing the row. */
+async function checkCompact(page: Page, dock: Dock, chartHeight: number) {
+  await expect(page.locator('.workspace')).toHaveClass(/compact/)
+  await expect(page.locator('.tracker-line')).toBeHidden()
+  const { width, height } = page.viewportSize()!
+  const at = `${dock} at ${width} x ${height}, compact`
+  expect(chartHeight / height, at).toBeGreaterThan(0.58)
+  const [add, finish, controls] = [await box(page, '.controls .add'), await box(page, '.controls .finish'), await box(page, '.controls')]
+  expect(add.height, at).toBeGreaterThanOrEqual(56)
+  expect(add.width / controls.width, at).toBeGreaterThan(0.38)
+  expect(add.x - finish.x - finish.width, at).toBeGreaterThan(90)
+}
+
+/** What a page gets on phones of 360 x 800 and 412 x 915, with the bars of Android and the address bar of Chrome, also on their side. */
+const REAL = [[360, 672], [412, 787], [752, 280], [592, 280]] as const
+const SCREENS = [[390, 844], [375, 720], [360, 640], [320, 568], [620, 900], [768, 1024], [568, 320], [844, 390], [1280, 828], ...REAL] as const
+const isTurned = (width: number, height: number) => width > height && height <= 560
+
+for (const compact of [false, true])
+for (const [width, height] of SCREENS.filter(([w, h]) => !compact || !isTurned(w, h)))
+  test(`moves to every side at ${width} x ${height}${compact ? ', compact' : ''}`, async ({ page }, info) => {
     await open(page, width, height)
+    if (compact)
+      await page.evaluate(() => {
+        for (const key of ['tracker-size', 'tracker-size-landscape']) localStorage.setItem(key, 'compact')
+      })
     // Numbers of the garment take extra space in the counters.
     await page.evaluate(
       () =>
@@ -91,14 +115,15 @@ for (const [width, height] of [[390, 844], [375, 720], [360, 640], [320, 568], [
         const apart = b.x >= button.x + button.width || b.x + b.width <= button.x || b.y >= button.y + button.height || b.y + b.height <= button.y
         expect(apart, `${await label.textContent()} hidden with the panel at the ${current}`).toBe(true)
       }
-      if (dock === 'top') await page.screenshot({ path: info.outputPath(`placing-${width}.png`) })
+      if (dock === 'top') await page.screenshot({ path: info.outputPath(`placing-${width}x${height}.png`) })
 
       await side(page, dock).tap()
       const chart = await checkDock(page, dock)
       await checkLayout(page)
+      if (compact && (dock === 'top' || dock === 'bottom')) await checkCompact(page, dock, chart.height)
       expect(chart.width, dock).toBeGreaterThan(width < 360 ? 160 : 200)
-      expect(chart.height, dock).toBeGreaterThan(Math.min(width, height) < 360 ? 110 : 165)
-      await page.screenshot({ path: info.outputPath(`dock-${width}-${dock}.png`) })
+      expect(chart.height, dock).toBeGreaterThan(height < 300 ? 95 : Math.min(width, height) < 360 ? 110 : 165)
+      await page.screenshot({ path: info.outputPath(`dock-${width}x${height}-${dock}.png`) })
     }
     expect(await status(page).textContent()).toBe(before)
   })
@@ -126,6 +151,44 @@ test('remembers the side on this device, and keeps the middle of the chart', asy
   await page.reload()
   await checkDock(page, 'right')
   expect(await page.evaluate(() => localStorage.getItem('tracker-dock'))).toBe('right')
+})
+
+test('makes the panel smaller, remembers that, and keeps the current row in view', async ({ page }) => {
+  await open(page, 360, 672)
+  // Off until it is chosen.
+  await expect(size(page)).toHaveAttribute('aria-pressed', 'false')
+  const before = await checkDock(page, 'bottom')
+  // The current row goes near the lower end, where it is hidden once the chart is lower.
+  const pan = async (distance: number) => {
+    const chart = await box(page, '.zoom-canvas')
+    const [x, y] = [chart.x + chart.width / 2, chart.y + chart.height / 2]
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y + distance, { steps: 5 })
+    await page.mouse.up()
+  }
+  const text = await status(page).textContent()
+  await size(page).tap()
+  await expect(size(page)).toHaveAttribute('aria-pressed', 'true')
+  const after = await checkDock(page, 'bottom')
+  expect(after.height).toBeGreaterThan(before.height + 180)
+  await checkCompact(page, 'bottom', after.height)
+  await pan(after.height / 2 - 60)
+  expect((await currentRow(page)).bottom).toBeGreaterThan(before.height)
+  await size(page).tap()
+  await checkDock(page, 'bottom')
+  await expect.poll(async () => (await currentRow(page)).bottom).toBeLessThan(before.height * 0.9)
+  expect((await currentRow(page)).bottom).toBeGreaterThan(28)
+
+  await size(page).tap()
+  await page.reload()
+  await checkCompact(page, 'bottom', (await checkDock(page, 'bottom')).height)
+  expect(await status(page).textContent()).toBe(text)
+  // The buttons keep their whole names.
+  await page.getByRole('button', { name: '+1 петля' }).tap()
+  await expect(page.locator('.counter.cream')).toContainText('13')
+  await page.getByRole('button', { name: '−1 петля' }).tap()
+  await expect(status(page)).toHaveText(text!)
 })
 
 test('remembers another side for a phone that is turned', async ({ page }) => {

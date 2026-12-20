@@ -1,0 +1,30 @@
+/* The small panel: the counters are one line, all controls are one row, and the chart gets the rest. */
+.workspace.compact[data-dock] { --gap: 6px; }
+.compact[data-dock] .tracker-line { display: none; }
+.compact[data-dock] .counters { gap: 6px; }
+.compact[data-dock] .counter { container-type: normal; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 2px 6px; border-radius: 12px; white-space: nowrap; }
+.compact[data-dock] :is(.counter-label, .counter-total span + span) { display: none; }
+.compact[data-dock] .counter-arrow { display: inline; }
+.compact[data-dock] .counter-value { font-size: 1.4rem; line-height: 1; }
+.compact[data-dock] .counter-total { font-size: 0.85rem; }
+.compact[data-dock] .panel-rest { display: flex; }
+.compact[data-dock] .card-space { grid-area: auto; }
+
+/* Finishing a row is far from adding a stitch, which is tapped the most. */
+.compact[data-dock] .controls { grid-template-columns: minmax(0, 1fr) 46px 46px minmax(0, 1.9fr); gap: 8px; }
+.compact[data-dock] .controls button { min-height: 56px; padding: 2px 4px; border-radius: 16px; font-size: 0.85rem; }
+.compact[data-dock] .controls .finish { order: -1; }
+.compact[data-dock] .controls .finish .icon { display: none; }
+.compact[data-dock] .controls .remove { font-size: 1.1rem; }
+.compact[data-dock] .controls .remove .unit { display: none; }
+.compact[data-dock] .controls .add { grid-column: auto; order: 1; border-radius: 20px; font-size: 1.3rem; }
+
+.compact:is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters' auto 'tools' auto 'controls' auto / minmax(0, 1fr); align-items: stretch; }
+.compact:is([data-dock='top'], [data-dock='bottom']) .tools { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(44px, 1fr); gap: 4px; }
+@media (min-width: 600px) {
+  .compact:is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters tools' auto 'controls controls' auto / minmax(0, 1fr) 284px; column-gap: 12px; }
+}
+@media (min-width: 1000px) {
+  .compact:is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters tools controls' auto / minmax(0, 1fr) 284px minmax(0, 1.4fr); }
+  .compact:is([data-dock='top'], [data-dock='bottom']) .tools { align-content: center; }
+}

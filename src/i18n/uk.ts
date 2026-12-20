@@ -450,6 +450,7 @@ export const uk: Messages = {
   reminderHint: 'Збережіть файл і надішліть собі, щоб не втратити прогрес.',
   remindLater: 'Нагадати за 3 дні',
   movePanel: 'Перемістити панель',
+  compactPanel: 'Компактна панель',
   placePanel: 'Куди поставити панель?',
   dockTop: 'Зверху',
   dockBottom: 'Знизу',

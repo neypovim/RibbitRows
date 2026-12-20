@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { RowMark } from '../src/domain/types'
 import { GRID } from '../test-support/chart'
-import { checkLayout, resize } from './layout'
+import { checkLayout, currentRow, resize } from './layout'
 import { seed } from './seed'
 
 const banner = (page: Page) => page.locator('.mark-banner')
@@ -11,11 +11,14 @@ const finish = (page: Page) => control(page, 'Закрити ряд').tap()
 const undo = (page: Page) => control(page, 'Скасувати дію').tap()
 const dismiss = (page: Page) => page.getByRole('button', { name: 'Закрити нагадування' }).tap()
 
-/** Phones on their side have a place of their own for the panel. */
-const putPanel = (page: Page, dock: string) =>
-  page.evaluate((side) => {
-    for (const key of ['tracker-dock', 'tracker-dock-landscape']) localStorage.setItem(key, side)
-  }, dock)
+/** Phones on their side have settings of their own for the panel. */
+const putPanel = (page: Page, dock: string, compact = false) =>
+  page.evaluate(([side, size]) => {
+    for (const turned of ['', '-landscape']) {
+      localStorage.setItem(`tracker-dock${turned}`, side!)
+      localStorage.setItem(`tracker-size${turned}`, size!)
+    }
+  }, [dock, compact ? 'compact' : 'full'])
 
 /** A chart of 106 rows with 72 stitches, with stitch 12 of row 41 as the next one. */
 async function open(page: Page, marks: RowMark[], changes: { currentRow?: number } = {}) {
@@ -56,21 +59,6 @@ async function jump(page: Page, to: number, stitch: 'first' | 'last') {
   })
 }
 
-/** Where the outline of the current row is on the chart: only it and the number of the row have this color. */
-const currentRow = (page: Page) =>
-  page.locator('.zoom-canvas').evaluate((e: HTMLCanvasElement) => {
-    const { data } = e.getContext('2d')!.getImageData(0, 0, e.width, e.height)
-    let top = -1
-    let bottom = -1
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i] !== 255 || data[i + 1] !== 138 || data[i + 2] !== 92) continue
-      bottom = Math.floor(i / 4 / e.width)
-      if (top < 0) top = bottom
-    }
-    const ratio = e.width / e.clientWidth
-    return { top: top / ratio, bottom: (bottom + 1) / ratio }
-  })
-
 test('reminds when a row is reached, and only then', async ({ page }, info) => {
   await open(page, [{ id: 'a', text: 'Почати зменшення', row: 43 }, { id: 'b', text: 'Прибавка', every: 6, from: 43, to: 60 }])
   await expect(banner(page)).toHaveCount(0)
@@ -79,7 +67,7 @@ test('reminds when a row is reached, and only then', async ({ page }, info) => {
   await expect(banner(page)).toHaveCount(0)
   const buttons = async () => {
     // A pressed button moves down for a moment.
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() => document.getAnimations().length === 0 && !document.querySelector('button:active'))
     return page.locator('.panel button').evaluateAll((all) => all.map((e) => JSON.stringify(e.getBoundingClientRect())))
   }
   const before = await buttons()
@@ -190,11 +178,12 @@ test('reminds in the first and the last row, and not when the chart is finished'
   await expect(banner(page)).toHaveCount(0)
 })
 
-test('keeps the current row in view with the panel on every side', async ({ page }, info) => {
+for (const compact of [false, true])
+test(`keeps the current row in view with the panel on every side${compact ? ', compact' : ''}`, async ({ page }, info) => {
   const long = 'Довгий опис того, що саме треба зробити в цьому ряді, '.repeat(2).slice(0, 100)
   await open(page, [1, 2, 3, 4].map((n) => ({ id: String(n), text: `${n} ${long}`.slice(0, 100), row: 42 })))
-  for (const [dock, width, height] of [['bottom', 360, 640], ['top', 360, 640], ['left', 360, 640], ['right', 360, 640], ['bottom', 568, 320], ['left', 844, 390]] as const) {
-    await putPanel(page, dock)
+  for (const [dock, width, height] of [['bottom', 360, 640], ['top', 360, 640], ['left', 360, 640], ['right', 360, 640], ['bottom', 568, 320], ['left', 844, 390], ['bottom', 412, 787], ['left', 752, 280], ['right', 592, 280]] as const) {
+    await putPanel(page, dock, compact)
     await resize(page, width, height)
     await page.reload()
     const at = `${dock} at ${width} x ${height}`
@@ -217,20 +206,23 @@ test('keeps the current row in view with the panel on every side', async ({ page
   }
 })
 
-for (const [width, height, place] of [[1920, 1000, 'card'], [360, 640, 'strip']] as const)
-  test(`shows a ${place} without moving anything at ${width} x ${height}`, async ({ page }, info) => {
+for (const compact of [false, true])
+for (const [width, height, usual] of [[1920, 1000, 'card'], [360, 640, 'strip']] as const)
+  test(`shows a ${usual} without moving anything at ${width} x ${height}${compact ? ', compact' : ''}`, async ({ page }, info) => {
     const text = 'Почати зменшення з обох боків'
     await open(page, [{ id: 'a', text, row: 42 }])
     await resize(page, width, height)
     for (const dock of ['left', 'right', 'bottom', 'top']) {
-      await putPanel(page, dock)
+      await putPanel(page, dock, compact)
+      // The small panel along the top or bottom has no space left over.
+      const place = compact && (dock === 'top' || dock === 'bottom') ? 'strip' : usual
       await page.reload()
       const at = `${dock} at ${width} x ${height}`
       await expect(page.locator('.zoom-canvas')).toBeVisible()
       if ((await row(page).textContent()) === '42') await control(page, '−1 петля').tap()
       await expect(row(page), at).toHaveText('41')
       const boxes = async () => {
-        await page.waitForFunction(() => document.getAnimations().length === 0)
+        await page.waitForFunction(() => document.getAnimations().length === 0 && !document.querySelector('button:active'))
         return page
           .locator('.tracker-head, .counter, .tracker-line, .tools button, .controls button, .zoom-canvas')
           .evaluateAll((all) => all.map((e) => `${e.className || e.getAttribute('aria-label')} ${JSON.stringify(e.getBoundingClientRect())}`))

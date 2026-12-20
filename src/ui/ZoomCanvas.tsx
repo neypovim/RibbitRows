@@ -11,6 +11,8 @@ export interface ZoomCanvasHandle {
   centre(p: Point, minScale?: number): void
   /** Centres an image point only if it is outside the comfortable part of the screen. */
   reveal(p: Point): void
+  /** Reveals the point to start at once the canvas has got its new size. */
+  revealAfterResize(): void
   /** Needed only if the picture has changed by itself. */
   redraw(): void
 }
@@ -61,6 +63,7 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, stri
   const size = useRef<Size>({ width: 0, height: 0 })
   const view = useRef<View | null>(null)
   const frame = useRef(0)
+  const revealNext = useRef(false)
   const latest = useRef({ picture, draw, insets, strip, reserve, start, onTap, onGrab })
 
   const render = () => {
@@ -118,6 +121,19 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, stri
     setView({ scale, x: size.current.width / 2 - p.x * scale, y: middle() - p.y * scale })
   }
 
+  const reveal = (p: Point) => {
+    const v = view.current
+    if (!v) return
+    const x = (p.x * v.scale + v.x) / size.current.width
+    const y = (p.y * v.scale + v.y) / size.current.height
+    const right = latest.current.insets.right / size.current.width
+    const top = latest.current.insets.top / size.current.height
+    const covered = Math.max(latest.current.strip, latest.current.reserve) / size.current.height
+    if (x < 0.08 || x > 0.92 - right || y < 0.1 + top || y > 0.9) centre(p)
+    // Only the strip is in the way, so the columns stay where they are.
+    else if (y < 0.1 + top + covered) setView({ ...v, y: middle() - p.y * v.scale })
+  }
+
   useLayoutEffect(() => {
     latest.current = { picture, draw, insets, strip, reserve, start, onTap, onGrab }
     schedule()
@@ -130,17 +146,9 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, stri
     },
     centre,
     redraw: schedule,
-    reveal: (p) => {
-      const v = view.current
-      if (!v) return
-      const x = (p.x * v.scale + v.x) / size.current.width
-      const y = (p.y * v.scale + v.y) / size.current.height
-      const right = latest.current.insets.right / size.current.width
-      const top = latest.current.insets.top / size.current.height
-      const covered = Math.max(latest.current.strip, latest.current.reserve) / size.current.height
-      if (x < 0.08 || x > 0.92 - right || y < 0.1 + top || y > 0.9) centre(p)
-      // Only the strip is in the way, so the columns stay where they are.
-      else if (y < 0.1 + top + covered) setView({ ...v, y: middle() - p.y * v.scale })
+    reveal,
+    revealAfterResize: () => {
+      revealNext.current = true
     },
   }))
 
@@ -159,6 +167,9 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, stri
       const v = view.current
       if (v) {
         setView({ ...v, x: v.x + (width - old.width) / 2, y: v.y + (height - old.height) / 2 })
+        const from = latest.current.start
+        if (revealNext.current && from) reveal(from.point)
+        revealNext.current = false
       } else {
         view.current = fitted()
         const from = latest.current.start

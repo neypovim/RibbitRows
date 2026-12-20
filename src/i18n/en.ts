@@ -448,6 +448,7 @@ export const en = {
   reminderHint: 'Save the file and send it to yourself, so your progress is safe.',
   remindLater: 'Remind me in 3 days',
   movePanel: 'Move panel',
+  compactPanel: 'Compact panel',
   placePanel: 'Where should the panel go?',
   dockTop: 'Top',
   dockBottom: 'Bottom',

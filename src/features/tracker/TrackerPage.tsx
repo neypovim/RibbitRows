@@ -24,9 +24,10 @@ import { MarkBanner } from './MarkBanner'
 import { MarksDialog } from './MarksDialog'
 import { MovePanel } from './MovePanel'
 import './tracker.css'
+import './compact.css'
 import { canUndo, remember, takeLast } from './undo'
 import { useCardSpace } from './useCardSpace'
-import { useDock } from './useDock'
+import { useCompact, useDock, useTurned } from './useDock'
 
 /** Height of a strip with one line, as in the styles. */
 const STRIP_HEIGHT = 48
@@ -77,6 +78,11 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const canvas = useRef<ZoomCanvasHandle>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [dock, setDock] = useDock()
+  const turned = useTurned()
+  const [wantsCompact, setCompact] = useCompact()
+  // Not for a panel at the side yet.
+  const canCompact = !turned && (dock === 'top' || dock === 'bottom')
+  const compact = canCompact && wantsCompact
   const [undoable, setUndoable] = useState(() => canUndo(chart.id))
   const [showMarks, setShowMarks] = useState(false)
   const [{ dismissed, ...banners }, setBanner] = useState(() => bannerState(chart.id))
@@ -110,6 +116,8 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
     observer.observe(element)
     return () => observer.disconnect()
   }, [showBanner, card])
+  // Another panel leaves the chart another size, and the current row may be outside.
+  useLayoutEffect(() => canvas.current?.revealAfterResize(), [dock, compact, turned])
   // The strip must not hide the current row. Nothing moves when the strip goes away.
   useEffect(() => {
     if (strip > 0) canvas.current?.reveal(next)
@@ -197,10 +205,10 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
         )}
       </p>
 
-      <div className="workspace" data-dock={dock}>
+      <div className={compact ? 'workspace compact' : 'workspace'} data-dock={dock}>
         <div ref={panel} className="panel">
           <div className="counters">
-            <Counter tone="lime" label={t('counterRow')} value={progress.currentRow} total={t('ofTotal', { total: chart.rows })}
+            <Counter tone="lime" arrow={finished ? '✓' : arrow} label={t('counterRow')} value={progress.currentRow} total={t('ofTotal', { total: chart.rows })}
               garment={chart.rowOffset !== 0 && t('garmentStitch', { stitch: progress.currentRow + chart.rowOffset })} />
             <Counter tone="cream" label={t('counterStitch')} value={finished ? chart.stitches : stitch} total={t('ofTotal', { total: chart.stitches })}
               garment={chart.stitchOffset !== 0 && t('garmentStitch', { stitch: (finished ? chart.stitches : stitch) + chart.stitchOffset })} />
@@ -221,6 +229,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
             <button aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}><Icon name="minus" /></button>
             <button aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}><Icon name="fit" /></button>
             <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}><Icon name="target" /></button>
+            {canCompact && <button aria-label={t('compactPanel')} title={t('compactPanel')} aria-pressed={compact} onClick={() => setCompact(!compact)}><Icon name={compact ? 'grow' : 'shrink'} /></button>}
             <MovePanel panel={panel} dock={dock} onDock={setDock} />
           </div>
           <div className="panel-rest">
@@ -228,9 +237,9 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
               <div ref={space} aria-live="polite">{card && reminder}</div>
             </div>
             <div className="controls">
-              <button className="add" onClick={() => void change(addStitch)} disabled={finished}>{t('addStitch')}</button>
+              <button className="add" aria-label={t('addStitch')} onClick={() => void change(addStitch)} disabled={finished}><StitchLabel text={t('addStitch')} /></button>
               <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void undo()} disabled={!undoable}><Icon name="undo" size={28} /></button>
-              <button onClick={() => void change(removeStitch)}>{t('removeStitch')}</button>
+              <button className="remove" aria-label={t('removeStitch')} onClick={() => void change(removeStitch)}><StitchLabel text={t('removeStitch')} /></button>
               <button className="finish" onClick={() => void change(finishRow)} disabled={finished}><Icon name="check" />{t('finishRow')}</button>
             </div>
           </div>
@@ -260,19 +269,28 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   )
 }
 
+/** “+1 stitch”. The small panel may only have room for the number. */
+function StitchLabel({ text }: { text: string }) {
+  const [number, ...unit] = text.split(' ')
+  return <span>{number}<span className="unit"> {unit.join(' ')}</span></span>
+}
+
 interface CounterProps {
   tone: 'lime' | 'cream'
   label: string
   value: number
   total: string
   garment: string | false
+  /** Which way the row goes. Only in the small panel, which has no line for it. */
+  arrow?: string
 }
 
-function Counter({ tone, label, value, total, garment }: CounterProps) {
+function Counter({ tone, label, value, total, garment, arrow }: CounterProps) {
   return (
     // Screen readers get the full sentence in .status instead.
     <div className={`counter ${tone}`} aria-hidden="true">
       <span className="counter-label">{label}</span>
+      {arrow && <span className="counter-arrow">{arrow}</span>}
       {/* Long numbers shrink to fit the block. */}
       <span className="counter-value" style={{ '--digits': String(value).length } as CSSProperties}><span>{value}</span></span>
       <span className="counter-total"><span>{total}</span>{garment && <span>{garment}</span>}</span>
