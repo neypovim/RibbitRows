@@ -1,4 +1,4 @@
-import { EMPTY_FORM, MAX_PIECES, MAX_TEXT, type CalculatorForm, type PieceForm } from '../domain/calc/form'
+import { EMPTY_FORM, MAX_PIECES, MAX_TEXT, swatchBasis, type CalculatorForm, type PieceForm, type SwatchBasis } from '../domain/calc/form'
 import { KINDS } from '../domain/calc/shapes'
 import { PATTERNS } from '../domain/calc/yarn'
 
@@ -48,20 +48,35 @@ export function parseForm(saved: string | null): CalculatorForm {
   }
 }
 
-export const serializeForm = (form: CalculatorForm): string => JSON.stringify({ version: VERSION, form })
+export const serializeForm = (form: CalculatorForm, swatchFor?: SwatchBasis): string => JSON.stringify({ version: VERSION, form, swatchFor })
 
-function load(key: string): CalculatorForm | null {
+/** What the swatch was entered for. Inputs from before this was remembered count as they are. */
+export function parseBasis(saved: string | null): SwatchBasis {
+  const form = parseForm(saved)
   try {
-    const saved = localStorage.getItem(key)
-    return saved === null ? null : parseForm(saved)
+    const data = fields(JSON.parse(saved ?? 'null'))
+    if (data.swatchFor) return swatchBasis(parseForm(JSON.stringify({ version: data.version, form: data.swatchFor })))
+  } catch {
+    // Damaged, and so is the form.
+  }
+  return swatchBasis(form)
+}
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
   } catch {
     return null
   }
 }
+function load(key: string): CalculatorForm | null {
+  const saved = read(key)
+  return saved === null ? null : parseForm(saved)
+}
 
-function save(key: string, form: CalculatorForm): void {
+function save(key: string, form: CalculatorForm, swatchFor?: SwatchBasis): void {
   try {
-    localStorage.setItem(key, serializeForm(form))
+    localStorage.setItem(key, serializeForm(form, swatchFor))
   } catch {
     // Storage may be blocked or full. The calculator still works, but only until the page is closed.
   }
@@ -69,12 +84,14 @@ function save(key: string, form: CalculatorForm): void {
 
 /** The last inputs of the calculator that belongs to no project. */
 export const loadForm = (): CalculatorForm => load(STORAGE_KEY) ?? EMPTY_FORM
-export const saveForm = (form: CalculatorForm): void => save(STORAGE_KEY, form)
+export const loadFormBasis = (): SwatchBasis => parseBasis(read(STORAGE_KEY))
+export const saveForm = (form: CalculatorForm, swatchFor?: SwatchBasis): void => save(STORAGE_KEY, form, swatchFor)
 
 /** Changes to a saved calculation that are not saved yet, so that closing the app does not lose them. */
 const draftKey = (calculationId: string) => `${STORAGE_KEY}.draft.${calculationId}`
 export const loadDraft = (calculationId: string): CalculatorForm | null => load(draftKey(calculationId))
-export const saveDraft = (calculationId: string, form: CalculatorForm): void => save(draftKey(calculationId), form)
+export const loadDraftBasis = (calculationId: string): SwatchBasis => parseBasis(read(draftKey(calculationId)))
+export const saveDraft = (calculationId: string, form: CalculatorForm, swatchFor?: SwatchBasis): void => save(draftKey(calculationId), form, swatchFor)
 
 export function removeDrafts(calculationIds: string[]): void {
   try {

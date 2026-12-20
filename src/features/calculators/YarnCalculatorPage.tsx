@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { goTo, paths } from '../../app/router'
 import type { CalculatorForm } from '../../domain/calc/form'
 import { useI18n } from '../../i18n'
-import { loadForm, saveForm } from '../../platform/calculatorForms'
+import { loadForm, loadFormBasis, saveForm } from '../../platform/calculatorForms'
 import { Calculator } from './Calculator'
 import { SaveDialog } from './SaveDialog'
 
@@ -11,13 +11,16 @@ export function YarnCalculatorPage({ projectId }: { projectId?: string }) {
   const { t } = useI18n()
   const [form, setForm] = useState<CalculatorForm>(loadForm)
   const [saving, setSaving] = useState(false)
-  useEffect(() => saveForm(form), [form])
+  const [basis, setBasis] = useState(loadFormBasis)
+  useEffect(() => saveForm(form, basis), [form, basis])
 
   return (
     <>
       <Calculator
         form={form}
         setForm={setForm}
+        basis={basis}
+        setBasis={setBasis}
         clearable
         header={
           <div className="bar">

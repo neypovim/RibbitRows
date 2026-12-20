@@ -105,6 +105,30 @@ export const restorePieces = (form: CalculatorForm, cleared: PieceForm[]): Calcu
   ...form, pieces: [...cleared, ...form.pieces].slice(0, MAX_PIECES),
 })
 
+/** The yarn and gauge that a swatch was entered for. */
+export type SwatchBasis = Pick<CalculatorForm, 'yarn' | 'gauge' | 'ribGauge'>
+export const swatchBasis = ({ yarn, gauge, ribGauge }: SwatchBasis): SwatchBasis => ({ yarn, gauge, ribGauge })
+
+/** Numbers that were still missing when the swatch was entered belong to it too, once they are typed. */
+export function settleBasis(basis: SwatchBasis, form: SwatchBasis): SwatchBasis {
+  const settle = <T extends Record<string, string>>(old: T, now: T): T =>
+    Object.fromEntries(Object.entries(old).map(([key, value]) => [key, positive(value) === null && positive(now[key]!) !== null ? now[key] : value])) as T
+  const next = { yarn: settle(basis.yarn, form.yarn), gauge: settle(basis.gauge, form.gauge), ribGauge: settle(basis.ribGauge, form.ribGauge) }
+  // The same object if nothing is new, so that nothing is drawn again.
+  return JSON.stringify(next) === JSON.stringify(swatchBasis(basis)) ? basis : next
+}
+
+/** Whether the yarn or gauge has changed since the swatch was entered, so that it may be from another yarn. Only a hint. */
+export function swatchOutdated(form: CalculatorForm, basis: SwatchBasis): boolean {
+  if (![form.swatch.width, form.swatch.height, form.swatch.grams].every(positive)) return false
+  const differs = <T extends Record<string, string>>(old: T, now: T) =>
+    Object.keys(old).some((key) => {
+      const [before, after] = [positive(old[key]!), positive(now[key]!)]
+      return before !== null && after !== null && before !== after
+    })
+  return differs(basis.yarn, form.yarn) || differs(basis.gauge, form.gauge) || differs(basis.ribGauge, form.ribGauge)
+}
+
 function readGauge({ stitches, rows }: { stitches: string; rows: string }) {
   const gauge = { stitches: positive(stitches), rows: positive(rows) }
   return gauge.stitches && gauge.rows ? { stitches: gauge.stitches, rows: gauge.rows } : null

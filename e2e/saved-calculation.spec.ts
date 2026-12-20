@@ -91,6 +91,26 @@ test('saves to a new project, edits, and saves a copy to another project', async
   await expect(page.getByLabel('Safety margin, %')).toHaveValue('10')
 })
 
+test('asks about the swatch of a saved calculation too, and forgets it with the changes', async ({ page }) => {
+  await importDemo(page)
+  await openSaved(page, 'Body yarn')
+  const saved = await readCalculations(page)
+  const hint = page.locator('.swatch-note')
+  await fill(page, { 'Swatch width, cm': '15', 'Swatch height, cm': '15', 'Swatch weight, g': '12' })
+  await expect(hint).toHaveCount(0)
+  await fill(page, { 'Meters per skein': '777' })
+  await expect(hint).toHaveCount(1)
+  await page.reload()
+  await expect(hint).toHaveCount(1)
+  await hint.getByRole('button', { name: 'The swatch is right' }).tap()
+  await expect(hint).toHaveCount(0)
+  page.once('dialog', (d) => void d.accept())
+  await page.locator('.calculator-actions').getByRole('button', { name: 'Discard changes' }).tap()
+  await expect(page.getByLabel('Meters per skein')).not.toHaveValue('777')
+  await expect(hint).toHaveCount(0)
+  expect(await readCalculations(page)).toEqual(saved)
+})
+
 test('keeps unsaved changes until they are saved or discarded', async ({ page }, info) => {
   await importDemo(page)
   await resize(page, 360, 640)

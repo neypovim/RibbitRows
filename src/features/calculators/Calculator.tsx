@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n'
 import { useNotify } from '../../ui/Notice'
 import './calculators.css'
 import { DecimalField, SelectField } from './fields'
-import { clearPieces, EMPTY_FORM, evaluate, MAX_PIECES, restorePieces, type CalculatorForm, type Evaluation, type PieceForm } from '../../domain/calc/form'
+import { clearPieces, EMPTY_FORM, evaluate, MAX_PIECES, restorePieces, settleBasis, swatchBasis, swatchOutdated, type CalculatorForm, type Evaluation, type PieceForm, type SwatchBasis } from '../../domain/calc/form'
 import { MissingList, PartialNote } from './MissingList'
 import { PieceCard } from './PieceCard'
 import { TemplatePanel } from './TemplatePanel'
@@ -13,6 +13,9 @@ import { TemplatePanel } from './TemplatePanel'
 interface Props {
   form: CalculatorForm
   setForm: Dispatch<SetStateAction<CalculatorForm>>
+  /** What the swatch was entered for. Not part of the calculation. */
+  basis: SwatchBasis
+  setBasis: Dispatch<SetStateAction<SwatchBasis>>
   /** Above the form: where this is, and what there is to know about it. */
   header: ReactNode
   /** Below the totals. */
@@ -22,7 +25,7 @@ interface Props {
 }
 
 /** The form and its results. Where the inputs come from and go to is up to the page. */
-export function Calculator({ form, setForm, header, actions, clearable = false }: Props) {
+export function Calculator({ form, setForm, basis, setBasis, header, actions, clearable = false }: Props) {
   const { t, language } = useI18n()
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const results = useRef<HTMLElement>(null)
@@ -35,9 +38,13 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
   useEffect(() => () => dismiss.current(), [])
   const evaluation = evaluate(form)
   const { result, partial, swatchUsed, ribUsed } = evaluation
+  const outdated = swatchOutdated(form, basis)
+  const confirmSwatch = () => setBasis(swatchBasis(form))
 
-  const set = <K extends 'yarn' | 'gauge' | 'ribGauge' | 'swatch'>(section: K, changes: Partial<CalculatorForm[K]>) =>
+  const set = <K extends 'yarn' | 'gauge' | 'ribGauge' | 'swatch'>(section: K, changes: Partial<CalculatorForm[K]>) => {
     setForm((f) => ({ ...f, [section]: { ...f[section], ...changes } }))
+    if (section === 'swatch') confirmSwatch()
+  }
   const setPieces = (change: (pieces: PieceForm[]) => PieceForm[]) => setForm((f) => ({ ...f, pieces: change(f.pieces).slice(0, MAX_PIECES) }))
   const toggle = (id: string, open: boolean) =>
     setOpened((ids) => {
@@ -78,7 +85,7 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
     <main className="page calculator">
       <header className="calculator-head">{header}</header>
 
-      <div className="calculator-form">
+      <div className="calculator-form" onBlur={() => setBasis((b) => settleBasis(b, form))}>
         <section className="card">
           <h2>{t('yarnOnLabel')}</h2>
           <div className="fields">
@@ -160,21 +167,28 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
 
       <section ref={results} className="card results" aria-labelledby="results-title">
         <h2 id="results-title">{t('resultTitle')}</h2>
-        <Results form={form} evaluation={evaluation} />
+        <Results form={form} evaluation={evaluation} onConfirmSwatch={outdated ? confirmSwatch : null} />
         <div className="calculator-actions">{actions}</div>
       </section>
 
       {result && (
         <button type="button" className="result-bar" onClick={() => results.current?.scrollIntoView({ block: 'start' })}>
           <strong>{t('skeins', { n: result.enough.skeins.toLocaleString(language) })}</strong>
-          <span>{t(partial ? 'partialTotal' : swatchUsed ? 'fromSwatch' : 'roughEstimate')}</span>
+          <span>{t(partial ? 'partialTotal' : outdated ? 'checkSwatch' : swatchUsed ? 'fromSwatch' : 'roughEstimate')}</span>
         </button>
       )}
     </main>
   )
 }
 
-function Results({ form, evaluation }: { form: CalculatorForm; evaluation: Evaluation }) {
+interface ResultsProps {
+  form: CalculatorForm
+  evaluation: Evaluation
+  /** If the swatch may be from another yarn. */
+  onConfirmSwatch: (() => void) | null
+}
+
+function Results({ form, evaluation, onConfirmSwatch }: ResultsProps) {
   const { t } = useI18n()
   const { result, partial, swatchUsed } = evaluation
   const common = { margin: form.margin, partial }
@@ -191,6 +205,12 @@ function Results({ form, evaluation }: { form: CalculatorForm; evaluation: Evalu
         <div role="status" className="partial-note">
           <PartialNote form={form} evaluation={evaluation} />
           <MissingList form={form} evaluation={evaluation} />
+        </div>
+      )}
+      {onConfirmSwatch && (
+        <div className="note swatch-note">
+          <p role="status"><strong>{t('swatchOutdated')}</strong> {t('swatchOutdatedHint')}</p>
+          <button type="button" onClick={onConfirmSwatch}>{t('confirmSwatch')}</button>
         </div>
       )}
       {swatchUsed ? (

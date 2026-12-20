@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clearPieces, EMPTY_FORM, evaluate, hasFactor, isWrong, MAX_PIECES, restorePieces, sameInputs, type CalculatorForm, type PieceField, type PieceForm } from './form'
+import { clearPieces, EMPTY_FORM, evaluate, hasFactor, isWrong, MAX_PIECES, restorePieces, sameInputs, settleBasis, swatchBasis, swatchOutdated, type CalculatorForm, type PieceField, type PieceForm } from './form'
 
 const piece = (changes: Partial<PieceForm> = {}): PieceForm => ({
   id: 'p', name: 'Back', kind: 'rectangle', width: '50', top: '', height: '60', quantity: '1', pattern: 'plain', factor: '1', ...changes,
@@ -106,6 +106,39 @@ describe('the calculator form', () => {
   it('notices a swatch that cannot be right', () => {
     expect(evaluate(form({ swatch })).oddSwatch).toBe(false)
     expect(evaluate(form({ swatch: { ...swatch, grams: '120' } })).oddSwatch).toBe(true)
+  })
+})
+
+describe('a swatch from another yarn', () => {
+  const before = form({ swatch })
+  const basis = swatchBasis(before)
+
+  it('is suspected when a number of the yarn or a gauge changes', () => {
+    expect(swatchOutdated(before, basis)).toBe(false)
+    expect(swatchOutdated({ ...before, yarn: { grams: '50', meters: '200' } }, basis)).toBe(true)
+    expect(swatchOutdated({ ...before, gauge: { stitches: '24', rows: '28' } }, basis)).toBe(true)
+    const rib = { ...before, ribGauge: { stitches: '24', rows: '30' } }
+    expect(swatchOutdated({ ...rib, ribGauge: { stitches: '26', rows: '30' } }, swatchBasis(rib))).toBe(true)
+  })
+  it('is not suspected without a complete swatch, for other changes, or for the same number', () => {
+    const yarn = { grams: '100', meters: '200' }
+    expect(swatchOutdated(form({ yarn }), basis)).toBe(false)
+    expect(swatchOutdated(form({ yarn, swatch: { ...swatch, grams: '' } }), basis)).toBe(false)
+    expect(swatchOutdated({ ...before, margin: '20', pieces: [] }, basis)).toBe(false)
+    expect(swatchOutdated({ ...before, gauge: { stitches: '20,0', rows: '28' } }, basis)).toBe(false)
+    expect(swatchOutdated({ ...before, gauge: { stitches: '', rows: '28' } }, basis)).toBe(false)
+  })
+  it('takes numbers that were typed after the swatch as its own, but no changed ones', () => {
+    const early = swatchBasis(form({ swatch, yarn: { grams: '50', meters: '' } }))
+    const settled = settleBasis(early, before)
+    expect(settled).toEqual(basis)
+    expect(settleBasis(settled, { ...before, yarn: { grams: '100', meters: '200' } })).toBe(settled)
+  })
+  it('does not change the calculation', () => {
+    const changed = { ...before, yarn: { grams: '50', meters: '200' } }
+    expect(swatchOutdated(changed, basis)).toBe(true)
+    // The weight of a stitch comes from the swatch, so the grams are the same.
+    expect(evaluate(changed).result!.minimum.grams).toBeCloseTo(160, 6)
   })
 })
 

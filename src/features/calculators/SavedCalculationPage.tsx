@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react'
 import { goTo, paths } from '../../app/router'
 import { db } from '../../db/db'
 import { updateCalculation } from '../../db/repository'
-import { sameInputs } from '../../domain/calc/form'
+import { sameInputs, swatchBasis } from '../../domain/calc/form'
 import { formulaAge } from '../../domain/calc/yarn'
 import type { Project, SavedCalculation } from '../../domain/types'
 import { useI18n } from '../../i18n'
-import { loadDraft, removeDrafts, saveDraft } from '../../platform/calculatorForms'
+import { loadDraft, loadDraftBasis, removeDrafts, saveDraft } from '../../platform/calculatorForms'
 import { useNotify } from '../../ui/Notice'
 import { Calculator } from './Calculator'
 import { FormulaNote } from './FormulaNote'
@@ -31,6 +31,7 @@ function Editor({ calculation, project }: { calculation: SavedCalculation; proje
   const { id, inputs, formulaVersion } = calculation
   const [draft] = useState(() => loadDraft(id))
   const [form, setForm] = useState(draft ?? inputs)
+  const [basis, setBasis] = useState(() => (draft ? loadDraftBasis(id) : swatchBasis(inputs)))
   const [restored, setRestored] = useState(draft !== null)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -41,14 +42,17 @@ function Editor({ calculation, project }: { calculation: SavedCalculation; proje
   const [known, setKnown] = useState(inputs)
   if (!sameInputs(known, inputs)) {
     setKnown(inputs)
-    if (sameInputs(form, known)) setForm(inputs)
+    if (sameInputs(form, known)) {
+      setForm(inputs)
+      setBasis(swatchBasis(inputs))
+    }
   }
 
   // Only when something is typed: the draft must not come back after it was removed together with the calculation.
   useEffect(() => {
-    if (changed) saveDraft(id, form)
+    if (changed) saveDraft(id, form, basis)
     else removeDrafts([id])
-  }, [form])
+  }, [form, basis])
 
   const save = async () => {
     setBusy(true)
@@ -65,6 +69,7 @@ function Editor({ calculation, project }: { calculation: SavedCalculation; proje
   const discard = () => {
     if (!confirm(t('confirmDiscard'))) return
     setForm(inputs)
+    setBasis(swatchBasis(inputs))
     setRestored(false)
   }
   const discardButton = <button type="button" className="danger" disabled={busy} onClick={discard}>{t('discardChanges')}</button>
@@ -74,6 +79,8 @@ function Editor({ calculation, project }: { calculation: SavedCalculation; proje
       <Calculator
         form={form}
         setForm={setForm}
+        basis={basis}
+        setBasis={setBasis}
         header={
           <>
             <div className="bar">

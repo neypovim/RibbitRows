@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { stubStorage } from '../../test-support/storage'
-import { EMPTY_FORM, type CalculatorForm } from '../domain/calc/form'
-import { loadDraft, loadForm, parseForm, removeDrafts, saveDraft, saveForm, serializeForm } from './calculatorForms'
+import { EMPTY_FORM, swatchBasis, type CalculatorForm } from '../domain/calc/form'
+import { loadDraft, loadDraftBasis, loadForm, loadFormBasis, parseBasis, parseForm, removeDrafts, saveDraft, saveForm, serializeForm } from './calculatorForms'
 
 const form: CalculatorForm = {
   yarn: { grams: '50', meters: '100' },
@@ -38,6 +38,18 @@ it('keeps drafts apart from each other and from the calculator without a project
   expect([loadForm().margin, loadDraft('a')?.margin, loadDraft('b')?.margin]).toEqual(['15', '1', '2'])
   removeDrafts(['a', 'unknown'])
   expect([loadForm().margin, loadDraft('a'), loadDraft('b')?.margin]).toEqual(['15', null, '2'])
+})
+
+it('remembers what the swatch was entered for, apart from the inputs', () => {
+  stubStorage()
+  const basis = { ...swatchBasis(form), yarn: { grams: '100', meters: '400' } }
+  saveForm(form, basis)
+  saveDraft('a', form, basis)
+  expect([loadForm(), loadDraft('a')]).toEqual([form, form])
+  expect([loadFormBasis(), loadDraftBasis('a')]).toEqual([basis, basis])
+  // As saved by an earlier version of the app, or damaged.
+  expect(parseBasis(serializeForm(form))).toEqual(swatchBasis(form))
+  for (const saved of [null, '{']) expect(parseBasis(saved)).toEqual(swatchBasis(EMPTY_FORM))
 })
 
 it('works without storage', () => {

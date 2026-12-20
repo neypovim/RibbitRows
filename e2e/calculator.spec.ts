@@ -219,6 +219,54 @@ test('clears the pieces for a new calculation, with a way back', async ({ page }
   expect(await readCalculations(page)).toEqual(saved)
 })
 
+test('asks whether the swatch still fits after the yarn has changed', async ({ page }, info) => {
+  await resize(page, 360, 640)
+  await page.goto('')
+  await page.getByLabel('Language').selectOption('uk')
+  await page.goto('#/calculators/yarn')
+  const hint = page.locator('.swatch-note')
+  const result = total(page, 'За вашим зразком')
+  const bar = page.locator('.result-bar')
+  // The swatch before the yarn: the first numbers are no change.
+  await fill(page, { 'Ширина зразка, см': '15', 'Висота зразка, см': '15', 'Вага зразка, г': '12' })
+  await fill(page, { 'Грамів у мотку': '50', 'Метрів у мотку': '100', 'Петель на 10 см': '20', 'Рядів на 10 см': '28' })
+  await page.getByRole('button', { name: 'Шарф' }).tap()
+  await fill(page, { 'Ширина, см': '50', 'Довжина, см': '60' })
+  await expect(result).toContainText('320 м, 160 г')
+  await expect(hint).toHaveCount(0)
+
+  // Another yarn. The total is still there, and the hint is too after a break.
+  await fill(page, { 'Метрів у мотку': '200' })
+  await expect(hint).toContainText('Зразок міг бути вʼязаний з іншої пряжі.')
+  await expect(result).toContainText('640 м, 160 г')
+  await expect(bar).toContainText('Перевірте зразок')
+  await page.reload()
+  await expect(hint).toHaveCount(1)
+  await checkLayout(page)
+  await hint.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('swatch-hint.png') })
+
+  // Confirmed, also for the next time.
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  await hint.getByRole('button', { name: 'Зразок підходить' }).tap()
+  await expect(hint).toHaveCount(0)
+  await expect(result).toContainText('640 м, 160 г')
+  await expect(bar).toContainText('За вашим зразком')
+  await page.reload()
+  await expect(result).toBeVisible()
+  await expect(hint).toHaveCount(0)
+
+  // Another gauge, and back again. Then a new swatch.
+  await fill(page, { 'Петель на 10 см': '22' })
+  await expect(hint).toHaveCount(1)
+  await fill(page, { 'Петель на 10 см': '20' })
+  await expect(hint).toHaveCount(0)
+  await fill(page, { 'Петель на 10 см': '22' })
+  await expect(hint).toHaveCount(1)
+  await fill(page, { 'Вага зразка, г': '13' })
+  await expect(hint).toHaveCount(0)
+})
+
 test('works when storage is blocked', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
