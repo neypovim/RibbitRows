@@ -381,6 +381,7 @@ export const uk: Messages = {
   lastChanged: 'Остання зміна: {date}',
   rowsDone: 'Завершено рядів: {done}',
   calculationCount: 'Розрахунків пряжі: {n}',
+  markCount: 'Міток: {n}',
   keepMine: 'Залишити мою',
   takeImported: 'Взяти імпортовану',
   takeImportedHint: '«Взяти імпортовану» замінить версію на пристрої. Це не можна скасувати.',

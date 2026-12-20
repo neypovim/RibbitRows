@@ -43,3 +43,22 @@ test('imports backups with and without yarn calculations, and compares them in a
   expect(exported.calculations).toEqual(calculations)
   expect(errors).toEqual([])
 })
+
+test('shows how many marks an import would replace', async ({ page }, info) => {
+  await resize(page, 360, 640)
+  await page.goto('')
+  await page.getByLabel('Language').selectOption('uk')
+  const input = page.locator('input[type=file]')
+  const marks = [{ id: 'a', text: 'Почати зменшення', row: 1 }, { id: 'b', text: 'Прибавка', every: 2, from: 1 }]
+  const [chart, ...others] = v2.charts
+  await input.setInputFiles(file({ ...v2, schemaVersion: 4, calculations: [], charts: [{ ...chart, marks }, ...others] }))
+  await expect(page.getByText(`Імпортовано «${v2.project.name}».`)).toBeVisible()
+
+  // A newer backup without marks.
+  await input.setInputFiles(file({ ...v2, project: { ...v2.project, updatedAt: v2.project.updatedAt + 1 } }))
+  const versions = page.getByRole('dialog').locator('.version')
+  await expect(versions.nth(0)).toContainText('Міток: 2')
+  await expect(versions.nth(1)).toContainText('Міток: 0')
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('marks.png') })
+})

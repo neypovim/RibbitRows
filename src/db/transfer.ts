@@ -1,6 +1,6 @@
 import { copyBundle } from '../domain/transfer/copy'
 import { parseProject, serializeProject, type ProjectBundle } from '../domain/transfer/format'
-import type { Progress, Project } from '../domain/types'
+import type { Chart, Progress, Project } from '../domain/types'
 import { db } from './db'
 import { addBundle, readBundle, replaceBundle } from './repository'
 
@@ -16,6 +16,8 @@ export interface ImportConflict {
   localRows: number
   importedRows: number
   localCalculations: number
+  localMarks: number
+  importedMarks: number
   bundle: ProjectBundle
   exportedAt: number
 }
@@ -25,6 +27,8 @@ export type ImportResult =
   | { status: 'conflict'; conflict: ImportConflict }
 
 const countRows = (progress: Progress[]) => progress.reduce((sum, p) => sum + p.completedRows.length, 0)
+
+const countMarks = (charts: Chart[]) => charts.reduce((sum, c) => sum + (c.marks?.length ?? 0), 0)
 
 /** Adds a new project. If it is already here in another version, changes nothing and reports the conflict. */
 export async function importProject(file: Blob): Promise<ImportResult> {
@@ -36,12 +40,21 @@ export async function importProject(file: Blob): Promise<ImportResult> {
   }
   if (local.updatedAt === bundle.project.updatedAt) return { status: 'same', project: local }
 
-  const chartIds = await db.charts.where('projectId').equals(local.id).primaryKeys()
-  const localProgress = await db.progress.where('chartId').anyOf(chartIds).toArray()
+  const localCharts = await db.charts.where('projectId').equals(local.id).toArray()
+  const localProgress = await db.progress.where('chartId').anyOf(localCharts.map((c) => c.id)).toArray()
   const localCalculations = await db.calculations.where('projectId').equals(local.id).count()
   return {
     status: 'conflict',
-    conflict: { local, localRows: countRows(localProgress), importedRows: countRows(bundle.progress), localCalculations, bundle, exportedAt },
+    conflict: {
+      local,
+      localRows: countRows(localProgress),
+      importedRows: countRows(bundle.progress),
+      localCalculations,
+      localMarks: countMarks(localCharts),
+      importedMarks: countMarks(bundle.charts),
+      bundle,
+      exportedAt,
+    },
   }
 }
 

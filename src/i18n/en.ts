@@ -379,6 +379,7 @@ export const en = {
   lastChanged: 'Last changed: {date}',
   rowsDone: 'Completed rows: {done}',
   calculationCount: 'Yarn calculations: {n}',
+  markCount: 'Marks: {n}',
   keepMine: 'Keep mine',
   takeImported: 'Take imported',
   takeImportedHint: '“Take imported” replaces the version on this device. This cannot be undone.',

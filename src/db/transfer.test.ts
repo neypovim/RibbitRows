@@ -158,6 +158,21 @@ describe('import conflicts', () => {
     expect([again.conflict.localCalculations, again.conflict.bundle.calculations.length]).toEqual([3, 1])
   })
 
+  it('counts the marks of all charts in both versions', async () => {
+    const { project, first } = await sampleProject()
+    const other = (await db.charts.where('projectId').equals(project.id).toArray()).find((c) => c.id !== first)!
+    const add = (chartId: string, id: string) => changeMarks(chartId, (marks) => [...marks, { id, text: 'Decrease', row: 1 }])
+    await changeMarks(first, () => [])
+    await changeMarks(other.id, () => [])
+    await add(first, 'a')
+    const { file } = await exportProject(project.id)
+    await add(first, 'b')
+    await add(other.id, 'c')
+    const result = await importProject(file)
+    if (result.status !== 'conflict') throw new Error('Expected a conflict')
+    expect([result.conflict.localMarks, result.conflict.importedMarks]).toEqual([3, 1])
+  })
+
   it('takes the imported version exactly', async () => {
     const { project, exported, exportedAt, conflict } = await conflicting()
     expect((await takeImported(conflict)).sort()).toEqual(exported.charts.map((c) => c.id).sort())
