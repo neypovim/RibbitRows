@@ -1,180 +1,42 @@
-import { useEffect, useRef, useState } from 'react'
-import { paths } from '../../app/router'
-import type { PieceDraft } from '../../domain/calc/templates'
-import { FACTORS, PATTERNS, type Purchase } from '../../domain/calc/yarn'
+import { useEffect, useState } from 'react'
+import { goTo, paths } from '../../app/router'
+import type { CalculatorForm } from '../../domain/calc/form'
 import { useI18n } from '../../i18n'
-import './calculators.css'
-import { DecimalField, SelectField } from './fields'
-import { EMPTY_FORM, evaluate, MAX_PIECES, type CalculatorForm, type Evaluation, type PieceForm } from '../../domain/calc/form'
-import { PieceCard } from './PieceCard'
 import { loadForm, saveForm } from '../../platform/calculatorForms'
-import { TemplatePanel } from './TemplatePanel'
+import { Calculator } from './Calculator'
+import { SaveDialog } from './SaveDialog'
 
-export function YarnCalculatorPage() {
-  const { t, language } = useI18n()
-  const [form, setForm] = useState<CalculatorForm>(loadForm)
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
-  const results = useRef<HTMLElement>(null)
-  const evaluation = evaluate(form)
-  useEffect(() => saveForm(form), [form])
-  const { result, swatchUsed, ribUsed } = evaluation
-
-  const set = <K extends 'yarn' | 'gauge' | 'ribGauge' | 'swatch'>(section: K, changes: Partial<CalculatorForm[K]>) =>
-    setForm((f) => ({ ...f, [section]: { ...f[section], ...changes } }))
-  const setPieces = (change: (pieces: PieceForm[]) => PieceForm[]) => setForm((f) => ({ ...f, pieces: change(f.pieces).slice(0, MAX_PIECES) }))
-  const toggle = (id: string, open: boolean) =>
-    setOpened((ids) => {
-      if (ids.has(id) === open) return ids
-      const next = new Set(ids)
-      if (open) next.add(id)
-      else next.delete(id)
-      return next
-    })
-  const typed = (n: number | null) => (n === null ? '' : n.toLocaleString(language, { useGrouping: false, maximumFractionDigits: 2 }))
-
-  const addDrafts = (drafts: PieceDraft[]) => {
-    const pieces = drafts.map((d): PieceForm => ({
-      id: crypto.randomUUID(), name: t(`piece_${d.name}`), kind: d.kind, pattern: d.pattern,
-      width: typed(d.width), top: typed(d.top), height: typed(d.height), quantity: String(d.quantity), factor: typed(FACTORS[d.pattern]),
-    }))
-    setPieces((all) => [...all, ...pieces])
-    if (pieces.length === 1) toggle(pieces[0]!.id, true)
-  }
-  const addEmpty = () => {
-    const id = crypto.randomUUID()
-    setPieces((all) => [...all, { id, name: '', kind: 'rectangle', width: '', top: '', height: '', quantity: '1', pattern: 'plain', factor: typed(1) }])
-    toggle(id, true)
-  }
-  const copy = (piece: PieceForm) => {
-    const id = crypto.randomUUID()
-    setPieces((all) => all.flatMap((p) => (p.id === piece.id ? [p, { ...p, id }] : [p])))
-    toggle(id, true)
-  }
-
-  return (
-    <main className="page calculator">
-      <div className="bar">
-        <a className="button" href={paths.calculators}>{t('back')}</a>
-        <h1>{t('yarnCalculator')}</h1>
-      </div>
-
-      <div className="calculator-form">
-        <section className="card">
-          <h2>{t('yarnOnLabel')}</h2>
-          <div className="fields">
-            <DecimalField label={t('gramsPerSkein')} value={form.yarn.grams} onChange={(grams) => set('yarn', { grams })} />
-            <DecimalField label={t('metersPerSkein')} value={form.yarn.meters} onChange={(meters) => set('yarn', { meters })} />
-          </div>
-        </section>
-
-        <section className="card">
-          <h2>{t('gaugeTitle')}</h2>
-          <div className="fields">
-            <DecimalField label={t('gauge_stitches')} value={form.gauge.stitches} onChange={(stitches) => set('gauge', { stitches })} />
-            <DecimalField label={t('gauge_rows')} value={form.gauge.rows} onChange={(rows) => set('gauge', { rows })} />
-          </div>
-          {ribUsed && (
-            <>
-              <p className="muted">{t('ribGaugeHint')}</p>
-              <div className="fields">
-                <DecimalField label={t('ribStitches')} value={form.ribGauge.stitches} onChange={(stitches) => set('ribGauge', { stitches })} />
-                <DecimalField label={t('ribRows')} value={form.ribGauge.rows} onChange={(rows) => set('ribGauge', { rows })} />
-              </div>
-            </>
-          )}
-        </section>
-
-        <section className="card">
-          <h2>{t('swatchTitle')}</h2>
-          <p className="muted">{t('swatchHint')}</p>
-          <div className="fields">
-            <DecimalField label={t('swatchWidth')} value={form.swatch.width} onChange={(width) => set('swatch', { width })} />
-            <DecimalField label={t('swatchHeight')} value={form.swatch.height} onChange={(height) => set('swatch', { height })} />
-            <DecimalField label={t('swatchGrams')} value={form.swatch.grams} onChange={(grams) => set('swatch', { grams })} />
-            <SelectField label={t('swatchPattern')} value={form.swatch.pattern} onChange={(pattern) => set('swatch', { pattern })} options={PATTERNS.map((p) => ({ value: p, label: t(`pattern_${p}`) }))} />
-          </div>
-          {evaluation.oddSwatch && <p className="error" role="alert">{t('oddSwatch')}</p>}
-        </section>
-
-        <section className="card">
-          <h2>{t('piecesTitle')}</h2>
-          <p className="muted">{t('templatesHint')}</p>
-          <TemplatePanel onAdd={addDrafts} />
-          {form.pieces.map((piece, i) => (
-            <PieceCard
-              key={piece.id}
-              piece={piece}
-              evaluated={evaluation.pieces[i]!}
-              swatch={swatchUsed ? form.swatch.pattern : null}
-              open={opened.has(piece.id)}
-              onToggle={(open) => toggle(piece.id, open)}
-              onChange={(changes) => setPieces((all) => all.map((p) => (p.id === piece.id ? { ...p, ...changes } : p)))}
-              onCopy={() => copy(piece)}
-              onDelete={() => setPieces((all) => all.filter((p) => p.id !== piece.id))}
-            />
-          ))}
-          <button type="button" disabled={form.pieces.length >= MAX_PIECES} onClick={addEmpty}>{t('addPiece')}</button>
-        </section>
-
-        <section className="card">
-          <DecimalField label={t('margin')} value={form.margin} wrong={evaluation.missing.includes('margin')} onChange={(margin) => setForm((f) => ({ ...f, margin }))} />
-        </section>
-
-        <button
-          type="button"
-          className="danger"
-          onClick={() => {
-            if (confirm(t('confirmClear'))) setForm(EMPTY_FORM)
-          }}
-        >
-          {t('clearCalculator')}
-        </button>
-      </div>
-
-      <section ref={results} className="card results" aria-labelledby="results-title">
-        <h2 id="results-title">{t('resultTitle')}</h2>
-        <Results evaluation={evaluation} margin={form.margin} />
-      </section>
-
-      {result && (
-        <button type="button" className="result-bar" onClick={() => results.current?.scrollIntoView({ block: 'start' })}>
-          <strong>{t('skeins', { n: result.enough.skeins.toLocaleString(language) })}</strong>
-          <span>{t(swatchUsed ? 'fromSwatch' : 'roughEstimate')}</span>
-        </button>
-      )}
-    </main>
-  )
-}
-
-function Results({ evaluation: { result, missing, swatchUsed }, margin }: { evaluation: Evaluation; margin: string }) {
+/** Belongs to no project, and remembers its last inputs. If it was opened from a project, it suggests saving there. */
+export function YarnCalculatorPage({ projectId }: { projectId?: string }) {
   const { t } = useI18n()
-  if (!result) return <p role="status">{t('stillMissing', { what: missing.map((s) => t(`missing_${s}`)).join(', ') })}</p>
+  const [form, setForm] = useState<CalculatorForm>(loadForm)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => saveForm(form), [form])
+
   return (
     <>
-      {swatchUsed ? (
-        <Total title={t('fromSwatch')} amount={result.minimum} margin={margin} />
-      ) : (
-        <>
-          <p><strong className="rough">{t('roughEstimate')}</strong></p>
-          <p className="muted">{t('roughHint')}</p>
-          <Total title={t('minimumTitle')} amount={result.minimum} margin={margin} />
-          <Total title={t('enoughTitle')} amount={result.enough} margin={margin} strong />
-        </>
+      <Calculator
+        form={form}
+        setForm={setForm}
+        clearable
+        header={
+          <div className="bar">
+            <a className="button" href={projectId ? paths.project(projectId) : paths.calculators}>{t('back')}</a>
+            <h1>{t('yarnCalculator')}</h1>
+          </div>
+        }
+        actions={<button type="button" className="primary" onClick={() => setSaving(true)}>{t('saveToProject')}</button>}
+      />
+      {saving && (
+        <SaveDialog
+          title={t('saveToProject')}
+          inputs={form}
+          initialName={t('defaultCalculationName')}
+          projectId={projectId}
+          onClose={() => setSaving(false)}
+          onSaved={(id) => goTo(paths.calculation(id))}
+        />
       )}
-      <p>{t('dyeLot')}</p>
     </>
-  )
-}
-
-function Total({ title, amount, margin, strong = false }: { title: string; amount: Purchase; margin: string; strong?: boolean }) {
-  const { t, language } = useI18n()
-  const whole = (n: number) => Math.round(n).toLocaleString(language)
-  return (
-    <div className={`total${strong ? ' strong' : ''}`} role="group" aria-label={title}>
-      <p>{title}</p>
-      <p className="total-skeins">{t('skeins', { n: whole(amount.skeins) })}</p>
-      <p>{t('totalYarn', { meters: whole(amount.meters), grams: whole(amount.grams) })}</p>
-      <p className="muted">{t('totalMargin', { margin, left: whole(amount.leftover) })}</p>
-    </div>
   )
 }

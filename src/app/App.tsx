@@ -1,4 +1,5 @@
 import { CalculatorsPage } from '../features/calculators/CalculatorsPage'
+import { SavedCalculationPage } from '../features/calculators/SavedCalculationPage'
 import { YarnCalculatorPage } from '../features/calculators/YarnCalculatorPage'
 import { CellEditorPage } from '../features/cell-editor/CellEditorPage'
 import { CreateChartPage } from '../features/create-chart/CreateChartPage'
@@ -15,9 +16,11 @@ function Page() {
   const [section, id, page] = useRoute()
   // Keys reset page state when only the id changes.
   if (section === 'calculators') return id === 'yarn' ? <YarnCalculatorPage /> : <CalculatorsPage />
+  if (section === 'calculation' && id) return <SavedCalculationPage key={id} id={id} />
   if (section === 'from-picture') return <CreateChartPage key="new" />
   if (section === 'project' && id) {
     if (page === 'from-picture') return <CreateChartPage key={id} projectId={id} />
+    if (page === 'yarn') return <YarnCalculatorPage key={id} projectId={id} />
     return page === 'new-chart' ? <NewChartPage key={id} projectId={id} /> : <ProjectPage key={id} projectId={id} />
   }
   if (section === 'chart' && id) {

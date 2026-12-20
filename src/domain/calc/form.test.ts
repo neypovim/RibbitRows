@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_FORM, evaluate, hasFactor, isWrong, type CalculatorForm, type PieceForm } from './form'
+import { EMPTY_FORM, evaluate, hasFactor, isWrong, sameInputs, type CalculatorForm, type PieceForm } from './form'
 
 const piece = (changes: Partial<PieceForm> = {}): PieceForm => ({
   id: 'p', name: 'Back', kind: 'rectangle', width: '50', top: '', height: '60', quantity: '1', pattern: 'plain', factor: '1', ...changes,
@@ -62,5 +62,19 @@ describe('the calculator form', () => {
   it('notices a swatch that cannot be right', () => {
     expect(evaluate(form({ swatch })).oddSwatch).toBe(false)
     expect(evaluate(form({ swatch: { ...swatch, grams: '120' } })).oddSwatch).toBe(true)
+  })
+})
+
+describe('comparing inputs', () => {
+  it('ignores the ids of the pieces and the order of the fields', () => {
+    const { id: _, ...rest } = piece()
+    expect(sameInputs(form(), form({ pieces: [{ ...rest, id: 'other' }] }))).toBe(true)
+  })
+  it('notices every other change', () => {
+    expect(sameInputs(form(), form({ margin: '15' }))).toBe(false)
+    expect(sameInputs(form(), form({ pieces: [piece({ width: '50,0' })] }))).toBe(false)
+    expect(sameInputs(form(), form({ pieces: [] }))).toBe(false)
+    expect(sameInputs(form(), form({ pieces: [piece(), piece()] }))).toBe(false)
+    expect(sameInputs(form(), form({ swatch }))).toBe(false)
   })
 })

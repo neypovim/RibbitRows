@@ -1,4 +1,9 @@
-.calculator { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* More specific than .page, whose styles may come later. */
+.page.calculator { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.calculator-head { display: grid; gap: 12px; min-width: 0; }
+.calculator-actions { display: grid; gap: 12px; }
+.note { display: grid; gap: 10px; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--yellow); }
+.save-form { display: grid; gap: 14px; min-width: 0; }
 .calculator-form { display: grid; gap: 20px; min-width: 0; }
 .calculator .card { align-content: start; min-width: 0; }
 .calculator [aria-invalid='true'] { border-color: var(--danger); }
@@ -35,8 +40,9 @@ html:has(.result-bar) { scroll-padding-bottom: calc(84px + env(safe-area-inset-b
 .result-bar strong { font-family: var(--font-display); font-size: 1.3rem; }
 
 @media (min-width: 900px) {
-  .calculator { max-width: 1080px; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); align-items: start; gap: 20px 24px; padding-bottom: 32px; }
-  .calculator > .bar { grid-column: 1 / -1; }
+  .page.calculator { max-width: 1080px; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); align-items: start; gap: 20px 24px; padding-bottom: 32px; }
+  .calculator > .calculator-head { grid-column: 1 / -1; }
   .results { position: sticky; top: 16px; }
   .result-bar { display: none; }
 }
+.project-name { overflow-wrap: anywhere; }

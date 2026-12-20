@@ -64,6 +64,17 @@ export const isWrong = (s: string): boolean => s.trim() !== '' && positive(s) ==
 export const hasFactor = (pattern: Pattern, swatch: Pattern | null): boolean =>
   (pattern === 'cables' || pattern === 'stranded') && pattern !== swatch
 
+/** Whether the same was typed. The ids of the pieces do not count, because they are only made for the page. */
+export function sameInputs(a: CalculatorForm, b: CalculatorForm): boolean {
+  const same = (x: unknown, y: unknown): boolean => {
+    if (typeof x !== 'object' || typeof y !== 'object' || x === null || y === null) return x === y
+    const [left, right] = [x, y].map((o) => Object.entries(o).filter(([key]) => key !== 'id'))
+    const other = new Map(right)
+    return left!.length === other.size && left!.every(([key, value]) => other.has(key) && same(value, other.get(key)))
+  }
+  return same(a, b)
+}
+
 function readGauge({ stitches, rows }: { stitches: string; rows: string }) {
   const gauge = { stitches: positive(stitches), rows: positive(rows) }
   return gauge.stitches && gauge.rows ? { stitches: gauge.stitches, rows: gauge.rows } : null
