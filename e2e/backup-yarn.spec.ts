@@ -55,10 +55,31 @@ test('shows how many marks an import would replace', async ({ page }, info) => {
   await expect(page.getByText(`Імпортовано «${v2.project.name}».`)).toBeVisible()
 
   // A newer backup without marks.
-  await input.setInputFiles(file({ ...v2, project: { ...v2.project, updatedAt: v2.project.updatedAt + 1 } }))
+  const newer = file({ ...v2, project: { ...v2.project, updatedAt: v2.project.updatedAt + 1 } })
+  await input.setInputFiles(newer)
   const versions = page.getByRole('dialog').locator('.version')
   await expect(versions.nth(0)).toContainText('Міток: 2')
   await expect(versions.nth(1)).toContainText('Міток: 0')
-  await checkLayout(page)
-  await page.screenshot({ path: info.outputPath('marks.png') })
+  const dialog = page.getByRole('dialog')
+  for (const [language, warning, labels] of [
+    ['uk', 'Це не можна скасувати.', ['Залишити мою', 'Залишити обидві', 'Взяти імпортовану']],
+    ['en', 'This cannot be undone.', ['Keep mine', 'Keep both', 'Take imported']],
+  ] as const) {
+    if (language === 'en') {
+      await page.keyboard.press('Escape')
+      await page.getByLabel('Мова').selectOption('en')
+      await input.setInputFiles(newer)
+      await expect(versions.nth(0)).toContainText('Marks: 2')
+    }
+    for (const [width, height] of [[360, 640], [320, 568]] as const) {
+      await resize(page, width, height)
+      await checkLayout(page)
+      await page.screenshot({ path: info.outputPath(`marks-${language}-${width}.png`) })
+      // All of it without scrolling.
+      expect(await dialog.evaluate((e) => e.scrollTop)).toBe(0)
+      await expect(dialog.getByText(warning)).toBeInViewport({ ratio: 1 })
+      for (const name of labels) await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+      expect(await dialog.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0)
+    }
+  }
 })
