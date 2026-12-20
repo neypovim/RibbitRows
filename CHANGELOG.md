@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- Create chart from picture: the preview scrolls with the page, so that it no longer covers the form on a phone.
+- Projects: the buttons of a chart have a new layout. "Open" has the full width, the others are in two columns, and "Delete" is alone below them.
+- Counter: a phone on its side remembers its own place for the panel, apart from the upright one. Until it is moved there, the panel is on the left.
+- Counter: the panel has two smaller sizes, compact and minimal, that leave more room for the chart. The minimal panel has the tools in a menu. The size is remembered on the device, separately for a phone on its side.
+- Counter: a mark is shown as one short line, and a button shows the whole text.
+- If a newer version of the app has already upgraded the data on the device, an older one asks to be updated, and changes and exports nothing until then. This protects backups from being incomplete.
+
 ## 0.4.0
 
 - Embroidery: every color of a chart can have a thread code, from any manufacturer. The "Threads" button in the cell editor lists all colors, and adds up the stitches of colors with the same code. The legend shows the codes.
