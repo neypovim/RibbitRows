@@ -1,0 +1,71 @@
+/* The smallest panel: a single column of buttons at the side, or a single row along the top or bottom. The tools are in a menu. */
+.workspace.mini[data-dock] { --gap: 6px; }
+.mini[data-dock] .tracker-line { display: none; }
+.mini[data-dock] .panel-rest { display: flex; }
+.mini[data-dock] .card-space { grid-area: auto; }
+.mini[data-dock] .tools { position: relative; display: block; }
+
+.mini[data-dock] .controls button { min-height: 44px; padding: 0; border-radius: 14px; font-size: 1.1rem; }
+.mini[data-dock] .controls :is(.unit, .finish-text) { display: none; }
+.mini[data-dock] .controls .finish .icon { display: block; }
+/* Finishing a row is far from adding a stitch, which is tapped the most. */
+.mini[data-dock] .controls .finish { grid-column: auto; order: -1; }
+.mini[data-dock] .controls .add { grid-column: auto; order: 1; min-height: 56px; border-radius: 18px; font-size: 1.35rem; }
+
+.mini:is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters counters' auto 'tools controls' auto / 44px minmax(0, 1fr); align-items: stretch; gap: 6px; }
+.mini:is([data-dock='top'], [data-dock='bottom']) .controls { grid-template-columns: 44px 44px 44px minmax(0, 1fr); gap: 6px; }
+.mini:is([data-dock='top'], [data-dock='bottom']) :is(.open-tools, .controls button) { min-height: 56px; }
+@media (min-width: 600px) {
+  .mini:is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'counters tools controls' auto / 190px 52px minmax(0, 1fr); }
+  .mini:is([data-dock='top'], [data-dock='bottom']) .controls { grid-template-columns: 56px 48px 48px minmax(0, 1fr); gap: 8px; }
+}
+
+.workspace.mini:is([data-dock='left'], [data-dock='right']) { --side: 48px; column-gap: 8px; }
+.mini:is([data-dock='left'], [data-dock='right']) .panel { grid-template: 'tools' auto 'counters' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); gap: 6px; }
+.mini:is([data-dock='left'], [data-dock='right']) .controls { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.mini:is([data-dock='left'], [data-dock='right']) .counters { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.mini:is([data-dock='left'], [data-dock='right']) .counter { flex-wrap: wrap; gap: 0; padding: 3px 0; line-height: 1.1; }
+/* The numbers of the rows beside the chart show the direction, too. */
+.mini:is([data-dock='left'], [data-dock='right']) .counter-arrow { display: none; }
+.mini:is([data-dock='left'], [data-dock='right']) .counter-value { font-size: min(1.2rem, calc(46px / (var(--digits) * 0.64))); }
+.mini:is([data-dock='left'], [data-dock='right']) .counter-total { flex-basis: 100%; justify-content: center; font-size: 0.75rem; }
+
+/* Phones on their side: the counters are in the header, and a column has the whole height of the screen. */
+.tracker-head .counters.small { flex: none; grid-template-columns: auto auto; }
+.tracker-head .counters.small .counter { min-height: 34px; padding: 2px 10px; }
+.tracker.beside { --column: 48px; }
+.beside > .tracker-head { grid-area: 1 / 1; z-index: 1; }
+.beside > .workspace { grid-area: 1 / 1 / -1 / -1; }
+.beside > .workspace.mini:is([data-dock='left'], [data-dock='right']) { --side: var(--column); }
+.beside[data-side='left'] > .tracker-head { margin-left: calc(var(--column) + 8px); }
+.beside[data-side='right'] > .tracker-head { margin-right: calc(var(--column) + 8px); }
+.beside .tracker-canvas { margin-top: 51px; }
+.beside > .mini:is([data-dock='left'], [data-dock='right']) .panel { grid-template: 'tools' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); }
+.beside > .mini:is([data-dock='left'], [data-dock='right']) .controls { gap: 6px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .mini:is([data-dock='top'], [data-dock='bottom']) .panel { grid-template: 'tools controls' auto / 56px minmax(0, 1fr); }
+}
+/* Not even tall enough for five buttons: undoing and taking back a stitch share a row. */
+@media (orientation: landscape) and (max-height: 275px) {
+  .tracker.beside { --column: 94px; }
+  .beside > .mini:is([data-dock='left'], [data-dock='right']) .controls { grid-template-columns: 44px 44px; }
+  .beside > .mini:is([data-dock='left'], [data-dock='right']) .controls :is(.finish, .add) { grid-column: 1 / -1; }
+}
+
+.menu-cover { position: fixed; inset: 0; z-index: 2; }
+.tool-menu { position: absolute; z-index: 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: min(300px, calc(100vw - 92px)); padding: 8px; border: 2px solid var(--night-ring); border-radius: 18px; background: var(--night); }
+[data-dock='left'] .tool-menu { top: 0; left: calc(100% + 8px); }
+[data-dock='right'] .tool-menu { top: 0; right: calc(100% + 8px); }
+[data-dock='top'] .tool-menu { top: calc(100% + 8px); left: 0; }
+[data-dock='bottom'] .tool-menu { bottom: calc(100% + 8px); left: 0; }
+.tool-menu > button, .tool-menu .move-panel > button { display: grid; place-items: center; align-content: center; gap: 2px; width: 100%; height: 100%; min-height: 56px; padding: 4px 2px; border-color: var(--night-ring); border-radius: 12px; background: none; box-shadow: none; color: var(--cream); font-size: 0.8rem; line-height: 1.15; }
+.tool-menu > button:active:not(:disabled), .tool-menu .move-panel > button:active:not(:disabled) { transform: none; box-shadow: none; background: var(--night-ring); }
+[data-dock] .tool-menu .move-panel { order: 0; }
+/* While the panel is moved, only the sides are there, with the button that cancels in the middle, away from their names. */
+.tool-menu:has(.placement) { border-color: transparent; background: none; }
+.tool-menu:has(.placement) > button { visibility: hidden; }
+.tool-menu .move-panel > button[aria-expanded='true'] { position: fixed; top: calc(50% + 27px); left: 50%; translate: -50% -50%; width: 46px; height: 46px; min-height: 46px; border-color: var(--ink); background: var(--yellow); color: var(--ink); }
+.tool-menu .move-panel > button[aria-expanded='true'] span { display: none; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .tool-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(480px, calc(100vw - 150px)); }
+}

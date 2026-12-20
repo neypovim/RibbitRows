@@ -10,7 +10,10 @@ const move = (page: Page) => page.getByRole('button', { name: 'Переміст�
 const sides = (page: Page) => page.getByRole('group', { name: 'Куди поставити панель?' })
 const side = (page: Page, dock: Dock) => sides(page).getByRole('button', { name: SIDES[dock] })
 const status = (page: Page) => page.locator('.status')
-const size = (page: Page) => page.getByRole('button', { name: 'Компактна панель' })
+const smaller = (page: Page) => page.locator('.size')
+const tools = (page: Page) => page.getByRole('button', { name: 'Інструменти' })
+const menu = (page: Page) => page.getByRole('group', { name: 'Інструменти' })
+const SIZES = ['full', 'compact', 'mini'] as const
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!
 
 async function open(page: Page, width: number, height: number) {
@@ -74,19 +77,41 @@ async function checkCompact(page: Page, dock: Dock, chart: { width: number; heig
   }
 }
 
+/** One button in every row of a panel at the side, or all of them in one row. The button that is used the most stays large and away from finishing the row. */
+async function checkMini(page: Page, dock: Dock, chart: { width: number; height: number }) {
+  await expect(page.locator('.workspace')).toHaveClass(/mini/)
+  const { width, height } = page.viewportSize()!
+  const at = `${dock} at ${width} x ${height}, mini`
+  await expect(page.locator('.counter'), at).toHaveCount(2)
+  const all = (await Promise.all((await page.locator('.panel button').all()).map((b) => b.boundingBox()))).map((b) => b!)
+  expect(all, at).toHaveLength(5)
+  const [add, finish] = [await box(page, '.controls .add'), await box(page, '.controls .finish')]
+  expect(add.height, at).toBeGreaterThanOrEqual(56)
+  if (dock === 'top' || dock === 'bottom') {
+    expect(new Set(all.map((b) => Math.round(b.y))).size, at).toBe(1)
+    expect(add.width, at).toBeGreaterThanOrEqual(86)
+    expect(add.x - finish.x - finish.width, at).toBeGreaterThanOrEqual(90)
+    expect(chart.height / height, at).toBeGreaterThan(isTurned(width, height) ? 0.5 : 0.65)
+  } else {
+    const rows = all.sort((a, b) => a.y - b.y)
+    for (let i = 1; i < rows.length; i++) expect(rows[i]!.y - rows[i - 1]!.y - rows[i - 1]!.height, at).toBeGreaterThanOrEqual(5.5)
+    expect(add.y - finish.y - finish.height, at).toBeGreaterThanOrEqual(90)
+    expect(chart.width, at).toBeGreaterThanOrEqual(width - 32 - 48 - 8 - 1)
+  }
+}
+
 /** What a page gets on phones of 360 x 800 and 412 x 915, with the bars of Android and the address bar of Chrome, also on their side. */
 const REAL = [[360, 672], [412, 787], [752, 280], [592, 280]] as const
 const SCREENS = [[390, 844], [375, 720], [360, 640], [320, 568], [620, 900], [768, 1024], [568, 320], [844, 390], [1280, 828], ...REAL] as const
 const isTurned = (width: number, height: number) => width > height && height <= 560
 
-for (const compact of [false, true])
+for (const size of SIZES)
 for (const [width, height] of SCREENS)
-  test(`moves to every side at ${width} x ${height}${compact ? ', compact' : ''}`, async ({ page }, info) => {
+  test(`moves to every side at ${width} x ${height}${size === 'full' ? '' : `, ${size}`}`, async ({ page }, info) => {
     await open(page, width, height)
-    if (compact)
-      await page.evaluate(() => {
-        for (const key of ['tracker-size', 'tracker-size-landscape']) localStorage.setItem(key, 'compact')
-      })
+    await page.evaluate((size) => {
+      for (const key of ['tracker-size', 'tracker-size-landscape']) localStorage.setItem(key, size)
+    }, size)
     // Numbers of the garment take extra space in the counters.
     await page.evaluate(
       () =>
@@ -105,11 +130,19 @@ for (const [width, height] of SCREENS)
         }),
     )
     await page.reload()
-    await expect(page.locator('.counter.lime')).toContainText('103')
+    await expect(page.locator('.counter.lime')).toContainText('з 106')
     const before = await status(page).textContent()
 
     for (const dock of DOCKS) {
       const current = (await page.locator('.workspace').getAttribute('data-dock')) as Dock
+      if (size === 'mini') {
+        await tools(page).tap()
+        await expect(menu(page).getByRole('button')).toHaveCount(7)
+        await checkLayout(page)
+        const m = (await menu(page).boundingBox())!
+        expect(Math.min(m.x, m.y, width - m.x - m.width, height - m.y - m.height), `menu at the ${current}`).toBeGreaterThanOrEqual(0)
+        await page.screenshot({ path: info.outputPath(`menu-${width}x${height}-${current}.png`) })
+      }
       await move(page).tap()
       await expect(sides(page).getByRole('button')).toHaveCount(4)
       await expect(sides(page).locator('[aria-current]')).toHaveText(`${SIDES[current]}Зараз тут`)
@@ -126,7 +159,11 @@ for (const [width, height] of SCREENS)
       await side(page, dock).tap()
       const chart = await checkDock(page, dock)
       await checkLayout(page)
-      if (compact) await checkCompact(page, dock, chart)
+      if (size === 'compact') await checkCompact(page, dock, chart)
+      if (size === 'mini') {
+        await expect(menu(page)).toHaveCount(0)
+        await checkMini(page, dock, chart)
+      }
       expect(chart.width, dock).toBeGreaterThan(width < 360 ? 160 : 200)
       expect(chart.height, dock).toBeGreaterThan(height < 300 ? 95 : Math.min(width, height) < 360 ? 110 : 165)
       await page.screenshot({ path: info.outputPath(`dock-${width}x${height}-${dock}.png`) })
@@ -162,7 +199,7 @@ test('remembers the side on this device, and keeps the middle of the chart', asy
 test('makes the panel smaller, remembers that, and keeps the current row in view', async ({ page }) => {
   await open(page, 360, 672)
   // Off until it is chosen.
-  await expect(size(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.workspace')).toHaveClass('workspace')
   const before = await checkDock(page, 'bottom')
   // The current row goes near the lower end, where it is hidden once the chart is lower.
   const pan = async (distance: number) => {
@@ -174,19 +211,23 @@ test('makes the panel smaller, remembers that, and keeps the current row in view
     await page.mouse.up()
   }
   const text = await status(page).textContent()
-  await size(page).tap()
-  await expect(size(page)).toHaveAttribute('aria-pressed', 'true')
+  await smaller(page).tap()
   const after = await checkDock(page, 'bottom')
   expect(after.height).toBeGreaterThan(before.height + 180)
   await checkCompact(page, 'bottom', after)
   await pan(after.height / 2 - 60)
   expect((await currentRow(page)).bottom).toBeGreaterThan(before.height)
-  await size(page).tap()
+  // The normal size is in the menu of the smallest panel.
+  await smaller(page).tap()
+  await checkMini(page, 'bottom', await checkDock(page, 'bottom'))
+  await expect(tools(page)).toBeFocused()
+  await tools(page).tap()
+  await menu(page).getByRole('button', { name: 'Звичайна панель' }).tap()
   await checkDock(page, 'bottom')
   await expect.poll(async () => (await currentRow(page)).bottom).toBeLessThan(before.height * 0.9)
   expect((await currentRow(page)).bottom).toBeGreaterThan(28)
 
-  await size(page).tap()
+  await smaller(page).tap()
   await page.reload()
   await checkCompact(page, 'bottom', await checkDock(page, 'bottom'))
   expect(await status(page).textContent()).toBe(text)
@@ -200,20 +241,66 @@ test('makes the panel smaller, remembers that, and keeps the current row in view
 test('remembers another size for a phone that is turned', async ({ page }) => {
   await open(page, 752, 280)
   const before = await checkDock(page, 'left')
-  await size(page).tap()
+  await smaller(page).tap()
   const after = await checkDock(page, 'left')
   await checkCompact(page, 'left', after)
   expect(after.width).toBeGreaterThan(before.width + 90)
   await resize(page, 360, 672)
-  await expect(size(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.workspace')).toHaveClass('workspace')
   await checkDock(page, 'bottom')
   // The current row is in view after turning the phone, too.
   await expect.poll(async () => (await currentRow(page)).top).toBeGreaterThan(28)
   await page.reload()
-  await expect(size(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.workspace')).toHaveClass('workspace')
   await resize(page, 752, 280)
-  await expect(size(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.workspace')).toHaveClass(/compact/)
   await checkDock(page, 'left')
+})
+
+test('keeps the rare tools of the smallest panel in a menu', async ({ page }) => {
+  await open(page, 752, 280)
+  const full = await checkDock(page, 'left')
+  await smaller(page).tap()
+  const compact = await checkDock(page, 'left')
+  await smaller(page).tap()
+  const mini = await checkDock(page, 'left')
+  await checkMini(page, 'left', mini)
+  expect(compact.width).toBeGreaterThan(full.width + 90)
+  expect(mini.width).toBeGreaterThan(compact.width + 120)
+  expect(mini.height).toBeGreaterThanOrEqual(compact.height - 1)
+  const before = await status(page).textContent()
+
+  // Zooming keeps the menu open, and a tap beside it only closes it.
+  const drawing = () => page.locator('.zoom-canvas').evaluate((e: HTMLCanvasElement) => e.toDataURL())
+  const picture = await drawing()
+  await tools(page).tap()
+  await expect(tools(page)).toHaveAttribute('aria-expanded', 'true')
+  await menu(page).getByRole('button', { name: 'Збільшити' }).tap()
+  await expect.poll(drawing).not.toBe(picture)
+  await expect(menu(page)).toBeVisible()
+  await page.touchscreen.tap(700, 240)
+  await expect(menu(page)).toHaveCount(0)
+  expect(await status(page).textContent()).toBe(before)
+  await tools(page).tap()
+  await page.keyboard.press('Escape')
+  await expect(menu(page)).toHaveCount(0)
+  await expect(tools(page)).toBeFocused()
+
+  // The icons keep their names.
+  await page.getByRole('button', { name: 'Закрити ряд' }).tap()
+  await expect(page.locator('.counter.lime')).toContainText('42')
+  await page.getByRole('button', { name: 'Скасувати дію' }).tap()
+  await expect(status(page)).toHaveText(before!)
+
+  await resize(page, 360, 672)
+  await expect(page.locator('.workspace')).toHaveClass('workspace')
+  await page.reload()
+  await resize(page, 752, 280)
+  await checkMini(page, 'left', await checkDock(page, 'left'))
+  // Even less height: no longer one button in every row, but still all of them.
+  await resize(page, 752, 240)
+  await checkDock(page, 'left')
+  await checkLayout(page)
 })
 
 test('remembers another side for a phone that is turned', async ({ page }) => {

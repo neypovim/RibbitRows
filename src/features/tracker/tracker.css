@@ -44,7 +44,7 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 .workspace:is([data-dock='left'], [data-dock='right']) { --side: clamp(284px, 40vw, 400px); column-gap: 16px; }
 
 /* Above the chart, because it contains the sides to choose from. */
-.panel { grid-area: panel; position: relative; z-index: 1; display: grid; grid-template: 'counters' auto 'line' auto 'tools' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); gap: var(--gap); min-width: 0; }
+.panel { grid-area: panel; position: relative; z-index: 3; display: grid; grid-template: 'counters' auto 'line' auto 'tools' auto 'controls' minmax(0, 1fr) / minmax(0, 1fr); gap: var(--gap); min-width: 0; }
 .counters { grid-area: counters; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 
 .tools { grid-area: tools; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 4px; }

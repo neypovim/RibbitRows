@@ -1,12 +1,12 @@
 /* The small panel: the counters are one line, all controls are one row, and the chart gets the rest. */
 .workspace.compact[data-dock] { --gap: 6px; }
 .compact[data-dock] .tracker-line { display: none; }
-.compact[data-dock] .counters { gap: 6px; }
-.compact[data-dock] .counter { container-type: normal; display: flex; flex-wrap: nowrap; align-content: center; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 2px 6px; border-radius: 12px; white-space: nowrap; }
-.compact[data-dock] :is(.counter-label, .counter-total span + span) { display: none; }
-.compact[data-dock] .counter-arrow { display: inline; }
-.compact[data-dock] .counter-value { font-size: 1.4rem; line-height: 1; }
-.compact[data-dock] .counter-total { font-size: 0.85rem; }
+.counters.small { gap: 6px; }
+.counters.small .counter { container-type: normal; display: flex; flex-wrap: nowrap; align-content: center; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 2px 6px; border-radius: 12px; white-space: nowrap; }
+.counters.small :is(.counter-label, .counter-total span + span) { display: none; }
+.counters.small .counter-arrow { display: inline; }
+.counters.small .counter-value { font-size: 1.4rem; line-height: 1; }
+.counters.small .counter-total { font-size: 0.85rem; }
 .compact[data-dock] .panel-rest { display: flex; }
 .compact[data-dock] .card-space { grid-area: auto; }
 

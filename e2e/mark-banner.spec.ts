@@ -12,13 +12,13 @@ const undo = (page: Page) => control(page, 'Скасувати дію').tap()
 const dismiss = (page: Page) => page.getByRole('button', { name: 'Закрити нагадування' }).tap()
 
 /** Phones on their side have settings of their own for the panel. */
-const putPanel = (page: Page, dock: string, compact = false) =>
+const putPanel = (page: Page, dock: string, panelSize = 'full') =>
   page.evaluate(([side, size]) => {
     for (const turned of ['', '-landscape']) {
       localStorage.setItem(`tracker-dock${turned}`, side!)
       localStorage.setItem(`tracker-size${turned}`, size!)
     }
-  }, [dock, compact ? 'compact' : 'full'])
+  }, [dock, panelSize])
 
 /** A chart of 106 rows with 72 stitches, with stitch 12 of row 41 as the next one. */
 async function open(page: Page, marks: RowMark[], changes: { currentRow?: number } = {}) {
@@ -178,12 +178,12 @@ test('reminds in the first and the last row, and not when the chart is finished'
   await expect(banner(page)).toHaveCount(0)
 })
 
-for (const compact of [false, true])
-test(`keeps the current row in view with the panel on every side${compact ? ', compact' : ''}`, async ({ page }, info) => {
+for (const panelSize of ['full', 'compact', 'mini'])
+test(`keeps the current row in view with the panel on every side${panelSize === 'full' ? '' : `, ${panelSize}`}`, async ({ page }, info) => {
   const long = 'Довгий опис того, що саме треба зробити в цьому ряді, '.repeat(2).slice(0, 100)
   await open(page, [1, 2, 3, 4].map((n) => ({ id: String(n), text: `${n} ${long}`.slice(0, 100), row: 42 })))
   for (const [dock, width, height] of [['bottom', 360, 640], ['top', 360, 640], ['left', 360, 640], ['right', 360, 640], ['bottom', 568, 320], ['left', 844, 390], ['bottom', 412, 787], ['left', 752, 280], ['right', 592, 280]] as const) {
-    await putPanel(page, dock, compact)
+    await putPanel(page, dock, panelSize)
     await resize(page, width, height)
     await page.reload()
     const at = `${dock} at ${width} x ${height}`
@@ -206,16 +206,16 @@ test(`keeps the current row in view with the panel on every side${compact ? ', c
   }
 })
 
-for (const compact of [false, true])
+for (const panelSize of ['full', 'compact', 'mini'])
 for (const [width, height, usual] of [[1920, 1000, 'card'], [360, 640, 'strip']] as const)
-  test(`shows a ${usual} without moving anything at ${width} x ${height}${compact ? ', compact' : ''}`, async ({ page }, info) => {
+  test(`shows a ${usual} without moving anything at ${width} x ${height}${panelSize === 'full' ? '' : `, ${panelSize}`}`, async ({ page }, info) => {
     const text = 'Почати зменшення з обох боків'
     await open(page, [{ id: 'a', text, row: 42 }])
     await resize(page, width, height)
     for (const dock of ['left', 'right', 'bottom', 'top']) {
-      await putPanel(page, dock, compact)
-      // The small panel along the top or bottom has no space left over.
-      const place = compact && (dock === 'top' || dock === 'bottom') ? 'strip' : usual
+      await putPanel(page, dock, panelSize)
+      // The small panels along the top or bottom and the smallest one have no space left over.
+      const place = panelSize === 'mini' || (panelSize === 'compact' && (dock === 'top' || dock === 'bottom')) ? 'strip' : usual
       await page.reload()
       const at = `${dock} at ${width} x ${height}`
       await expect(page.locator('.zoom-canvas')).toBeVisible()

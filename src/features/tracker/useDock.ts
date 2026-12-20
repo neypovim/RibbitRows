@@ -2,8 +2,8 @@ import { useState, useSyncExternalStore } from 'react'
 
 export const DOCKS = ['top', 'left', 'right', 'bottom'] as const
 export type Dock = (typeof DOCKS)[number]
-const SIZES = ['full', 'compact'] as const
-type PanelSize = (typeof SIZES)[number]
+const SIZES = ['full', 'compact', 'mini'] as const
+export type PanelSize = (typeof SIZES)[number]
 
 const wide = matchMedia('(min-width: 600px)')
 /** A phone on its side, as in the styles. There, a panel along the top or bottom leaves only a few rows of the chart. */
@@ -56,8 +56,8 @@ export function useDock(): [Dock, (dock: Dock) => void] {
   return [chosen ?? (isTurned || isWide ? 'left' : 'bottom'), choose]
 }
 
-/** Whether the panel is small, so that more of the chart can be seen. */
-export function useCompact(): [boolean, (compact: boolean) => void] {
-  const [chosen, choose] = useChoice<PanelSize>('tracker-size', SIZES)
-  return [chosen === 'compact', (compact) => choose(compact ? 'compact' : 'full')]
+/** How small the panel is, so that more of the chart can be seen. */
+export function usePanelSize(): [PanelSize, (size: PanelSize) => void] {
+  const [chosen, choose] = useChoice('tracker-size', SIZES)
+  return [chosen ?? 'full', choose]
 }

@@ -16,10 +16,12 @@ interface Props {
   panel: RefObject<HTMLElement | null>
   dock: Dock
   onDock: (dock: Dock) => void
+  /** In a menu, the button shows its name. */
+  labelled?: boolean
 }
 
 /** The button that moves the panel: it offers the four sides of the screen, and a tap on one docks the panel there. */
-export function MovePanel({ panel, dock, onDock }: Props) {
+export function MovePanel({ panel, dock, onDock, labelled }: Props) {
   const { t } = useI18n()
   const [placing, setPlacing] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
@@ -61,7 +63,7 @@ export function MovePanel({ panel, dock, onDock }: Props) {
       }}
     >
       <button ref={button} aria-label={t('movePanel')} title={t('movePanel')} aria-expanded={placing} onClick={() => setPlacing(!placing)}>
-        <Icon name="move" />
+        <Icon name="move" />{labelled && <span>{t('movePanel')}</span>}
       </button>
       {placing && (
         // Covers the whole screen, so no tap reaches the chart. A tap beside the sides cancels.

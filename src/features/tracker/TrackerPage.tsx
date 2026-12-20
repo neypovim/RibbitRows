@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
 import { paths } from '../../app/router'
 import { db } from '../../db/db'
 import { changeProgress } from '../../db/repository'
@@ -23,11 +24,13 @@ import { bannerState, dismissBanner, moveBanner } from './banners'
 import { MarkBanner } from './MarkBanner'
 import { MarksDialog } from './MarksDialog'
 import { MovePanel } from './MovePanel'
+import { ToolsMenu } from './ToolsMenu'
 import './tracker.css'
 import './compact.css'
+import './mini.css'
 import { canUndo, remember, takeLast } from './undo'
 import { useCardSpace } from './useCardSpace'
-import { useCompact, useDock, useTurned } from './useDock'
+import { useDock, usePanelSize, useTurned, type PanelSize } from './useDock'
 
 /** Height of a strip with one line, as in the styles. */
 const STRIP_HEIGHT = 48
@@ -79,7 +82,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const panel = useRef<HTMLDivElement>(null)
   const [dock, setDock] = useDock()
   const turned = useTurned()
-  const [compact, setCompact] = useCompact()
+  const [size, setSize] = usePanelSize()
   const [undoable, setUndoable] = useState(() => canUndo(chart.id))
   const [showMarks, setShowMarks] = useState(false)
   const [{ dismissed, ...banners }, setBanner] = useState(() => bannerState(chart.id))
@@ -114,7 +117,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
     return () => observer.disconnect()
   }, [showBanner, card])
   // Another panel leaves the chart another size, and the current row may be outside.
-  useLayoutEffect(() => canvas.current?.revealAfterResize(), [dock, compact, turned])
+  useLayoutEffect(() => canvas.current?.revealAfterResize(), [dock, size, turned])
   // The strip must not hide the current row. Nothing moves when the strip goes away.
   useEffect(() => {
     if (strip > 0) canvas.current?.reveal(next)
@@ -179,14 +182,38 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
       }}
     />
   )
+  const tools = [
+    { name: 'zoomIn', icon: 'plus', className: 'zoom', run: () => canvas.current?.zoomBy(1.5) },
+    { name: 'zoomOut', icon: 'minus', className: 'zoom', run: () => canvas.current?.zoomBy(1 / 1.5) },
+    { name: 'showAll', icon: 'fit', className: 'fit', run: () => canvas.current?.fit() },
+    { name: 'showCurrent', icon: 'target', className: undefined, run: () => canvas.current?.centre(next, minScale) },
+  ] as const
+  const smaller = size === 'full' ? ({ size: 'compact', name: 'compactPanel' } as const) : ({ size: 'mini', name: 'miniPanel' } as const)
+  const resize = (to: PanelSize) => {
+    flushSync(() => setSize(to))
+    // The button that was tapped may be gone.
+    panel.current?.querySelector<HTMLElement>('.size, .open-tools')?.focus()
+  }
+  // A phone on its side is not tall enough for the counters and one column of buttons.
+  const inHeader = turned && size === 'mini'
+  const beside = inHeader && (dock === 'left' || dock === 'right')
+  const counters = (
+    <div className={size === 'full' ? 'counters' : 'counters small'}>
+      <Counter tone="lime" arrow={finished ? '✓' : arrow} label={t('counterRow')} value={progress.currentRow} total={t('ofTotal', { total: chart.rows })}
+        garment={chart.rowOffset !== 0 && t('garmentStitch', { stitch: progress.currentRow + chart.rowOffset })} />
+      <Counter tone="cream" label={t('counterStitch')} value={finished ? chart.stitches : stitch} total={t('ofTotal', { total: chart.stitches })}
+        garment={chart.stitchOffset !== 0 && t('garmentStitch', { stitch: (finished ? chart.stitches : stitch) + chart.stitchOffset })} />
+    </div>
+  )
   return (
-    <main className="tracker">
+    <main className={beside ? 'tracker beside' : 'tracker'} data-side={beside ? dock : undefined}>
       <header className="tracker-head">
         <a className="round" href={paths.project(chart.projectId)} aria-label={t('back')} title={t('back')}><Icon name="back" /></a>
         <div>
           <h1>{projectName}</h1>
           <p>{chart.name} · {t(craft).toLocaleLowerCase(language)}</p>
         </div>
+        {inHeader && counters}
         <button className="round labelled" onClick={() => setShowMarks(true)}><Icon name="flag" />{t('marks')}</button>
         <a className="round" href={paths.grid(chart.id)} aria-label={t('editGrid')} title={t('editGrid')}><Icon name="sliders" /></a>
       </header>
@@ -202,14 +229,9 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
         )}
       </p>
 
-      <div className={compact ? 'workspace compact' : 'workspace'} data-dock={dock}>
+      <div className={size === 'full' ? 'workspace' : `workspace ${size}`} data-dock={dock}>
         <div ref={panel} className="panel">
-          <div className="counters">
-            <Counter tone="lime" arrow={finished ? '✓' : arrow} label={t('counterRow')} value={progress.currentRow} total={t('ofTotal', { total: chart.rows })}
-              garment={chart.rowOffset !== 0 && t('garmentStitch', { stitch: progress.currentRow + chart.rowOffset })} />
-            <Counter tone="cream" label={t('counterStitch')} value={finished ? chart.stitches : stitch} total={t('ofTotal', { total: chart.stitches })}
-              garment={chart.stitchOffset !== 0 && t('garmentStitch', { stitch: (finished ? chart.stitches : stitch) + chart.stitchOffset })} />
-          </div>
+          {!inHeader && counters}
           <div className="tracker-line">
             <p aria-hidden="true">
               {finished ? <strong>{t('chartFinished')}</strong> : (
@@ -221,14 +243,35 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
             </p>
             <ProgressLine fraction={chartFraction(progress, chart)} label={t('chartProgress')} />
           </div>
-          <div className="tools">
-            <button className="zoom" aria-label={t('zoomIn')} title={t('zoomIn')} onClick={() => canvas.current?.zoomBy(1.5)}><Icon name="plus" /></button>
-            <button className="zoom" aria-label={t('zoomOut')} title={t('zoomOut')} onClick={() => canvas.current?.zoomBy(1 / 1.5)}><Icon name="minus" /></button>
-            <button className="fit" aria-label={t('showAll')} title={t('showAll')} onClick={() => canvas.current?.fit()}><Icon name="fit" /></button>
-            <button aria-label={t('showCurrent')} title={t('showCurrent')} onClick={() => canvas.current?.centre(next, minScale)}><Icon name="target" /></button>
-            <button className="size" aria-label={t('compactPanel')} title={t('compactPanel')} aria-pressed={compact} onClick={() => setCompact(!compact)}><Icon name={compact ? 'grow' : 'shrink'} /></button>
-            <MovePanel panel={panel} dock={dock} onDock={setDock} />
-          </div>
+          {size === 'mini' ? (
+            <ToolsMenu>
+              {(close) => (
+                <>
+                  {tools.map((tool) => (
+                    <button key={tool.name} onClick={() => {
+                      tool.run()
+                      // Zooming often takes more than one tap.
+                      if (tool.className !== 'zoom') close()
+                    }}><Icon name={tool.icon} /><span>{t(tool.name)}</span></button>
+                  ))}
+                  <button onClick={() => resize('compact')}><Icon name="grow" /><span>{t('compactPanel')}</span></button>
+                  <button onClick={() => resize('full')}><Icon name="grow" /><span>{t('fullPanel')}</span></button>
+                  <MovePanel panel={panel} dock={dock} labelled onDock={(next) => {
+                    setDock(next)
+                    close()
+                  }} />
+                </>
+              )}
+            </ToolsMenu>
+          ) : (
+            <div className="tools">
+              {tools.map((tool) => (
+                <button key={tool.name} className={tool.className} aria-label={t(tool.name)} title={t(tool.name)} onClick={tool.run}><Icon name={tool.icon} /></button>
+              ))}
+              <button className="size" aria-label={t(smaller.name)} title={t(smaller.name)} onClick={() => resize(smaller.size)}><Icon name="shrink" /></button>
+              <MovePanel panel={panel} dock={dock} onDock={setDock} />
+            </div>
+          )}
           <div className="panel-rest">
             <div className="card-space">
               <div ref={space} aria-live="polite">{card && reminder}</div>
@@ -237,7 +280,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
               <button className="add" aria-label={t('addStitch')} onClick={() => void change(addStitch)} disabled={finished}><StitchLabel text={t('addStitch')} /></button>
               <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void undo()} disabled={!undoable}><Icon name="undo" size={28} /></button>
               <button className="remove" aria-label={t('removeStitch')} onClick={() => void change(removeStitch)}><StitchLabel text={t('removeStitch')} /></button>
-              <button className="finish" onClick={() => void change(finishRow)} disabled={finished}><Icon name="check" />{t('finishRow')}</button>
+              <button className="finish" aria-label={t('finishRow')} title={t('finishRow')} onClick={() => void change(finishRow)} disabled={finished}><Icon name="check" /><span className="finish-text">{t('finishRow')}</span></button>
             </div>
           </div>
         </div>
