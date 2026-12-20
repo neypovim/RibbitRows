@@ -466,3 +466,4 @@ export const en = {
 }
 
 export type Messages = Record<keyof typeof en, string>
+  withoutCounters: 'The backup has no counters. If you take it, it replaces your version, and your counters ({n}) are deleted. This cannot be undone.',

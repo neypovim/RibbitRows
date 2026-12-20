@@ -53,7 +53,10 @@ export function ConflictDialog({ conflict, busy, onChoose }: Props) {
       <h2 id="conflict-title">{t('conflictTitle', { name: local.name })}</h2>
       {version(t('onDevice'), local.updatedAt, localRows, localCalculations, localMarks, localThreads, localCounters, local.updatedAt > imported.updatedAt)}
       {version(t('inBackup'), imported.updatedAt, importedRows, bundle.calculations.length, importedMarks, importedThreads, bundle.counters.length, imported.updatedAt > local.updatedAt)}
-      <p className="muted">{t('takeImportedHint')}</p>
+      {/* Also made by version 0.4.0, which does not know the counters that are there. It may be the newer one. */}
+      {localCounters > 0 && bundle.counters.length === 0
+        ? <p className="error" role="alert">{t('withoutCounters', { n: localCounters })}</p>
+        : <p className="muted">{t('takeImportedHint')}</p>}
       <button disabled={busy} onClick={() => onChoose('mine')}>{t('keepMine')}</button>
       <button disabled={busy} onClick={() => onChoose('both')}>{t('keepBoth')}</button>
       <button className="danger" disabled={busy} onClick={() => onChoose('imported')}>{t('takeImported')}</button>

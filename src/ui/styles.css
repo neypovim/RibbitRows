@@ -128,7 +128,7 @@ dialog button { min-height: 52px; }
 .conflict h2 { font-size: 1.15rem; line-height: 1.2; }
 .conflict .version { gap: 0; padding: 5px 10px; font-size: 0.9rem; line-height: 1.35; }
 .conflict .counts { display: flex; flex-wrap: wrap; gap: 0 14px; }
-.conflict .muted { font-size: 0.9rem; line-height: 1.3; }
+.conflict > p { font-size: 0.9rem; line-height: 1.3; }
 .conflict button { min-height: 46px; }
 @media (max-height: 600px) {
   .conflict[open] { gap: 6px; padding: 10px 14px; }

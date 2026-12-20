@@ -88,6 +88,8 @@ for (const [craft, counted] of [['knitting', false], ['knitting', true], ['embro
         // All of it without scrolling.
         expect(await dialog.evaluate((e) => e.scrollTop)).toBe(0)
         await expect(dialog.getByText(warning)).toBeInViewport({ ratio: 1 })
+        // Taking a backup without counters would delete those on the device.
+        await expect(dialog.getByRole('alert')).toHaveText(counted ? [language === 'uk' ? /У копії немає лічильників.*\(1\) буде видалено/ : /no counters.*\(1\) are deleted/] : [])
         for (const name of labels) await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
         expect(await dialog.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0)
       }
