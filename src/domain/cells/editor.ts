@@ -135,6 +135,18 @@ export class CellsEditor {
     return true
   }
 
+  /** The number of a color, if the palette has it. */
+  find(color: string): number | null {
+    return this.palette.findIndex((e) => e.color === color) + 1 || null
+  }
+
+  /** Gives all cells of one color another one, which may be in the palette already. Returns its number, or null if nothing changed. */
+  replace(from: number, color: string): number | null {
+    const existing = this.find(color)
+    if (existing !== null) return this.merge(from, existing)
+    return this.recolour(from, color) ? from : null
+  }
+
   /** Adds a color that no cell has yet. Returns its number, or null if the palette is full. */
   addColour(entry: PaletteEntry): number | null {
     if (this.palette.length >= MAX_EDITOR_COLOURS) return null

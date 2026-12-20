@@ -98,10 +98,11 @@ test('edits cells and colors, saves them, and never changes progress', async ({ 
   await tool(page, 'Undo').tap()
   await expect(entry(page, 'Empty')).toHaveText(`·${counts(0)}`)
 
-  // Change, merge and add colors.
-  await page.getByLabel('Change color').fill('#123456')
+  // Replace a color with a new one and with another of the chart, and add one.
+  await page.getByRole('button', { name: 'Replace color' }).tap()
+  await page.getByLabel('Other color…').fill('#123456')
   await expect.poll(async () => (await stored(page)).colours[2]).toBe('#123456')
-  await page.getByRole('button', { name: 'Merge into…' }).tap()
+  await page.getByRole('button', { name: 'Replace color' }).tap()
   await expect(page.getByRole('status')).toContainText('ink: tap the color')
   await entry(page, 'coral').tap()
   await expect(entry(page, 'coral')).toHaveText(`4${counts(3) + counts(5)}`)
@@ -167,6 +168,59 @@ test('paints exactly one cell with an unsteady finger on a small phone', async (
   for (let i = 0; i < 3; i++) await tool(page, 'Undo').tap()
   await expect(tool(page, 'Undo')).toBeDisabled()
   await expect.poll(async () => (await stored(page)).data).toEqual(START)
+})
+
+test('replaces a color everywhere on a small phone, with a way back', async ({ page }, info) => {
+  await resize(page, 360, 640)
+  await openEditor(page)
+  const toast = page.locator('.toast')
+  const replace = page.getByRole('button', { name: 'Replace color' })
+  const count = (n: number) => START.filter((v) => v === n).length
+  const COLOURS = FROG_PALETTE.map((e) => e.color)
+  await entry(page, 'Empty').tap()
+  await expect(replace).toBeDisabled()
+
+  // Started and left again.
+  await entry(page, 'ink').tap()
+  await replace.tap()
+  await expect(page.getByRole('status')).toContainText('ink: tap the color')
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('replacing.png') })
+  await page.getByRole('button', { name: 'Cancel' }).tap()
+  await expect(replace).toBeVisible()
+  await expect(tool(page, 'Undo')).toBeDisabled()
+
+  // With another color of the chart.
+  await replace.tap()
+  await entry(page, 'coral').tap()
+  await expect(toast).toContainText(`Replaced with: coral. Cells changed: ${count(3)}.`)
+  await expect.poll(async () => (await stored(page)).data).toEqual(START.map((n) => (n === 3 || n === 5 ? 4 : n === 4 ? 3 : n)))
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('replaced.png') })
+  // The message does not cover the header.
+  await page.getByRole('link', { name: 'Done' }).tap({ trial: true })
+  await toast.getByRole('button', { name: 'Undo' }).tap()
+  await expect(toast).toHaveCount(0)
+  await expect(entry(page, 'ink')).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => await stored(page)).toMatchObject({ data: START, colours: COLOURS, progress: PROGRESS })
+
+  // With a new color, and with one that is typed but exists already.
+  await replace.tap()
+  await page.getByLabel('Other color…').fill('#123456')
+  await expect(toast).toContainText(`Replaced with: ink (#123456). Cells changed: ${count(3)}.`)
+  await expect.poll(async () => await stored(page)).toMatchObject({ data: START, colours: COLOURS.map((c, i) => (i === 2 ? '#123456' : c)) })
+  await replace.tap()
+  await page.getByLabel('Other color…').fill(COLOURS[4]!)
+  await expect(toast).toContainText(`Replaced with: coral (${COLOURS[4]}). Cells changed: ${count(3)}.`)
+  await expect.poll(async () => (await stored(page)).colours).toEqual([COLOURS[0], COLOURS[1], COLOURS[3], COLOURS[4]])
+
+  // The offer ends with the next change, because it would undo that one instead.
+  await tool(page, 'Fill an area').tap()
+  await canvas(page).tap({ position: await position(page, 0, 43) })
+  await expect(toast).toHaveCount(0)
+  for (let i = 0; i < 3; i++) await tool(page, 'Undo').tap()
+  await expect(tool(page, 'Undo')).toBeDisabled()
+  await expect.poll(async () => await stored(page)).toMatchObject({ data: START, colours: COLOURS })
 })
 
 test('paints with one finger, and moves the chart with two', async ({ page }) => {

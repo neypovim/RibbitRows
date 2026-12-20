@@ -165,9 +165,10 @@ export const uk: Messages = {
   legendEntry: '{name}, петлі: {count}',
   emptyCells: 'Порожні',
   colourName: 'Колір {n}',
-  changeColour: 'Змінити колір',
-  mergeColour: 'Обʼєднати з…',
-  mergeHint: '{name}: торкніться кольору, який його замінить.',
+  replaceColour: 'Замінити колір',
+  replaceColourHint: '{name}: торкніться кольору, який його замінить.',
+  otherColour: 'Інший колір…',
+  colourReplaced: 'Замінено на: {name}. Змінено клітинок: {count}.',
   addColour: 'Додати колір',
 
   calculators: 'Калькулятори',

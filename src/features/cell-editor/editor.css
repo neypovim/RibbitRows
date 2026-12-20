@@ -17,6 +17,9 @@
 .editor header .button { min-height: 46px; background: var(--lime); --shadow: var(--lime-shadow); border: 0; }
 .round { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 2px solid var(--night-ring); border-radius: 50%; color: var(--cream); }
 
+/* Below the header, so that a message does not cover the way out. */
+body:has(.editor) .toast-top { top: calc(72px + env(safe-area-inset-top)); }
+
 .editor-canvas { grid-area: canvas; position: relative; min-height: 0; border-radius: 18px; overflow: hidden; }
 .editor-canvas .zoom-canvas { position: absolute; inset: 0; background: var(--night-ring); }
 
@@ -28,7 +31,7 @@
 .editor-tools { grid-area: tools; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .editor-tools span { font-size: 0.8rem; font-weight: 600; }
 .editor-view { grid-area: view; display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 5px; }
-.editor-colours { grid-area: colours; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.editor-colours { grid-area: colours; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .editor-panel :is(button, .button) { display: grid; place-items: center; min-height: 44px; padding: 2px 6px; border-color: var(--night-ring); background: none; box-shadow: none; color: var(--cream); font-size: 0.9rem; line-height: 1.15; text-align: center; }
 .editor-panel :is(button, .button):active:not(:disabled) { transform: none; box-shadow: none; background: var(--night-ring); }
 .editor-panel :is(.editor-tools, .editor-colours) button[aria-pressed='true'] { border-color: var(--yellow); background: var(--yellow); color: var(--ink); }

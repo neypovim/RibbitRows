@@ -66,7 +66,8 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
   const [, setVersion] = useState(0)
   const [tool, setTool] = useState<Tool>('hand')
   const [selected, setSelected] = useState(Math.min(1, cells.palette.length))
-  const [merging, setMerging] = useState(false)
+  /** Waits for the color that replaces the selected one. */
+  const [replacing, setReplacing] = useState(false)
   const [saving, setSaving] = useState(false)
   /** Where the last tap or stroke ended. */
   const [last, setLast] = useState<Cell | null>(null)
@@ -83,6 +84,10 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
   )
   useEffect(() => () => void saver.idle().then(() => ensureThumbnail(chart.id)), [saver, chart.id])
 
+  /** Takes the offer to undo a replacement away. */
+  const dismiss = useRef(() => {})
+  useEffect(() => () => dismiss.current(), [])
+
   const { palette } = editor
   const picture = useMemo(() => cellsPicture(chart, { palette, data: editor.data }), [chart, palette, editor])
   const counts = countCells(editor.data, palette.length)
@@ -93,6 +98,8 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
     canvas.current?.redraw()
   }
   const changed = () => {
+    // It would undo this change instead.
+    dismiss.current()
     setVersion((v) => v + 1)
     saver.request()
   }
@@ -118,7 +125,7 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
     show(editor[direction]())
     // The selected color may not exist at that point.
     setSelected((n) => Math.min(n, editor.palette.length))
-    setMerging(false)
+    setReplacing(false)
     setLast(null)
     changed()
   }
@@ -153,32 +160,40 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
     }
   }
   const choose = (n: number) => {
-    if (merging && n !== selected) {
-      const into = editor.merge(selected, n)
-      if (into !== null) {
-        setSelected(into)
-        changed()
-      }
-    } else {
-      setSelected(n)
-    }
-    setMerging(false)
+    if (replacing && n !== selected) replaced(editor.merge(selected, n))
+    else setSelected(n)
+    setReplacing(false)
+  }
+  const replaceWith = (color: string) => {
+    replaced(editor.replace(selected, color), color)
+    setReplacing(false)
+  }
+  /** After the selected color was replaced. `color` is set if it was not chosen from the palette. */
+  const replaced = (into: number | null, color?: string) => {
+    if (into === null) return
+    const from = selected
+    const name = entryName(into)
+    setSelected(into)
+    changed()
+    dismiss.current = notify(t('colourReplaced', { name: color ? `${name} (${color})` : name, count: number(counts[from]!) }), {
+      label: t('undo'),
+      run: () => {
+        keys.current('undo')
+        setSelected(from)
+      },
+    })
   }
   const add = () => {
     const color = NEW_COLOURS.find((c) => palette.every((e) => e.color !== c)) ?? '#888888'
     const n = editor.addColour({ id: crypto.randomUUID(), name: '', color })
     if (n === null) return
     setSelected(n)
-    setMerging(false)
     changed()
   }
-  const recolour = (color: string) => {
-    if (editor.recolour(selected, color)) changed()
-  }
 
-  const entryName = (n: number) => (n === 0 ? t('emptyCells') : palette[n - 1]!.name || t('colourName', { n }))
-  const status = merging
-    ? t('mergeHint', { name: entryName(selected) })
+  const entryName = (n: number) => (n === 0 ? t('emptyCells') : editor.palette[n - 1]!.name || t('colourName', { n }))
+  const status = replacing
+    ? t('replaceColourHint', { name: entryName(selected) })
     : `${last ? t('cellPosition', { row: lineToRow(chart, last.line), stitch: columnToStitch(chart, last.column) }) : t('gridSize', { stitches: chart.stitches, rows: chart.rows })} · ${t(saving ? 'savingChanges' : 'savedChanges')}`
   const hint = zoomed ? t('zoomedHint') : painted ? '' : tool === 'hand' ? t('choosePaintHint') : tool === 'paint' ? t('paintHint') : ''
 
@@ -188,7 +203,7 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
         <a className="round" href={paths.project(chart.projectId)} aria-label={t('back')} title={t('back')}><Icon name="back" /></a>
         <div>
           <h1>{chart.name}</h1>
-          <p role="status" className={merging ? 'hint' : ''}>{status}</p>
+          <p role="status" className={replacing ? 'hint' : ''}>{status}</p>
         </div>
         <a className="button" href={paths.chart(chart.id)}>{t('doneEditing')}</a>
       </header>
@@ -246,9 +261,17 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
         </div>
 
         <div className="editor-colours">
-          <ColourButton label={t('changeColour')} value={palette[selected - 1]?.color} onChange={recolour} />
-          <button aria-pressed={merging} disabled={selected === 0} onClick={() => setMerging(!merging)}>{t('mergeColour')}</button>
-          <button disabled={palette.length >= MAX_EDITOR_COLOURS} onClick={add}>{t('addColour')}</button>
+          {replacing ? (
+            <>
+              <ColourButton label={t('otherColour')} value={palette[selected - 1]?.color ?? '#888888'} onChange={replaceWith} />
+              <button onClick={() => setReplacing(false)}>{t('cancel')}</button>
+            </>
+          ) : (
+            <>
+              <button disabled={selected === 0} onClick={() => setReplacing(true)}>{t('replaceColour')}</button>
+              <button disabled={palette.length >= MAX_EDITOR_COLOURS} onClick={add}>{t('addColour')}</button>
+            </>
+          )}
         </div>
 
         <div className="editor-view">

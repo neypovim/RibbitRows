@@ -163,9 +163,10 @@ export const en = {
   legendEntry: '{name}: {count} stitches',
   emptyCells: 'Empty',
   colourName: 'Color {n}',
-  changeColour: 'Change color',
-  mergeColour: 'Merge into…',
-  mergeHint: '{name}: tap the color that should replace it.',
+  replaceColour: 'Replace color',
+  replaceColourHint: '{name}: tap the color that should replace it.',
+  otherColour: 'Other color…',
+  colourReplaced: 'Replaced with: {name}. Cells changed: {count}.',
   addColour: 'Add color',
 
   calculators: 'Calculators',

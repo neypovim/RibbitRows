@@ -108,6 +108,24 @@ describe('colors', () => {
     editor.undo()
     expect(editor.palette).toEqual(palette)
   })
+  it('replaces a color with a new one, in one step', () => {
+    expect(editor.replace(1, '#abcdef')).toBe(1)
+    expect(editor.palette.map((e) => e.color)).toEqual(['#abcdef', '#222222', '#333333'])
+    expect(cells()).toEqual(START)
+    editor.undo()
+    expect([editor.palette, editor.canUndo]).toEqual([palette, false])
+  })
+  it('merges when the new color is in the palette already, in one step', () => {
+    expect(editor.replace(1, '#333333')).toBe(2)
+    expect(editor.palette.map((e) => e.id)).toEqual(['c2', 'c3'])
+    expect(countCells(editor.data, 2)).toEqual([12, 3, 5])
+    editor.undo()
+    expect([cells(), editor.palette, editor.canUndo]).toEqual([START, palette, false])
+  })
+  it('replaces nothing with the same color, and no empty cells', () => {
+    expect([editor.replace(2, '#222222'), editor.replace(0, '#abcdef'), editor.replace(0, '#222222'), editor.replace(9, '#abcdef')]).toEqual([null, null, null, null])
+    expect(editor.canUndo).toBe(false)
+  })
   it('limits the palette', () => {
     for (let n = 4; n <= MAX_EDITOR_COLOURS; n++) expect(editor.addColour({ id: `c${n}`, name: '', color: '#000000' })).toBe(n)
     expect(editor.addColour({ id: 'more', name: '', color: '#000000' })).toBeNull()
