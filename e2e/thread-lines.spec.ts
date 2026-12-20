@@ -17,7 +17,7 @@ test('takes the threads of a picture chart by hand', async ({ page }, info) => {
   await expect(dialog).toContainText('Введіть нитки з її легенди')
   await dialog.getByRole('button', { name: 'Додати нитку' }).tap()
 
-  const [code, name, count] = [dialog.getByLabel('Код DMC, якщо є'), dialog.getByLabel('Назва або символ'), dialog.getByLabel('Хрестики')]
+  const [code, name, count] = [dialog.getByLabel('Код нитки, якщо є'), dialog.getByLabel('Назва або символ'), dialog.getByLabel('Хрестики')]
   const another = dialog.getByRole('button', { name: 'Зберегти й додати ще' })
   await expect(code).toBeFocused()
   await count.fill('12')
@@ -31,7 +31,7 @@ test('takes the threads of a picture chart by hand', async ({ page }, info) => {
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('form.png') })
   await count.press('Enter')
-  await expect(dialog.getByRole('status')).toHaveText('Додано: DMC 310')
+  await expect(dialog.getByRole('status')).toHaveText('Додано: Код 310')
   await expect(code).toBeFocused()
   await expect(count).toHaveValue('')
   await name.fill('Золото ★')
@@ -43,13 +43,13 @@ test('takes the threads of a picture chart by hand', async ({ page }, info) => {
   await dialog.getByRole('button', { name: 'Змінити: Золото ★' }).tap()
   await code.fill('e3852')
   await dialog.getByRole('button', { name: 'Зберегти', exact: true }).tap()
-  await expect(dialog.getByRole('listitem').nth(1)).toContainText('DMC E3852 · Золото ★')
+  await expect(dialog.getByRole('listitem').nth(1)).toContainText('Код E3852 · Золото ★')
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('list.png') })
-  await dialog.getByRole('button', { name: 'Видалити: DMC 310' }).tap()
+  await dialog.getByRole('button', { name: 'Видалити: Код 310' }).tap()
   await expect(dialog.getByRole('listitem')).toHaveCount(1)
   await dialog.getByRole('button', { name: 'Скасувати' }).tap()
-  await expect(dialog.getByRole('listitem').first()).toContainText('DMC 310')
+  await expect(dialog.getByRole('listitem').first()).toContainText('Код 310')
 
   await page.reload()
   await page.getByRole('button', { name: 'Нитки' }).tap()

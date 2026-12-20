@@ -203,7 +203,7 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
     const thread = craft === 'embroidery' ? palette[n - 1]?.thread : undefined
     return thread && showCode(thread)
   }
-  const legendName = (n: number) => [entryName(n), ...(codeOf(n) ? [`DMC ${codeOf(n)}`] : [])].join(', ')
+  const legendName = (n: number) => [entryName(n), ...(codeOf(n) ? [t('threadWithCode', { code: codeOf(n)! })] : [])].join(', ')
   const status = replacing
     ? t('replaceColourHint', { name: entryName(selected) })
     : `${last ? t('cellPosition', { row: lineToRow(chart, last.line), stitch: columnToStitch(chart, last.column) }) : t('gridSize', { stitches: chart.stitches, rows: chart.rows })} · ${t(saving ? 'savingChanges' : 'savedChanges')}`

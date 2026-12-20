@@ -61,7 +61,7 @@ export function ThreadsDialog({ palette, counts, failed, entryName, onChange, on
                 <strong>{entryName(n)}</strong>
                 <span className="muted">{t('stitches')}: {number(counts[n]!)}</span>
               </div>
-              <CodeField label={t('threadCode', { name: entryName(n) })} thread={entry.thread} onChange={(thread) => onChange(n, thread)} />
+              <CodeField title={t('code')} label={t('threadCode', { name: entryName(n) })} thread={entry.thread} onChange={(thread) => onChange(n, thread)} />
               {total && others.length > 0 && <p className="muted">{t('sharedThread', { names: others.map(entryName).join(', '), count: number(total.cells) })}</p>}
             </li>
           )
@@ -74,7 +74,7 @@ export function ThreadsDialog({ palette, counts, failed, entryName, onChange, on
   )
 }
 
-function CodeField({ label, thread, onChange }: { label: string; thread?: Thread; onChange: (thread: Thread | null) => void }) {
+function CodeField({ title, label, thread, onChange }: { title: string; label: string; thread?: Thread; onChange: (thread: Thread | null) => void }) {
   const [code, setCode] = useState(thread?.code ?? '')
   const next = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return
@@ -86,7 +86,7 @@ function CodeField({ label, thread, onChange }: { label: string; thread?: Thread
   }
   return (
     <label>
-      <span aria-hidden="true">DMC</span>
+      <span aria-hidden="true">{title}</span>
       <input
         aria-label={label}
         value={code}

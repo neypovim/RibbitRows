@@ -4,7 +4,7 @@ import { checkLayout, resize } from './layout'
 import { seedFrog } from './seed'
 
 const legend = (page: Page, name: string) => page.locator('.legend').getByRole('button', { name: new RegExp(`^${name}[,:]`) })
-const code = (page: Page, name: string) => page.getByLabel(`DMC code: ${name}`)
+const code = (page: Page, name: string) => page.getByLabel(`Code: ${name}`)
 const dialog = (page: Page) => page.getByRole('dialog')
 const cells = (n: number) => frogData().filter((v) => v === n).length
 const openThreads = (page: Page) => page.getByRole('button', { name: 'Threads', exact: true }).tap()
@@ -63,7 +63,7 @@ test('takes a thread code for every color, and shows it in the legend', async ({
   await close(page)
   await expect(dialog(page)).toHaveCount(0)
   await expect(legend(page, 'cream')).toHaveText(`4B5200${cells(4)}`)
-  await expect(legend(page, 'green')).toHaveAccessibleName(`green, DMC BLANC: ${cells(2)} stitches`)
+  await expect(legend(page, 'green')).toHaveAccessibleName(`green, Code BLANC: ${cells(2)} stitches`)
   await expect(legend(page, 'ink')).toHaveText(`3${cells(3)}`)
   for (const [width, height] of [[320, 568], [1280, 800], [844, 390], [360, 640]] as const) {
     await resize(page, width, height)
@@ -102,10 +102,10 @@ test('fits a very small phone in Ukrainian', async ({ page }, info) => {
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('editor-uk-320.png') })
   await page.getByRole('button', { name: 'Нитки', exact: true }).tap()
-  await page.getByLabel('Код DMC: lime').fill('b5200')
-  await page.getByLabel('Код DMC: coral').fill('B5200')
+  await page.getByLabel('Код: lime').fill('b5200')
+  await page.getByLabel('Код: coral').fill('B5200')
   await expect(dialog(page).getByText('Та сама нитка: coral')).toHaveCount(0)
-  await page.getByLabel('Код DMC: coral').press('Enter')
+  await page.getByLabel('Код: coral').press('Enter')
   await expect(dialog(page).getByText('Та сама нитка: coral')).toHaveCount(1)
   await checkLayout(page)
   expect(await dialog(page).evaluate((e) => [e, ...e.querySelectorAll('li, input')].filter((x) => x.scrollWidth > x.clientWidth + 1).length)).toBe(0)

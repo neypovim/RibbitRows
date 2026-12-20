@@ -3,12 +3,12 @@ import { createPortal } from 'react-dom'
 import { changeThreadLines } from '../../db/repository'
 import { parseThread, showCode } from '../../domain/cells/threads'
 import { MAX_CROSSES, MAX_THREAD_CODE, MAX_THREAD_LINES, MAX_THREAD_NAME, type ImageChart, type ThreadLine } from '../../domain/types'
-import { useI18n } from '../../i18n'
+import { useI18n, type Translate } from '../../i18n'
 import { NumberField, parseWhole } from '../grid-fit/LayoutFields'
 import './threads.css'
 
 /** The code and the name, as far as they are there. */
-const lineName = ({ name, thread }: ThreadLine) => [...(thread ? [`DMC ${showCode(thread)}`] : []), ...(name ? [name] : [])].join(' · ')
+const nameOf = (t: Translate, { name, thread }: ThreadLine) => [...(thread ? [t('threadWithCode', { code: showCode(thread) })] : []), ...(name ? [name] : [])].join(' · ')
 
 /** Lists the threads that were typed in for a chart with an image, and adds, changes and deletes them. */
 export function ThreadLinesDialog({ chart, onClose }: { chart: ImageChart; onClose: () => void }) {
@@ -21,6 +21,7 @@ export function ThreadLinesDialog({ chart, onClose }: { chart: ImageChart; onClo
   const [deleted, setDeleted] = useState<{ line: ThreadLine; index: number } | null>(null)
   const [failed, setFailed] = useState(false)
   const lines = chart.threads ?? []
+  const lineName = (line: ThreadLine) => nameOf(t, line)
   const number = (n: number) => n.toLocaleString(language)
 
   useEffect(() => {

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Chart } from '../types'
 import { CROSS_STITCH_FIELDS, countLines, DEFAULT_CROSS_STITCH, evaluateCrossStitch, sameLines, type CountLine, type CrossStitchForm } from './crossStitch'
 
-const dmc = (code: string) => ({ brand: 'dmc' as const, code })
-const line = (count: number, code?: string): CountLine => ({ name: '', ...(code && { thread: dmc(code) }), count })
+const withCode = (code: string) => ({ brand: 'dmc' as const, code })
+const line = (count: number, code?: string): CountLine => ({ name: '', ...(code && { thread: withCode(code) }), count })
 const evaluate = (lines: CountLine[], changes: Partial<CrossStitchForm> = {}) => evaluateCrossStitch({ ...DEFAULT_CROSS_STITCH, ...changes }, lines)
 const one = (count: number, changes: Partial<CrossStitchForm> = {}) => evaluate([line(count)], changes).threads![0]!
 /** The most crosses that one skein is enough for, at each end. */
@@ -67,12 +67,12 @@ it('names the fields that are empty or make no sense', () => {
 describe('counts of a chart', () => {
   const base = { id: 'c', projectId: 'p', name: '', order: 0, rows: 2, stitches: 3 }
   it('come from its cells, for every color', () => {
-    const palette = [{ id: 'a', name: 'ink', color: '#000000', thread: dmc('310') }, { id: 'b', name: '', symbol: 'x' }]
+    const palette = [{ id: 'a', name: 'ink', color: '#000000', thread: withCode('310') }, { id: 'b', name: '', symbol: 'x' }]
     const lines = countLines({ ...base, source: 'cells' } as Chart, { palette, data: Uint8Array.from([0, 1, 1, 2, 1, 0]) })
-    expect(lines).toEqual([{ name: 'ink', color: '#000000', thread: dmc('310'), count: 3 }, { name: '', count: 1 }])
+    expect(lines).toEqual([{ name: 'ink', color: '#000000', thread: withCode('310'), count: 3 }, { name: '', count: 1 }])
   })
   it('come from the typed threads, if it is an image', () => {
-    expect(countLines({ ...base, source: 'image', threads: [{ id: 'x', name: '●', thread: dmc('310'), count: 12 }] } as unknown as Chart, undefined)).toEqual([{ name: '●', thread: dmc('310'), count: 12 }])
+    expect(countLines({ ...base, source: 'image', threads: [{ id: 'x', name: '●', thread: withCode('310'), count: 12 }] } as unknown as Chart, undefined)).toEqual([{ name: '●', thread: withCode('310'), count: 12 }])
     expect(countLines({ ...base, source: 'image' } as Chart, undefined)).toEqual([])
   })
   it('are the same only with the same colors, threads and numbers', () => {

@@ -123,7 +123,7 @@ function ThreadResult({ thread: { lines: places, thread, crosses, lower, upper }
         {places.map((i) => lines[i]!.color && <span key={i} className="thread-colour" style={{ background: lines[i]!.color }} />)}
       </span>
       <div>
-        <strong>{thread ? `DMC ${showCode(thread)}` : names}</strong>
+        <strong>{thread ? t('threadWithCode', { code: showCode(thread) }) : names}</strong>
         {thread && names && <span>{names}</span>}
         <span className="muted">{t('crossCount', { n: number(crosses) })}</span>
         <span className="muted">{t('metersFromSkein', { n: range(meters(lower.meters), meters(upper.meters)) })}</span>
