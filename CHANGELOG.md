@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Counter: marks remind you what to do in a row of a chart, once or every few rows. The "Marks" button adds, changes and deletes them.
+- Counter: a mark is shown when its row is reached, as a card in the counter panel, or as a strip over the top of the chart when the panel has no room. It stays until it is dismissed or the row is left.
+- Backups include marks. A backup is written as version 4 only if a chart has marks, and as version 3 otherwise. Versions 1 to 4 can be imported.
+- Import: when a project is already on the device, the number of marks in both versions is shown before choosing one.
+
 ## 0.2.0
 
 - Yarn calculator: messages name the missing number and where to enter it, and complete pieces are counted in a partial total while others are incomplete.
