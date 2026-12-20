@@ -80,6 +80,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const notify = useNotify()
   const canvas = useRef<ZoomCanvasHandle>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const chartBox = useRef<HTMLDivElement>(null)
   const [dock, setDock] = useDock()
   const turned = useTurned()
   const [size, setSize] = usePanelSize()
@@ -169,8 +170,11 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const side = craft === 'knitting' && chart.alternating ? ` · ${t(direction === 'rtl' ? 'rightSide' : 'wrongSide')}` : ''
   const reminder = showBanner && (
     <MarkBanner
+      // Other marks start with one line again.
+      key={`${progress.currentRow} ${open.map((m) => m.id).join()} ${passed.join()}`}
       ref={card ? undefined : banner}
       card={card}
+      cover={card ? panel : chartBox}
       t={t}
       row={progress.currentRow}
       open={open}
@@ -284,7 +288,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
             </div>
           </div>
         </div>
-        <div className="tracker-canvas">
+        <div ref={chartBox} className="tracker-canvas">
           <div className="strip" style={{ top: AXES.top }} aria-live="polite">
             {!card && reminder}
           </div>

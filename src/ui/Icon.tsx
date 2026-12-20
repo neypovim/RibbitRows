@@ -19,6 +19,7 @@ const PATHS = {
   calculator: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16.500h.01M12 16.500h.01M15 16.500h.01',
   shrink: 'M6 3l6 6 6-6M6 21l6-6 6 6',
   grow: 'M6 9l6-6 6 6M6 15l6 6 6-6',
+  down: 'M5 9l7 7 7-7',
   tools: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
   close: 'M6 6l12 12M18 6L6 18',
   flag: 'M6 21V4h13l-3.5 4.5L19 13H6',

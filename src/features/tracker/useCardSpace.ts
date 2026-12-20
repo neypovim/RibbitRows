@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState, type RefObject } from 'react'
 
-/** Enough for the number of the row, two lines of text and the button that dismisses it. */
+/** Enough for one line of text and the buttons. */
 const MIN_WIDTH = 240
-const MIN_HEIGHT = 88
+const MIN_HEIGHT = 52
 
 /** Whether the free part of the panel has room for a card. Its content does not matter, so a long text never changes the answer. */
 export function useCardSpace(space: RefObject<HTMLElement | null>): boolean {

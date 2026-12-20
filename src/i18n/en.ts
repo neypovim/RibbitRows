@@ -140,6 +140,10 @@ export const en = {
   markMore: '{n} more',
   marksPassed: 'Passed on the way:',
   dismissMark: 'Dismiss the reminder',
+  expandMark: 'Show the whole text',
+  collapseMark: 'Collapse',
+  markFull: 'Reminder',
+  markPassed: 'Passed row {row}:',
 
   createFromPicture: 'Create chart from picture',
   picture: 'Picture',

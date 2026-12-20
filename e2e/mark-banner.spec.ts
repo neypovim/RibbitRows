@@ -9,6 +9,9 @@ const row = (page: Page) => page.locator('.counter.lime .counter-value')
 const control = (page: Page, name: string) => page.locator('.controls').getByRole('button', { name })
 const finish = (page: Page) => control(page, 'Закрити ряд').tap()
 const undo = (page: Page) => control(page, 'Скасувати дію').tap()
+const full = (page: Page) => page.getByRole('group', { name: 'Нагадування' })
+const arrow = (page: Page) => page.getByRole('button', { name: 'Показати весь текст' })
+const collapse = (page: Page) => full(page).getByRole('button', { name: 'Згорнути' })
 const dismiss = (page: Page) => page.getByRole('button', { name: 'Закрити нагадування' }).tap()
 
 /** Phones on their side have settings of their own for the panel. */
@@ -72,7 +75,8 @@ test('reminds when a row is reached, and only then', async ({ page }, info) => {
   }
   const before = await buttons()
   await finish(page)
-  await expect(banner(page).locator('p')).toHaveText(['Ряд 43: Почати зменшення', 'Ряд 43: Прибавка'])
+  await expect(banner(page).locator('p')).toHaveText('Ряд 43: Почати зменшення')
+  await expect(banner(page)).toContainText('ще 1')
   // Nothing moves under a finger that keeps tapping.
   expect(await buttons()).toEqual(before)
   await checkLayout(page)
@@ -132,12 +136,13 @@ test('tells what a jump went past, but never with a long list', async ({ page },
   await jump(page, 101, 'first')
   await expect(row(page)).toHaveText('101')
   // 42, 44 and so on up to 100 are 30 rows.
-  await expect(banner(page).locator('p')).toHaveText(['Пройдено дорогою: ще 27', 'Ряд 100: Прибавка', 'Ряд 98: Прибавка', 'Ряд 96: Прибавка'])
-  const hidden = () => banner(page).locator('div').evaluate((e) => e.scrollHeight - e.clientHeight)
-  // All of it fits, apart from the space below the last line.
-  expect(await hidden()).toBeLessThanOrEqual(10)
+  await expect(banner(page).locator('p')).toHaveText('Пройдено ряд 100: Прибавка')
+  await expect(banner(page)).toContainText('ще 29')
+  await arrow(page).tap()
+  await expect(full(page).locator('p')).toHaveText(['Ряд 100: Прибавка', 'Ряд 98: Прибавка', 'Ряд 96: Прибавка', 'ще 27'])
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('passed.png') })
+  await collapse(page).tap()
   await control(page, '+1 петля').tap()
   await expect(page.locator('.tracker-line')).toContainText('✓ 2 / 72')
   await expect(banner(page)).toBeVisible()
@@ -151,7 +156,7 @@ test('tells what a jump went past, but never with a long list', async ({ page },
   // Tapping the last stitch completes a row that was never the current one.
   await jump(page, 42, 'last')
   await expect(row(page)).toHaveText('43')
-  await expect(banner(page)).toContainText('Ряд 42: Прибавка')
+  await expect(banner(page)).toContainText('Пройдено ряд 42: Прибавка')
   // A mark that is deleted leaves nothing behind.
   await page.getByRole('button', { name: 'Мітки' }).tap()
   await page.getByRole('button', { name: 'Видалити: Прибавка' }).tap()
@@ -193,7 +198,7 @@ test(`keeps the current row in view with the panel on every side${panelSize === 
     await expect(row(page), at).toHaveText('41')
     await expect(banner(page), at).toHaveCount(0)
     await finish(page)
-    await expect(banner(page), at).toContainText('ще 1')
+    await expect(banner(page), at).toContainText('ще 3')
     await checkLayout(page)
     const button = (await page.getByRole('button', { name: 'Закрити нагадування' }).boundingBox())!
     const chart = (await page.locator('.zoom-canvas').boundingBox())!
@@ -231,7 +236,7 @@ for (const [width, height, usual] of [[1920, 1000, 'card'], [360, 640, 'strip']]
       await finish(page)
       await expect(banner(page), at).toBeVisible()
       await expect(page.locator(place === 'card' ? '.panel .mark-banner' : '.tracker-canvas .mark-banner'), at).toHaveCount(1)
-      await expect(banner(page).locator('p'), at).toHaveText(place === 'card' ? ['Ряд 42', text] : [`Ряд 42: ${text}`])
+      await expect(banner(page).locator('p'), at).toHaveText(`Ряд 42: ${text}`)
       expect(await boxes(), at).toEqual(before)
       await checkLayout(page)
       const shown = (await banner(page).boundingBox())!
@@ -263,24 +268,76 @@ for (const [width, height, usual] of [[1920, 1000, 'card'], [360, 640, 'strip']]
     }
   })
 
-test('scrolls long marks in the card, and keeps its button', async ({ page }, info) => {
-  const long = 'Довгий опис того, що саме треба зробити в цьому ряді, '.repeat(2)
-  await open(page, [1, 2, 3, 4].map((n) => ({ id: String(n), text: `${n} ${long}`.slice(0, 100), row: 42 })))
-  await resize(page, 1920, 1000)
-  for (const dock of ['left', 'bottom']) {
-    await putPanel(page, dock)
+const LONG = 'Довгий опис того, що саме треба зробити в цьому ряді, '.repeat(2)
+const longMarks = (row: number) => [1, 2, 3, 4].map((n) => ({ id: `${row} ${n}`, text: `${n} ${LONG}`.slice(0, 100), row }))
+
+for (const [width, height, dock, panelSize] of [
+  [320, 568, 'bottom', 'full'], [320, 568, 'bottom', 'mini'], [320, 568, 'left', 'mini'], [320, 568, 'right', 'full'], [752, 280, 'top', 'full'], [752, 280, 'left', 'mini'],
+  [1280, 828, 'left', 'full'], [1920, 1000, 'bottom', 'full'],
+] as const)
+  test(`expands long marks at ${width} x ${height}, ${dock}, ${panelSize}`, async ({ page }, info) => {
+    await open(page, [...longMarks(42), { id: 'next', text: LONG.slice(0, 100), row: 43 }])
+    await putPanel(page, dock, panelSize)
+    await resize(page, width, height)
     await page.reload()
-    await expect(page.locator('.zoom-canvas')).toBeVisible()
-    if ((await row(page).textContent()) === '41') await finish(page)
-    await expect(page.locator('.panel .mark-banner')).toContainText('ще 1')
+    await finish(page)
+    await expect(row(page)).toHaveText('42')
+    // One line, however long the text is, with the beginning in view.
+    expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(50)
+    const line = await banner(page).locator('p').evaluate((e) => ({ cut: e.scrollWidth > e.clientWidth, width: e.clientWidth, overflow: getComputedStyle(e).textOverflow }))
+    expect(line).toMatchObject({ cut: true, overflow: 'ellipsis' })
+    expect(line.width).toBeGreaterThan(60)
+    await expect(arrow(page)).toHaveAttribute('aria-expanded', 'false')
     await checkLayout(page)
-    const card = (await banner(page).boundingBox())!
-    const space = (await page.locator('.card-space').boundingBox())!
-    expect(card.y + card.height, dock).toBeLessThanOrEqual(space.y + space.height + 1)
-    await banner(page).getByText('ще 1').scrollIntoViewIfNeeded()
-    await expect(banner(page).getByText('ще 1')).toBeInViewport({ ratio: 1 })
-    await page.screenshot({ path: info.outputPath(`long-${dock}.png`) })
-  }
-  await dismiss(page)
-  await expect(banner(page)).toHaveCount(0)
-})
+    await page.screenshot({ path: info.outputPath('collapsed.png') })
+
+    const inPanel = (await page.locator('.panel .mark-banner').count()) === 1
+    expect(inPanel).toBe(width >= 1280)
+    const status = await page.locator('.status').textContent()
+    await arrow(page).tap()
+    await expect(page.locator('.mark-banner [aria-expanded]')).toHaveAttribute('aria-expanded', 'true')
+    await expect(collapse(page)).toBeFocused()
+    await checkLayout(page)
+    await page.screenshot({ path: info.outputPath('expanded.png') })
+    // All of every text can be scrolled to, and the button stays.
+    const texts = full(page).locator('p')
+    await expect(texts).toHaveText(longMarks(42).map((m) => m.text.trim()))
+    await texts.last().evaluate((e) => e.scrollIntoView({ block: 'end' }))
+    await expect(texts.last()).toBeInViewport()
+    await expect(collapse(page)).toBeInViewport({ ratio: 1 })
+
+    // It takes every tap: none reaches a button or the chart below it.
+    const area = (await full(page).boundingBox())!
+    const host = (await page.locator(inPanel ? '.panel' : '.tracker-canvas').boundingBox())!
+    if (inPanel) expect(area.height).toBeCloseTo(host.height + 6, 0)
+    else expect(area.y + area.height).toBeLessThanOrEqual(host.y + host.height + 1)
+    for (const x of [0.06, 0.3, 0.5, 0.9])
+      for (const y of [0.45, 0.7, 0.95]) await page.touchscreen.tap(area.x + area.width * x, area.y + area.height * y)
+    await expect(full(page)).toBeVisible()
+    expect(await page.locator('.status').textContent()).toBe(status)
+    await collapse(page).tap()
+    await expect(full(page)).toHaveCount(0)
+    await expect(arrow(page)).toBeFocused()
+    await expect(arrow(page)).toHaveAttribute('aria-expanded', 'false')
+    expect(await page.locator('.status').textContent()).toBe(status)
+
+    // Escape closes it as well.
+    await arrow(page).tap()
+    await page.keyboard.press('Escape')
+    await expect(full(page)).toHaveCount(0)
+    await expect(arrow(page)).toBeFocused()
+
+    // The marks of another row start with one line, also after coming back.
+    await arrow(page).tap()
+    await expect(full(page)).toBeVisible()
+    // By script, because the button may be covered.
+    await page.locator('.controls .finish').evaluate((e: HTMLElement) => e.click())
+    await expect(row(page)).toHaveText('43')
+    await expect(banner(page)).toContainText('Ряд 43:')
+    await expect(full(page)).toHaveCount(0)
+    await undo(page)
+    await expect(banner(page)).toContainText('Ряд 42:')
+    await expect(full(page)).toHaveCount(0)
+    await dismiss(page)
+    await expect(banner(page)).toHaveCount(0)
+  })

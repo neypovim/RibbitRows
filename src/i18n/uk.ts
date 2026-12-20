@@ -142,6 +142,10 @@ export const uk: Messages = {
   markMore: 'ще {n}',
   marksPassed: 'Пройдено дорогою:',
   dismissMark: 'Закрити нагадування',
+  expandMark: 'Показати весь текст',
+  collapseMark: 'Згорнути',
+  markFull: 'Нагадування',
+  markPassed: 'Пройдено ряд {row}:',
 
   createFromPicture: 'Створити схему з картинки',
   picture: 'Картинка',
