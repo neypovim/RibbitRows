@@ -37,6 +37,8 @@ body:has(.editor) .toast-top { top: calc(72px + env(safe-area-inset-top)); }
 .editor-panel :is(.editor-tools, .editor-colours) button[aria-pressed='true'] { border-color: var(--yellow); background: var(--yellow); color: var(--ink); }
 
 .legend { grid-area: legend; display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 5px; max-height: 142px; overflow-y: auto; }
+/* Long labels like “Малювати” need the whole width on a very small phone. */
+.editor-panel .editor-tools button { padding-inline: 0; }
 .editor-panel .legend button { display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 2px 6px 2px 4px; font-variant-numeric: tabular-nums; }
 .editor-panel .legend button[aria-pressed='true'] { border-color: var(--yellow); background: var(--night-ring); }
 .editor-panel .legend button[aria-pressed='true']:active { background: var(--night-dash); }
@@ -70,6 +72,9 @@ body:has(.editor) .toast-top { top: calc(72px + env(safe-area-inset-top)); }
 /* Short phones: the chart keeps its space. */
 @media (max-height: 700px) {
   .legend { max-height: 93px; }
+}
+@media (max-width: 340px) {
+  .editor-tools span { font-size: 0.72rem; }
 }
 /* Wide screens and phones on their side: the panel goes to the left. */
 @media (min-width: 760px), (orientation: landscape) and (max-height: 560px) {
