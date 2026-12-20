@@ -1,9 +1,11 @@
 import { CROSS_STITCH_VERSION } from '../domain/calc/crossStitch'
 import type { CalculatorForm } from '../domain/calc/form'
+import { findPart } from '../domain/calc/parts'
 import { FORMULA_VERSION } from '../domain/calc/yarn'
+import { counterGrid, fitCounter, followPart, hasStarted, startAtRow } from '../domain/progress/counter'
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
-import { MAX_CALCULATION_NAME, MAX_COUNTER_NAME, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Counter, type CounterSource, type Craft, type CrossStitchCalculation, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
+import { MAX_CALCULATION_NAME, MAX_COUNTER_NAME, MAX_GRID, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Counter, type CounterSource, type Craft, type CrossStitchCalculation, type GridLayout, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
 import { removeDrafts } from '../platform/calculatorForms'
 import { db } from './db'
 
@@ -199,14 +201,18 @@ export async function deleteChart(id: string): Promise<void> {
 
 export type NewCounter = Omit<Counter, 'id' | 'projectId' | 'order' | 'marks'>
 
-function counterName(name: string): string {
-  const trimmed = name.trim().slice(0, MAX_COUNTER_NAME)
-  if (!trimmed) throw new Error('A counter needs a name')
-  return trimmed
+/** With a tidy name, or an error if the counter cannot be used. */
+function checked<T extends NewCounter>(counter: T): T {
+  const name = counter.name.trim().slice(0, MAX_COUNTER_NAME)
+  if (!name) throw new Error('A counter needs a name')
+  for (const n of [counter.rows, counter.stitches])
+    if (n !== undefined && !(Number.isInteger(n) && n >= 1 && n <= MAX_GRID)) throw new Error('Not a number of rows or stitches')
+  return { ...counter, name }
 }
 
 /** Adds a counter at the end of the list of a project. Returns its id. There is at most one for every part that is knitted. */
-export async function addCounter(projectId: string, counter: NewCounter): Promise<string> {
+export async function addCounter(projectId: string, counter: NewCounter, firstRow = 1): Promise<string> {
+  if (!(Number.isInteger(firstRow) && firstRow >= 1 && firstRow <= counterGrid(counter).rows)) throw new Error('Not a row of the counter')
   const id = crypto.randomUUID()
   await db.transaction('rw', db.projects, db.counters, db.calculations, db.progress, async () => {
     if (!(await db.projects.get(projectId))) throw new Error('Project not found')
@@ -218,11 +224,24 @@ export async function addCounter(projectId: string, counter: NewCounter): Promis
       if (existing.some((c) => same(c.source))) throw new Error('This part has a counter already')
     }
     const order = Math.max(-1, ...existing.map((c) => c.order)) + 1
-    await db.counters.add({ ...counter, name: counterName(counter.name), id, projectId, order })
-    await db.progress.add(initialProgress(id))
+    await db.counters.add({ ...checked(counter), id, projectId, order })
+    await db.progress.add(startAtRow(id, firstRow))
     await touch(projectId)
   })
   return id
+}
+
+/** Changes a counter that is stored now. Its progress is kept, also the rows beyond a new end. */
+export async function changeCounter(id: string, change: (counter: Counter) => Counter): Promise<void> {
+  await db.transaction('rw', db.projects, db.counters, db.progress, async () => {
+    const counter = await db.counters.get(id)
+    const progress = await db.progress.get(id)
+    if (!counter || !progress) throw new Error('Counter not found')
+    const changed = checked(change(counter))
+    await db.counters.put(changed)
+    await db.progress.put(fitCounter(progress, changed))
+    await touch(counter.projectId)
+  })
 }
 
 export async function deleteCounter(id: string): Promise<void> {
@@ -242,21 +261,24 @@ async function releaseCounters(calculation: Pick<SavedCalculation, 'id' | 'proje
 }
 
 /**
- * Applies a change to the stored progress, so quick taps never work from stale state.
+ * Applies a change to the stored progress of a chart or a counter, so quick taps never work from stale state.
  * Returns the progress before and after the change, or null if nothing changed.
  */
 export async function changeProgress(
-  chartId: string,
-  change: (progress: Progress, chart: Chart) => Progress,
+  id: string,
+  change: (progress: Progress, grid: GridLayout) => Progress,
 ): Promise<{ before: Progress; after: Progress } | null> {
-  return db.transaction('rw', db.projects, db.charts, db.progress, async () => {
-    const chart = await db.charts.get(chartId)
-    const before = await db.progress.get(chartId)
-    if (!chart || !before) return null
-    const after = change(before, chart)
+  return db.transaction('rw', db.projects, db.charts, db.counters, db.progress, async () => {
+    const chart = await db.charts.get(id)
+    const counter = chart ? undefined : await db.counters.get(id)
+    const before = await db.progress.get(id)
+    const owner = chart ?? counter
+    if (!owner || !before) return null
+    // A step that is undone may be from before the numbers of the counter have changed.
+    const after = counter ? fitCounter(change(before, counterGrid(counter)), counter) : change(before, chart!)
     if (after === before) return null
     await db.progress.put(after)
-    await touch(chart.projectId)
+    await touch(owner.projectId)
     return { before, after }
   })
 }
@@ -308,11 +330,24 @@ async function changeCalculation(id: string, change: (calculation: SavedCalculat
   })
 }
 
-/** Saves changed inputs. They were calculated with the formulas of this app, whatever they were saved with before. */
+/**
+ * Saves changed inputs. They were calculated with the formulas of this app, whatever they were saved with before.
+ * Counters of its parts follow only if nothing has been counted yet. Others keep their numbers until the user decides.
+ */
 export async function updateCalculation(id: string, inputs: CalculatorForm): Promise<void> {
-  await changeCalculation(id, (c) => {
-    if (c.kind) throw new Error('Another kind of calculation')
-    return { ...c, inputs, formulaVersion: FORMULA_VERSION }
+  await db.transaction('rw', db.projects, db.calculations, db.counters, db.progress, async () => {
+    await changeCalculation(id, (c) => {
+      if (c.kind) throw new Error('Another kind of calculation')
+      return { ...c, inputs, formulaVersion: FORMULA_VERSION }
+    })
+    const calculation = (await db.calculations.get(id))!
+    await releaseCounters(calculation, (source) => findPart(inputs, source) === 'gone')
+    for (const counter of await db.counters.where('projectId').equals(calculation.projectId).toArray()) {
+      if (counter.source?.calculationId !== id) continue
+      const part = findPart(inputs, counter.source)
+      const progress = await db.progress.get(counter.id)
+      if (typeof part === 'object' && progress && !hasStarted(progress)) await db.counters.put(followPart(counter, part))
+    }
   })
   removeDrafts([id])
 }

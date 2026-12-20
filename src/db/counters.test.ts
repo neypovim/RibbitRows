@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SWEATER_INPUTS } from '../../test-support/calculations'
 import { stubStorage } from '../../test-support/storage'
 import { EMPTY_FORM } from '../domain/calc/form'
-import { addStitch, finishRow } from '../domain/progress/progress'
+import { findPart, type Part } from '../domain/calc/parts'
+import { partHasChanged, takeOverPart, withNumbers } from '../domain/progress/counter'
+import { addStitch, finishRow, removeStitch } from '../domain/progress/progress'
 import { DEFAULT_LAYOUT, type CounterSource } from '../domain/types'
 import { db } from './db'
-import { addCalculation, addCellsChart, addCounter, changeMarks, changeProgress, createProject, deleteCalculation, deleteChart, deleteCounter, deleteProject } from './repository'
+import { addCalculation, addCellsChart, addCounter, changeCounter, changeMarks, changeProgress, createProject, deleteCalculation, deleteChart, deleteCounter, deleteProject, updateCalculation } from './repository'
 
 const addChart = (projectId: string) =>
   addCellsChart(projectId, { ...DEFAULT_LAYOUT, name: 'Chart', rows: 4, stitches: 3, cellRatio: 1 }, { palette: [], data: new Uint8Array(12) })
@@ -110,5 +112,84 @@ describe('progress of counters', () => {
     expect(await db.counters.get(id)).toEqual({ id, projectId, name: 'Sleeve', order: 0, rows: 116, marks: [{ id: 'a', text: 'Increase', row: 6 }] })
     expect(await db.progress.get(id)).toEqual(progress)
     expect(await db.counters.get(linked)).toEqual(before)
+  })
+})
+
+describe('counting', () => {
+  it('does not lose quick taps, and can start in any row', async () => {
+    const { id: projectId } = await createProject('Sweater', 'knitting')
+    const id = await addCounter(projectId, { name: 'Scarf' }, 41)
+    await Promise.all(Array.from({ length: 10 }, () => changeProgress(id, finishRow)))
+    expect(await db.progress.get(id)).toMatchObject({ currentRow: 51, stitchesDone: 0 })
+    await changeProgress(id, removeStitch)
+    expect(await db.progress.get(id)).toMatchObject({ currentRow: 50 })
+    await expect(addCounter(projectId, { name: 'Short', rows: 10 }, 11)).rejects.toThrow()
+    for (const rows of [0, 1.5, 2001, NaN]) await expect(addCounter(projectId, { name: 'Bad', rows })).rejects.toThrow()
+    expect(await db.counters.count()).toBe(1)
+  })
+
+  it('keeps all rows when the counter gets shorter and longer, and undoes steps from before', async () => {
+    const { id: projectId } = await createProject('Sweater', 'knitting')
+    const id = await addCounter(projectId, { name: 'Back', rows: 102, stitches: 110 }, 90)
+    const step = (await changeProgress(id, (p, g) => addStitch(addStitch(p, g), g)))!
+    const undone = { ...step.after, stitchesDone: 100 }
+    await changeCounter(id, (c) => withNumbers(c, { rows: 84, stitches: 50 }))
+    expect(await db.progress.get(id)).toEqual(step.after)
+    expect(await changeProgress(id, finishRow)).toBeNull()
+    await changeProgress(id, () => undone)
+    expect(await db.progress.get(id)).toEqual({ ...undone, stitchesDone: 49 })
+    await changeCounter(id, (c) => withNumbers(c, { rows: 102 }))
+    expect(await db.counters.get(id)).toEqual({ id, projectId, name: 'Back', order: 0, rows: 102 })
+    expect(await db.progress.get(id)).toMatchObject({ currentRow: 90, stitchesDone: 0 })
+    await expect(changeCounter(id, (c) => ({ ...c, name: ' ' }))).rejects.toThrow()
+    await expect(changeCounter('missing', (c) => c)).rejects.toThrow()
+  })
+})
+
+describe('a calculation that is saved again', () => {
+  const [hem, body, sleeve] = SWEATER_INPUTS.pieces
+  const shorter = { ...SWEATER_INPUTS, pieces: [hem!, body!, { ...sleeve!, height: '30' }] }
+  async function sleeves() {
+    const { id: projectId } = await createProject('Sweater', 'knitting')
+    const calculation = await addCalculation(projectId, 'Yarn', SWEATER_INPUTS)
+    const add = (copy: number) => addCounter(projectId, { name: `Sleeve ${copy}`, rows: 116, source: source(calculation, { copy }) })
+    return { projectId, calculation, first: await add(1), second: await add(2) }
+  }
+
+  it('changes only counters that have not started', async () => {
+    const { calculation, first, second } = await sleeves()
+    await changeProgress(first, (p, g) => Array.from({ length: 89 }).reduce<typeof p>((q) => finishRow(q, g), p))
+    const [counter, progress] = [await db.counters.get(first), await db.progress.get(first)]
+    await updateCalculation(calculation, shorter)
+    expect([await db.counters.get(first), await db.progress.get(first)]).toEqual([counter, progress])
+    expect(await db.counters.get(second)).toMatchObject({ rows: 84, source: { rows: 84 } })
+
+    // The user is asked, and takes the new numbers over. No row is lost.
+    const part = findPart(shorter, counter!.source!) as Part
+    expect(partHasChanged(counter!, part)).toBe(true)
+    await changeCounter(first, (c) => takeOverPart(c, part))
+    expect(await db.counters.get(first)).toMatchObject({ rows: 84, source: { rows: 84 } })
+    expect(await db.progress.get(first)).toEqual(progress)
+  })
+
+  it('leaves counters alone while the part is not complete', async () => {
+    const { calculation, first, second } = await sleeves()
+    const before = await db.counters.toArray()
+    await updateCalculation(calculation, { ...SWEATER_INPUTS, pieces: [{ ...sleeve!, height: '' }] })
+    expect(await db.counters.toArray()).toEqual(before)
+    expect(await progressIds()).toEqual([first, second].sort())
+  })
+
+  it('lets go of counters whose part is gone, with their progress', async () => {
+    const { calculation, first, second } = await sleeves()
+    await changeProgress(second, finishRow)
+    await updateCalculation(calculation, { ...SWEATER_INPUTS, pieces: [{ ...sleeve!, quantity: '1' }] })
+    expect((await db.counters.get(first))!.source).toBeDefined()
+    const { source: _, ...rest } = (await db.counters.get(second))!
+    expect(await db.counters.get(second)).toEqual(rest)
+    expect(await db.progress.get(second)).toMatchObject({ completedRows: [1], currentRow: 2 })
+    await updateCalculation(calculation, { ...SWEATER_INPUTS, pieces: [] })
+    expect((await db.counters.get(first))!.source).toBeUndefined()
+    expect(await progressIds()).toEqual([first, second].sort())
   })
 })

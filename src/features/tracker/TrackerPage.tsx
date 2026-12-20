@@ -9,7 +9,7 @@ import { cellAt, cropRect, gridArea, gridTransform } from '../../domain/grid/map
 import { marksAt, openMarks, passedRows } from '../../domain/progress/marks'
 import { addStitch, finishRow, isFinished, jumpTo, nextStitch, removeStitch } from '../../domain/progress/progress'
 import { chartFraction } from '../../domain/progress/summary'
-import type { Chart, Craft, Point, Progress } from '../../domain/types'
+import type { Chart, Craft, GridLayout, Point, Progress } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { useWakeLock } from '../../platform/useWakeLock'
 import { Icon } from '../../ui/Icon'
@@ -124,7 +124,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
     if (strip > 0) canvas.current?.reveal(next)
   }, [strip])
 
-  const change = async (action: (p: Progress, c: Chart) => Progress) => {
+  const change = async (action: (p: Progress, g: GridLayout) => Progress) => {
     try {
       const step = await changeProgress(chart.id, action)
       if (step) {
@@ -160,7 +160,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   }
   const tap = (p: Point) => {
     const cell = cellAt(p, chart, grid)
-    if (cell) void change((current, c) => jumpTo(current, c, cell))
+    if (cell) void change((current, g) => jumpTo(current, g, cell))
   }
 
   const stitch = nextStitch(progress, chart)
