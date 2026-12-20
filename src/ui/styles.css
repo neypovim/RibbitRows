@@ -146,3 +146,5 @@ dialog button { min-height: 52px; }
 .nudge { display: flex; gap: 8px; }
 .nudge button { min-height: 52px; touch-action: manipulation; }
 .nudge button:not(.grow) { width: 60px; padding: 0; font-size: 1.3rem; }
+
+.outdated { justify-items: start; }

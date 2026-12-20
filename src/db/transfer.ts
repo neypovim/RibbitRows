@@ -1,11 +1,13 @@
 import { copyBundle } from '../domain/transfer/copy'
 import { parseProject, serializeProject, type ProjectBundle } from '../domain/transfer/format'
 import type { Chart, ChartCells, Progress, Project } from '../domain/types'
-import { db } from './db'
+import { db, isOutdated, OutdatedError } from './db'
 import { addBundle, readBundle, replaceBundle } from './repository'
 
 export async function exportProject(projectId: string): Promise<{ file: Blob; exportedAt: number }> {
   const bundle = await readBundle(projectId)
+  // Known for sure now that the database was read.
+  if (isOutdated()) throw new OutdatedError()
   // Tied to the exported content, so a change made while the file is built still counts as unexported.
   const exportedAt = Math.max(Date.now(), bundle.project.updatedAt)
   return { file: await serializeProject(bundle, exportedAt), exportedAt }

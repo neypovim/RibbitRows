@@ -43,3 +43,42 @@ const onlyCode = <T extends { thread?: Thread }>(item: T): T => (item.thread ? {
 db.cells.hook('reading', (cells) => cells && { ...cells, palette: cells.palette.map(onlyCode) })
 db.charts.hook('reading', (chart) => (chart?.source === 'image' && chart.threads ? { ...chart, threads: chart.threads.map(onlyCode) } : chart))
 db.calculations.hook('reading', (calculation) => (calculation?.kind ? { ...calculation, lines: calculation.lines.map(onlyCode) } : calculation))
+
+/** Thrown instead of changing or exporting anything, see below. */
+export class OutdatedError extends Error {
+  override name = 'OutdatedError'
+}
+
+// A newer version of the app may have upgraded the database, and an older one can still be opened: from a tab that
+// was left open, or from the offline cache. It does not know all of what is stored, so its backups would be
+// incomplete without a word, and deleting would leave things behind. So it only asks to be updated.
+const newest = db.verno
+let outdated = false
+const listeners = new Set<() => void>()
+
+/** Dexie multiplies the versions by 10. */
+function checkVersion(version: number | null) {
+  if (outdated || version === null || Math.floor(version / 10) <= newest) return
+  outdated = true
+  for (const listener of listeners) listener()
+}
+db.on('versionchange', (event) => checkVersion(event.newVersion))
+// Every time it is opened, before anything else can use it.
+db.on('ready', () => checkVersion(db.backendDB().version), true)
+db.use({
+  stack: 'dbcore',
+  name: 'outdated',
+  create: (core) => ({
+    ...core,
+    table: (name) => {
+      const table = core.table(name)
+      return { ...table, mutate: (request) => (outdated ? Promise.reject(new OutdatedError()) : table.mutate(request)) }
+    },
+  }),
+})
+
+export const isOutdated = () => outdated
+export function onOutdated(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
