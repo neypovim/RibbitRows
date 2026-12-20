@@ -3,6 +3,8 @@
   font-family: var(--font-body);
   color: var(--ink);
   background: var(--ground);
+  /* Inherited by everything. Whatever can be tapped shows that itself, see :active below. */
+  -webkit-tap-highlight-color: transparent;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -28,6 +30,8 @@ button, .button {
   transition: transform 80ms, box-shadow 80ms;
 }
 button:active:not(:disabled), .button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--shadow, var(--ink)); }
+/* Links that do not look like buttons, and what opens and closes. */
+a:active:not(.button), summary:active { opacity: 0.6; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--lime); }
 button.danger { color: var(--danger); }
