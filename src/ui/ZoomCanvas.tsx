@@ -36,6 +36,10 @@ interface Props {
   draw: (ctx: CanvasRenderingContext2D, view: View, size: Size) => void
   /** Strips covered by labels. Taps there are ignored, and fitting avoids them. */
   insets?: Insets
+  /** Height of a strip that lies over the picture now, right below the top inset. */
+  strip?: number
+  /** Height to keep free for such a strip, so that the picture does not have to move when it appears. */
+  reserve?: number
   /** Where to start. Shows the whole image if not set. */
   start?: { point: Point; minScale: number }
   onTap?: (image: Point) => void
@@ -52,12 +56,12 @@ function fitView(size: Size, image: Size, { top, right }: Insets): View {
   return { scale, x: (width - image.width * scale) / 2, y: top + (height - image.height * scale) / 2 }
 }
 
-export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, start, onTap, onGrab }: Props) {
+export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, strip = 0, reserve = 0, start, onTap, onGrab }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const size = useRef<Size>({ width: 0, height: 0 })
   const view = useRef<View | null>(null)
   const frame = useRef(0)
-  const latest = useRef({ picture, draw, insets, start, onTap, onGrab })
+  const latest = useRef({ picture, draw, insets, strip, reserve, start, onTap, onGrab })
 
   const render = () => {
     frame.current = 0
@@ -76,41 +80,53 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, star
     if (!frame.current) frame.current = requestAnimationFrame(render)
   }
 
+  /** Shows the whole picture in the part that nothing covers. */
+  const fitted = () => {
+    const { picture: image, insets: { top, right }, strip: covered } = latest.current
+    return fitView(size.current, image, { top: top + covered, right })
+  }
+  /** Where a centred point goes: lower down if a strip is there, or may appear. */
+  const middle = () => {
+    const { insets: { top }, strip: covered, reserve: kept } = latest.current
+    const free = Math.max(covered, kept)
+    return (size.current.height + (free && top + free)) / 2
+  }
+
   /** Limits zoom, and keeps part of the image in the middle of the screen. */
   const setView = (next: View) => {
     const { width, height } = size.current
     const image = latest.current.picture
-    const min = fitView(size.current, image, latest.current.insets).scale * 0.8
+    const min = fitted().scale * 0.8
     const scale = Math.min(Math.max(next.scale, min), Math.max(8, min))
     const v = scale === next.scale ? next : zoomAt(next, { x: width / 2, y: height / 2 }, scale)
     view.current = {
       scale,
       x: Math.min(width / 2, Math.max(width / 2 - image.width * scale, v.x)),
-      y: Math.min(height / 2, Math.max(height / 2 - image.height * scale, v.y)),
+      y: Math.min(middle(), Math.max(height / 2 - image.height * scale, v.y)),
     }
     schedule()
   }
   const zoom = (anchor: Point, ratio: number) => {
     const v = view.current
     if (!v) return
-    const min = fitView(size.current, latest.current.picture, latest.current.insets).scale * 0.8
+    const min = fitted().scale * 0.8
     setView(zoomAt(v, anchor, Math.min(Math.max(v.scale * ratio, min), Math.max(8, min))))
   }
   const centre = (p: Point, minScale = 0) => {
     if (!view.current) return
     const scale = Math.max(view.current.scale, minScale)
-    setView({ scale, x: size.current.width / 2 - p.x * scale, y: size.current.height / 2 - p.y * scale })
+    setView({ scale, x: size.current.width / 2 - p.x * scale, y: middle() - p.y * scale })
   }
 
   useLayoutEffect(() => {
-    latest.current = { picture, draw, insets, start, onTap, onGrab }
+    latest.current = { picture, draw, insets, strip, reserve, start, onTap, onGrab }
     schedule()
   })
 
   useImperativeHandle(ref, () => ({
     zoomBy: (ratio) => zoom({ x: size.current.width / 2, y: size.current.height / 2 }, ratio),
     fit: () => {
-      if (view.current) setView(fitView(size.current, latest.current.picture, latest.current.insets))
+      if (view.current) setView(fitted())
     },
     centre,
     redraw: schedule,
@@ -121,7 +137,10 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, star
       const y = (p.y * v.scale + v.y) / size.current.height
       const right = latest.current.insets.right / size.current.width
       const top = latest.current.insets.top / size.current.height
+      const covered = Math.max(latest.current.strip, latest.current.reserve) / size.current.height
       if (x < 0.08 || x > 0.92 - right || y < 0.1 + top || y > 0.9) centre(p)
+      // Only the strip is in the way, so the columns stay where they are.
+      else if (y < 0.1 + top + covered) setView({ ...v, y: middle() - p.y * v.scale })
     },
   }))
 
@@ -141,7 +160,7 @@ export function ZoomCanvas({ ref, picture, label, draw, insets = NO_INSETS, star
       if (v) {
         setView({ ...v, x: v.x + (width - old.width) / 2, y: v.y + (height - old.height) / 2 })
       } else {
-        view.current = fitView(size.current, latest.current.picture, latest.current.insets)
+        view.current = fitted()
         const from = latest.current.start
         if (from) centre(from.point, from.minScale)
       }

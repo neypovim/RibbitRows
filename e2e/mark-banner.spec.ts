@@ -50,6 +50,21 @@ async function jump(page: Page, to: number, stitch: 'first' | 'last') {
   })
 }
 
+/** Where the outline of the current row is on the chart: only it and the number of the row have this color. */
+const currentRow = (page: Page) =>
+  page.locator('.zoom-canvas').evaluate((e: HTMLCanvasElement) => {
+    const { data } = e.getContext('2d')!.getImageData(0, 0, e.width, e.height)
+    let top = -1
+    let bottom = -1
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] !== 255 || data[i + 1] !== 138 || data[i + 2] !== 92) continue
+      bottom = Math.floor(i / 4 / e.width)
+      if (top < 0) top = bottom
+    }
+    const ratio = e.width / e.clientWidth
+    return { top: top / ratio, bottom: (bottom + 1) / ratio }
+  })
+
 test('reminds when a row is reached, and only then', async ({ page }, info) => {
   await open(page, [{ id: 'a', text: 'Почати зменшення', row: 43 }, { id: 'b', text: 'Прибавка', every: 6, from: 43, to: 60 }])
   await expect(banner(page)).toHaveCount(0)
@@ -186,20 +201,12 @@ test('keeps the current row in view with the panel on every side', async ({ page
     await expect(banner(page), at).toContainText('ще 1')
     await checkLayout(page)
     const button = (await page.getByRole('button', { name: 'Закрити нагадування' }).boundingBox())!
-    const area = (await page.locator('.tracker-canvas').boundingBox())!
     const chart = (await page.locator('.zoom-canvas').boundingBox())!
     const strip = (await banner(page).boundingBox())!
-    expect(button.y + button.height, at).toBeLessThanOrEqual(area.y + area.height)
-    expect(strip.y + strip.height, at).toBeLessThanOrEqual(chart.y + 1)
-    expect(chart.height, at).toBeGreaterThanOrEqual(area.height / 2 - 1)
-    // Only the outline of the current row and its number have this color.
-    const outline = () => page.locator('.zoom-canvas').evaluate((e: HTMLCanvasElement) => {
-      const { data } = e.getContext('2d')!.getImageData(0, 0, e.width, e.height)
-      let found = 0
-      for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 138 && data[i + 2] === 92) found++
-      return found
-    })
-    await expect.poll(outline, at).toBeGreaterThan(500)
+    expect(button.y + button.height, at).toBeLessThanOrEqual(chart.y + chart.height)
+    expect(strip.height, at).toBeLessThanOrEqual(chart.height / 2 + 1)
+    await expect.poll(async () => (await currentRow(page)).top, at).toBeGreaterThanOrEqual(strip.y + strip.height - chart.y)
+    expect((await currentRow(page)).bottom, at).toBeLessThan(chart.height)
     await page.screenshot({ path: info.outputPath(`${dock}-${width}x${height}.png`) })
   }
 })

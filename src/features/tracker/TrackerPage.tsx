@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { paths } from '../../app/router'
 import { db } from '../../db/db'
 import { changeProgress } from '../../db/repository'
@@ -26,6 +26,9 @@ import { MovePanel } from './MovePanel'
 import './tracker.css'
 import { canUndo, remember, takeLast } from './undo'
 import { useDock } from './useDock'
+
+/** Height of a strip with one line, as in the styles. */
+const STRIP_HEIGHT = 48
 
 /** Comfortable width of a cell on screen when a chart is opened. */
 const CELL_WIDTH = 28
@@ -91,14 +94,23 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const passed = banners.passed.filter((row) => marksAt(marks, row).length > 0)
   const showBanner = open.length > 0 || passed.length > 0
 
+  const [stripHeight, setStripHeight] = useState(0)
+  const strip = showBanner ? stripHeight : 0
+
   useEffect(() => canvas.current?.reveal(next), [next.x, next.y])
-  useEffect(() => {
-    if (!banner.current) return
-    // The banner takes its space from the chart. This observer is newer than the one of the canvas, so it runs after it.
-    const observer = new ResizeObserver(() => canvas.current?.reveal(next))
-    observer.observe(banner.current)
+  useLayoutEffect(() => {
+    const element = banner.current
+    if (!element) return
+    const measure = () => setStripHeight(element.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
     return () => observer.disconnect()
-  }, [showBanner, next.x, next.y])
+  }, [showBanner])
+  // The strip must not hide the current row. Nothing moves when the strip goes away.
+  useEffect(() => {
+    if (strip > 0) canvas.current?.reveal(next)
+  }, [strip])
 
   const change = async (action: (p: Progress, c: Chart) => Progress) => {
     try {
@@ -201,7 +213,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
           </div>
         </div>
         <div className="tracker-canvas">
-          <div aria-live="polite">
+          <div className="strip" style={{ top: AXES.top }} aria-live="polite">
             {showBanner && (
               <MarkBanner
                 ref={banner}
@@ -217,20 +229,20 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
               />
             )}
           </div>
-          <div className="chart-area">
-            <ZoomCanvas
-              ref={canvas}
-              picture={picture}
-              label={t('chartCanvas')}
-              insets={AXES}
-              start={{ point: next, minScale }}
-              draw={(ctx, view, size) => {
-                drawProgress(ctx, view, progress, chart, grid, colours)
-                drawAxes(ctx, view, size, progress, chart, grid, colours)
-              }}
-              onTap={tap}
-            />
-          </div>
+          <ZoomCanvas
+            ref={canvas}
+            picture={picture}
+            label={t('chartCanvas')}
+            insets={AXES}
+            strip={strip}
+            reserve={marks.length > 0 && !finished ? STRIP_HEIGHT : 0}
+            start={{ point: next, minScale }}
+            draw={(ctx, view, size) => {
+              drawProgress(ctx, view, progress, chart, grid, colours)
+              drawAxes(ctx, view, size, progress, chart, grid, colours)
+            }}
+            onTap={tap}
+          />
         </div>
       </div>
       {showMarks && <MarksDialog chart={chart} currentRow={progress.currentRow} onClose={() => setShowMarks(false)} />}

@@ -85,9 +85,9 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 .tracker-line p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--night-muted); font-size: 0.95rem; }
 .tracker-line strong { color: var(--lime); }
 
-.tracker-canvas { grid-area: chart; display: grid; grid-template: fit-content(50%) minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; border-radius: 18px; overflow: hidden; }
-.tracker-canvas > [aria-live] { display: grid; min-height: 0; overflow: hidden; }
-.chart-area { position: relative; min-height: 0; }
+.tracker-canvas { grid-area: chart; position: relative; min-height: 0; border-radius: 18px; overflow: hidden; }
+/* Below the stitch numbers, over the rows. The chart moves the current row out of its way. */
+.strip { position: absolute; z-index: 1; left: 0; right: 0; display: flex; flex-direction: column; max-height: 50%; }
 .mark-banner { display: flex; min-height: 48px; background: var(--yellow); color: var(--ink); }
 /* Long marks scroll, and the button stays. */
 .mark-banner > div { flex: 1; min-width: 0; padding: 10px 0 10px 14px; overflow-y: auto; overflow-wrap: anywhere; line-height: 1.3; }

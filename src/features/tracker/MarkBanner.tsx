@@ -15,7 +15,7 @@ interface Props {
   onDismiss: () => void
 }
 
-/** Above the chart, so that it never moves a button or hides the current row. */
+/** A strip over the top of the chart. Nothing makes room for it, so nothing jumps. */
 export function MarkBanner({ ref, t, row, open, marks, passed, onDismiss }: Props) {
   const lines = ({ items }: Listed) =>
     items.map((item) => <p key={`${item.row} ${item.mark.id}`}><strong>{t('markAt', { row: item.row })}</strong> {item.mark.text}</p>)
