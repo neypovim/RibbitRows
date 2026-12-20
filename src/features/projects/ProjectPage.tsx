@@ -72,6 +72,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
             <a className="button" href={paths.grid(chart.id)}>{t('editGrid')}</a>
             {/* Charts made of cells have their threads in the cell editor. */}
             {project.craft === 'embroidery' && chart.source === 'image' && <button onClick={() => setThreadsOf(chart.id)}>{t('threads')}</button>}
+            {project.craft === 'embroidery' && <a className="button" href={paths.thread(chart.id)}>{t('calculateThread')}</a>}
             <button className="danger" onClick={() => removeChart(chart)}>{t('delete')}</button>
           </div>
         </article>

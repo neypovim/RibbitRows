@@ -1,4 +1,5 @@
 import { CalculatorsPage } from '../features/calculators/CalculatorsPage'
+import { CrossStitchPage } from '../features/calculators/CrossStitchPage'
 import { SavedCalculationPage } from '../features/calculators/SavedCalculationPage'
 import { YarnCalculatorPage } from '../features/calculators/YarnCalculatorPage'
 import { CellEditorPage } from '../features/cell-editor/CellEditorPage'
@@ -25,6 +26,7 @@ function Page() {
   }
   if (section === 'chart' && id) {
     if (page === 'cells') return <CellEditorPage key={id} chartId={id} />
+    if (page === 'thread') return <CrossStitchPage key={id} chartId={id} />
     return page === 'grid' ? <EditGridPage key={id} chartId={id} /> : <TrackerPage key={id} chartId={id} />
   }
   return <ProjectsPage />

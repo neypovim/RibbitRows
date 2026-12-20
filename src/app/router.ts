@@ -9,6 +9,8 @@ export const paths = {
   fromPicture: (projectId?: string) => (projectId ? `#/project/${projectId}/from-picture` : '#/from-picture'),
   chart: (id: string) => `#/chart/${id}`,
   cells: (chartId: string) => `#/chart/${chartId}/cells`,
+  /** The thread for a chart in cross stitch. */
+  thread: (chartId: string) => `#/chart/${chartId}/thread`,
   calculators: '#/calculators',
   yarnCalculator: '#/calculators/yarn',
   /** The yarn calculator, opened from a project. */

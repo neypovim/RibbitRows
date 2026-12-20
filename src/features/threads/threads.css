@@ -1,7 +1,8 @@
 .thread-lines ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .thread-lines li { display: grid; gap: 6px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 14px; overflow-wrap: anywhere; }
 .thread-lines li button { flex: 1; min-height: 44px; padding-inline: 4px; }
-.thread-lines form { display: grid; gap: 10px; min-width: 0; }
+.thread-lines :is(form, fieldset) { display: grid; gap: 10px; min-width: 0; }
+.thread-lines fieldset { margin: 0; padding: 0; border: 0; }
 .thread-lines .code { text-transform: uppercase; }
 .thread-lines ::placeholder { text-transform: none; }
 .thread-lines [role='status'] { overflow-wrap: anywhere; }

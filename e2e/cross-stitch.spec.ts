@@ -1,0 +1,80 @@
+import { expect, test } from '@playwright/test'
+import { checkLayout, resize } from './layout'
+import { seed, seedFrog } from './seed'
+
+test('estimates the thread for a chart made of cells', async ({ page }, info) => {
+  await resize(page, 360, 640)
+  await seedFrog(page, 'embroidery')
+  await page.goto('#/chart/c/cells')
+  await page.getByRole('button', { name: 'Threads', exact: true }).tap()
+  await page.getByLabel('DMC code: lime').fill('310')
+  await page.getByLabel('DMC code: coral').fill('310')
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap()
+  await page.goto('#/project/p')
+  await page.getByRole('link', { name: 'Calculate thread' }).tap()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cross-stitch calculation')
+  await expect(page.getByText('Backstitch, French knots and half stitches are NOT counted.')).toBeVisible()
+
+  const threads = page.locator('.thread-results li')
+  const total = page.getByRole('group', { name: 'To buy in total' })
+  // lime and coral have the same code.
+  await expect(threads).toHaveCount(4)
+  await expect(threads.first()).toContainText('DMC 310')
+  await expect(threads.first()).toContainText('lime, coral')
+  await expect(threads.first()).toContainText('Crosses: 738')
+  // 738 crosses of 3.796 and 4.745 mm.
+  await expect(threads.first()).toContainText('2.9–3.6\u00a0m')
+  await expect(total).toContainText('Skeins: 4')
+  await expect(page.getByText('25% more')).toBeVisible()
+  await page.getByLabel('Meters per skein').fill('3')
+  await expect(threads.first()).toContainText('Estimate in skeins: 1–2')
+  await expect(threads.first().locator('.thread-skeins')).toHaveText('Skeins: 2')
+  await expect(total).toContainText('Skeins: 5')
+  await expect(total).toContainText('Estimate in skeins: 4–5')
+  await expect(page.locator('.result-bar')).toContainText('Skeins: 5')
+
+  await page.getByText('Additional').tap()
+  await page.getByLabel('Strands the floss is made of').fill('0')
+  await expect(page.locator('.results')).toContainText('a whole number from 1 to 24')
+  await expect(threads).toHaveCount(0)
+  await page.getByLabel('Strands the floss is made of').fill('6')
+  for (const [width, height] of [[320, 568], [1280, 800], [360, 640]] as const) {
+    await resize(page, width, height)
+    await checkLayout(page)
+    await page.screenshot({ path: info.outputPath(`cells-${width}.png`), fullPage: true })
+  }
+  // The fabric is remembered.
+  await page.reload()
+  await expect(page.getByLabel('Meters per skein')).toHaveValue('3')
+})
+
+test('estimates the thread for a picture chart from its typed threads', async ({ page }, info) => {
+  await resize(page, 320, 568)
+  await seed(page)
+  await page.goto('#/chart/ca/thread')
+  // Knitting.
+  await expect(page.getByText('Цього елемента вже немає')).toBeVisible()
+  await page.goto('#/project/b')
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('project.png'), fullPage: true })
+  await page.getByRole('link', { name: 'Розрахувати нитки' }).tap()
+  await expect(page.locator('.results')).toContainText('Введіть нитки з її легенди')
+  await page.getByRole('button', { name: 'Нитки' }).tap()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Додати нитку' }).tap()
+  await dialog.getByLabel('Код DMC, якщо є').fill('blanc')
+  await dialog.getByLabel('Хрестики').fill('1686')
+  await dialog.getByRole('button', { name: 'Зберегти й додати ще' }).tap()
+  await dialog.getByLabel('Назва або символ').fill('●')
+  await dialog.getByLabel('Хрестики').fill('10')
+  await dialog.getByRole('button', { name: 'Зберегти', exact: true }).tap()
+  await dialog.getByRole('button', { name: 'Закрити' }).tap()
+  await expect(page.locator('.thread-results li')).toHaveText([/DMC BLANC.*Мотків: 2$/, /●.*Мотків: 1$/])
+  await expect(page.getByRole('group', { name: 'Усього купити' })).toContainText('Мотків: 3')
+  await expect(page.getByRole('button', { name: 'Нитки' })).toBeVisible()
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('picture.png'), fullPage: true })
+  await page.goto('#/calculators')
+  await expect(page.getByRole('heading', { name: 'Розрахунок для вишивки хрестиком' })).toBeVisible()
+  await checkLayout(page)
+})

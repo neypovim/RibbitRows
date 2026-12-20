@@ -14,6 +14,11 @@ export function CalculatorsPage() {
         <p>{t('yarnCalculatorHint')}</p>
         <a className="button" href={paths.yarnCalculator}>{t('openChart')}</a>
       </article>
+      <article className="card">
+        <h2>{t('crossStitch')}</h2>
+        <p>{t('crossStitchHint')}</p>
+        <a className="button" href={paths.home}>{t('projects')}</a>
+      </article>
     </main>
   )
 }

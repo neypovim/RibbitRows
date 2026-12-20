@@ -157,15 +157,18 @@ function LineForm({ line, more, onSave, onCancel }: FormProps) {
         void save(more)
       }}
     >
-      <label className="field">
-        {t('threadCodeOptional')}
-        <input ref={first} className="code" value={code} maxLength={MAX_THREAD_CODE} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} />
-      </label>
-      <label className="field">
-        {t('threadName')}
-        <input value={name} maxLength={MAX_THREAD_NAME} autoComplete="off" placeholder={t('threadNameExample')} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <NumberField label={t('crosses')} value={count} invalid={count.trim() !== '' && !countValid} onChange={setCount} />
+      {/* Locked while saving: the form is emptied afterwards, with whatever was typed meanwhile. */}
+      <fieldset disabled={busy}>
+        <label className="field">
+          {t('threadCodeOptional')}
+          <input ref={first} className="code" value={code} maxLength={MAX_THREAD_CODE} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} />
+        </label>
+        <label className="field">
+          {t('threadName')}
+          <input value={name} maxLength={MAX_THREAD_NAME} autoComplete="off" placeholder={t('threadNameExample')} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <NumberField label={t('crosses')} value={count} invalid={count.trim() !== '' && !countValid} onChange={setCount} />
+      </fieldset>
       {count.trim() !== '' && !countValid && <p className="error" role="alert">{t('crossRange', { max: MAX_CROSSES.toLocaleString(language) })}</p>}
       {more && <button className="primary" disabled={!result || busy}>{t('saveAndAdd')}</button>}
       <button type={more ? 'button' : 'submit'} className={more ? '' : 'primary'} disabled={!result || busy} onClick={more ? () => void save(false) : undefined}>{t('save')}</button>
