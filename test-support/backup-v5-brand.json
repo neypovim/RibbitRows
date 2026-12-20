@@ -1,0 +1,185 @@
+{
+ "format": "ribbit-rows-project",
+ "schemaVersion": 5,
+ "exportedAt": 1797780987738,
+ "project": {
+  "id": "2ef84b2f-8051-4efa-b92c-0a86c75bf718",
+  "name": "Серветка",
+  "craft": "embroidery",
+  "createdAt": 1797780987722,
+  "updatedAt": 1797780987736
+ },
+ "charts": [
+  {
+   "name": "Легенда",
+   "rows": 20,
+   "stitches": 10,
+   "firstRowEdge": "top",
+   "stitchNumberingSide": "left",
+   "firstRowDirection": "ltr",
+   "alternating": false,
+   "rowOffset": 0,
+   "stitchOffset": 0,
+   "crop": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 1,
+     "y": 0
+    },
+    {
+     "x": 1,
+     "y": 1
+    },
+    {
+     "x": 0,
+     "y": 1
+    }
+   ],
+   "source": "image",
+   "id": "3a0e11c9-5941-4b3f-82c4-2630989ffd5a",
+   "projectId": "2ef84b2f-8051-4efa-b92c-0a86c75bf718",
+   "imageId": "aaf3dc6c-c6c8-4270-a92e-f0ab8181de41",
+   "order": 0,
+   "threads": [
+    {
+     "id": "t1",
+     "name": "●",
+     "thread": {
+      "brand": "dmc",
+      "code": "310"
+     },
+     "count": 1200
+    },
+    {
+     "id": "t2",
+     "name": "Золото",
+     "count": 35
+    }
+   ]
+  },
+  {
+   "name": "Жаба",
+   "rows": 4,
+   "stitches": 5,
+   "cellRatio": 1,
+   "firstRowEdge": "top",
+   "stitchNumberingSide": "left",
+   "firstRowDirection": "ltr",
+   "alternating": false,
+   "rowOffset": 0,
+   "stitchOffset": 0,
+   "source": "cells",
+   "cellsRevision": "79c57509-452e-44d0-bd4e-6c3cb3dd9690",
+   "id": "9f8a937d-c923-48f4-858a-9934b28bd6d4",
+   "projectId": "2ef84b2f-8051-4efa-b92c-0a86c75bf718",
+   "order": 1
+  }
+ ],
+ "images": [
+  {
+   "mimeType": "image/png",
+   "width": 10,
+   "height": 20,
+   "id": "aaf3dc6c-c6c8-4270-a92e-f0ab8181de41",
+   "projectId": "2ef84b2f-8051-4efa-b92c-0a86c75bf718",
+   "data": "iVBORw0KGgo="
+  }
+ ],
+ "progress": [
+  {
+   "chartId": "3a0e11c9-5941-4b3f-82c4-2630989ffd5a",
+   "kind": "rows",
+   "completedRows": [],
+   "currentRow": 1,
+   "stitchesDone": 0
+  },
+  {
+   "chartId": "9f8a937d-c923-48f4-858a-9934b28bd6d4",
+   "kind": "rows",
+   "completedRows": [],
+   "currentRow": 1,
+   "stitchesDone": 0
+  }
+ ],
+ "cells": [
+  {
+   "palette": [
+    {
+     "id": "a",
+     "name": "ink",
+     "color": "#000000",
+     "thread": {
+      "brand": "dmc",
+      "code": "310"
+     }
+    },
+    {
+     "id": "b",
+     "name": "",
+     "color": "#ffffff",
+     "thread": {
+      "brand": "dmc",
+      "code": "Blanc"
+     }
+    },
+    {
+     "id": "c",
+     "name": "lime",
+     "color": "#9bd36a"
+    }
+   ],
+   "chartId": "9f8a937d-c923-48f4-858a-9934b28bd6d4",
+   "projectId": "2ef84b2f-8051-4efa-b92c-0a86c75bf718",
+   "encoding": "deflate",
+   "data": "eJxjYGRiZkDDAAE2AB8="
+  }
+ ],
+ "calculations": [
+  {
+   "kind": "cross-stitch",
+   "chartId": "9f8a937d-c923-48f4-858a-9934b28bd6d4",
+   "inputs": {
+    "fabricCount": "14",
+    "over": "1",
+    "strands": "2",
+    "waste": "30",
+    "skeinMeters": "8",
+    "skeinStrands": "6"
+   },
+   "lines": [
+    {
+     "name": "ink",
+     "color": "#000000",
+     "thread": {
+      "brand": "dmc",
+      "code": "310"
+     },
+     "count": 5
+    },
+    {
+     "name": "",
+     "color": "#ffffff",
+     "thread": {
+      "brand": "dmc",
+      "code": "Blanc"
+     },
+     "count": 5
+    },
+    {
+     "name": "lime",
+     "color": "#9bd36a",
+     "count": 5
+    }
+   ],
+   "formulaVersion": 1,
+   "id": "36a0ddba-b9a8-49ab-bef0-997ec840145b",
+   "projectId": "2ef84b2f-8051-4efa-b92c-0a86c75bf718",
+   "name": "Аїда",
+   "order": 0,
+   "updatedAt": 1797780987735
+  }
+ ]
+}

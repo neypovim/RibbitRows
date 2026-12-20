@@ -648,7 +648,7 @@ describe('threads', () => {
   const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
   const threaded = {
     ...cells,
-    palette: cells.palette.map((e, i) => (i === 1 ? e : { ...e, thread: { brand: 'dmc' as const, code: ['Blanc', '', '01'][i]! } })),
+    palette: cells.palette.map((e, i) => (i === 1 ? e : { ...e, thread: { code: ['Blanc', '', '01'][i]! } })),
   }
   async function embroidered() {
     const project = await createProject('Серветка', 'embroidery')
@@ -692,11 +692,11 @@ describe('threads', () => {
     const good = await exportedJson(project.id)
     await deleteProject(project.id)
     const using = (thread: unknown) => ({ ...good, cells: [{ ...good.cells[0], palette: [{ ...threaded.palette[0], thread }, ...threaded.palette.slice(1)] }] })
-    for (const thread of [null, '310', [], {}, { brand: 'dmc' }, { code: '310' }, { brand: 'other', code: '310' }, { brand: 'dmc', code: 310 }, ...['', ' ', ' 310', '1'.repeat(13)].map((code) => ({ brand: 'dmc', code }))])
+    for (const thread of [null, '310', [], {}, { brand: 'dmc' }, { code: 310 }, ...['', ' ', ' 310', '1'.repeat(13)].map((code) => ({ code }))])
       await expect(load(using(thread)), JSON.stringify(thread)).rejects.toMatchObject({ code: 'invalid' })
     for (const table of db.tables) expect(await table.count()).toBe(0)
     await load(using({ brand: 'dmc', code: '310', html: '<b>' }))
-    expect((await db.cells.get(id))?.palette[0]?.thread).toEqual({ brand: 'dmc', code: '310' })
+    expect((await db.cells.get(id))?.palette[0]?.thread).toEqual({ code: '310' })
   })
 
   it('are counted when an import conflicts, replaced with it, and come with a copy', async () => {
@@ -717,8 +717,8 @@ describe('threads', () => {
 describe('typed threads of a chart with an image', () => {
   const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
   const lines: ThreadLine[] = [
-    { id: 'a', name: '●', thread: { brand: 'dmc', code: '310' }, count: 1200 },
-    { id: 'b', name: '', thread: { brand: 'dmc', code: 'Blanc' }, count: 0 },
+    { id: 'a', name: '●', thread: { code: '310' }, count: 1200 },
+    { id: 'b', name: '', thread: { code: 'Blanc' }, count: 0 },
     { id: 'c', name: 'Золото', count: 35 },
   ]
   async function typed() {
@@ -779,7 +779,7 @@ describe('typed threads of a chart with an image', () => {
 describe('cross-stitch calculations', () => {
   const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
   const inputs = { ...DEFAULT_CROSS_STITCH, fabricCount: '28', over: '2', waste: '' }
-  const thread = { brand: 'dmc' as const, code: 'Blanc' }
+  const thread = { code: 'Blanc' }
   async function calculated() {
     const project = await createProject('Серветка', 'embroidery')
     const chartId = await addCellsChart(project.id, cellsChart, { ...cells, palette: cells.palette.map((e, i) => (i === 0 ? { ...e, thread } : e)) })

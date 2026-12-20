@@ -53,7 +53,7 @@ for (const craft of ['knitting', 'embroidery'] as const)
     const marks = [{ id: 'a', text: 'Почати зменшення', row: 1 }, { id: 'b', text: 'Прибавка', every: 2, from: 1 }]
     const [chart, ...others] = v2.charts
     const project = { ...v2.project, craft }
-    const palette = v2.cells[0].palette.map((e: object, i: number) => (i < 3 ? { ...e, thread: { brand: 'dmc', code: '310' } } : e))
+    const palette = v2.cells[0].palette.map((e: object, i: number) => (i < 3 ? { ...e, thread: { code: '310' } } : e))
     const cells = [{ ...v2.cells[0], palette }]
     await input.setInputFiles(file({ ...v2, schemaVersion: 5, project, calculations: [], charts: [{ ...chart, marks }, ...others], cells }))
     await expect(page.getByText(`Імпортовано «${v2.project.name}».`)).toBeVisible()

@@ -1,16 +1,16 @@
 import { MAX_THREAD_CODE, type PaletteEntry, type Thread } from '../types'
 
-/** The thread with a typed code, or null if there is no usable code. Whether the brand really has the code is not known. */
+/** The thread with a typed code, or null if there is no usable code. Whether there is such a thread is not known. */
 export function parseThread(typed: string): Thread | null {
   const code = typed.trim()
-  return code !== '' && code.length <= MAX_THREAD_CODE ? { brand: 'dmc', code } : null
+  return code !== '' && code.length <= MAX_THREAD_CODE ? { code } : null
 }
 
 /** Codes are kept as they were typed, and shown in capitals. */
 export const showCode = (thread: Thread) => thread.code.toUpperCase()
 
 export const sameThread = (a: Thread | undefined, b: Thread | undefined) =>
-  a === b || (a !== undefined && b !== undefined && a.brand === b.brand && showCode(a) === showCode(b))
+  a === b || (a !== undefined && b !== undefined && showCode(a) === showCode(b))
 
 export interface ThreadTotal {
   thread: Thread

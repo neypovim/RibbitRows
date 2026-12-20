@@ -129,7 +129,6 @@ function parseImageData(data: string, type: string): Blob {
 function parseThreadField(v: unknown): Thread | undefined {
   if (v === undefined) return undefined
   const o = object(v, 'thread')
-  oneOf(o, 'brand', ['dmc'])
   const code = text(o, 'code')
   const thread = parseThread(code)
   check(thread !== null && thread.code === code, 'thread code')

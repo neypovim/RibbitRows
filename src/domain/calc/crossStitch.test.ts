@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Chart } from '../types'
 import { CROSS_STITCH_FIELDS, countLines, DEFAULT_CROSS_STITCH, evaluateCrossStitch, sameLines, type CountLine, type CrossStitchForm } from './crossStitch'
 
-const withCode = (code: string) => ({ brand: 'dmc' as const, code })
+const withCode = (code: string) => ({ code })
 const line = (count: number, code?: string): CountLine => ({ name: '', ...(code && { thread: withCode(code) }), count })
 const evaluate = (lines: CountLine[], changes: Partial<CrossStitchForm> = {}) => evaluateCrossStitch({ ...DEFAULT_CROSS_STITCH, ...changes }, lines)
 const one = (count: number, changes: Partial<CrossStitchForm> = {}) => evaluate([line(count)], changes).threads![0]!

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAX_THREAD_CODE, type PaletteEntry } from '../types'
 import { parseThread, sameThread, showCode, threadTotals } from './threads'
 
-const withCode = (code: string) => ({ brand: 'dmc' as const, code })
+const withCode = (code: string) => ({ code })
 
 describe('thread codes', () => {
   it('may be any short text, without spaces around it', () => {

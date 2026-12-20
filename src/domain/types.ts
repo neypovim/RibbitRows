@@ -86,9 +86,8 @@ export interface CellsChart extends ChartBase {
 
 export type Chart = ImageChart | CellsChart
 
-/** An embroidery thread. There is only one brand so far. */
+/** An embroidery thread, of any manufacturer. */
 export interface Thread {
-  brand: 'dmc'
   /** Text, because of codes like 01, B5200 and Blanc. Not checked against a list. */
   code: string
 }
