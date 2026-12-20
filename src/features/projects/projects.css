@@ -101,3 +101,4 @@
 .segments label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .storage { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
 .storage .icon { color: var(--hero); }
+.app-version { color: var(--muted); font-size: 0.8rem; text-align: center; }

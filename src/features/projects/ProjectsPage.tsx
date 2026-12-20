@@ -6,6 +6,7 @@ import { createProject } from '../../db/repository'
 import type { ChartState } from '../../domain/progress/summary'
 import type { Craft } from '../../domain/types'
 import { useI18n, type Language, type MessageKey } from '../../i18n'
+import { getAppInfo } from '../../platform/appInfo'
 import { isPersisted, requestPersistence } from '../../platform/storage'
 import { Frog } from '../../ui/Frog'
 import { Icon } from '../../ui/Icon'
@@ -108,6 +109,7 @@ export function ProjectsPage() {
         {projects && projects.length > 0 && persisted !== null && (
           <p className="storage"><Icon name={persisted ? 'shield' : 'clock'} size={18} />{t(persisted ? 'storageProtected' : 'storageUnprotected')}</p>
         )}
+        {projects && <p className="app-version">{t('appVersion', { version: getAppInfo().version })}</p>}
       </div>
     </main>
   )
