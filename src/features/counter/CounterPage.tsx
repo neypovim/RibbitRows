@@ -1,0 +1,96 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { paths } from '../../app/router'
+import { db } from '../../db/db'
+import { counterGrid, counterState, hasStarted } from '../../domain/progress/counter'
+import { finishRow, isFinished, removeStitch } from '../../domain/progress/progress'
+import type { Counter, Progress, Project } from '../../domain/types'
+import { useI18n } from '../../i18n'
+import { useWakeLock } from '../../platform/useWakeLock'
+import { Icon } from '../../ui/Icon'
+import { ProgressLine } from '../../ui/ProgressLine'
+import { Controls } from '../tracker/Controls'
+import { NumberBlock } from '../tracker/NumberBlock'
+import { useSteps } from '../tracker/useSteps'
+import '../tracker/tracker.css'
+import { CounterDialog } from './CounterDialog'
+import './counter.css'
+
+export function CounterPage({ id }: { id: string }) {
+  const { t } = useI18n()
+  const data = useLiveQuery(async () => {
+    const counter = await db.counters.get(id)
+    const progress = await db.progress.get(id)
+    const project = counter && (await db.projects.get(counter.projectId))
+    return counter && progress && project ? { counter, progress, project } : null
+  }, [id])
+  if (data === undefined) return <p className="page">{t('loading')}</p>
+  if (data === null) return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
+  return <Counting {...data} />
+}
+
+/** The current row in large numbers, with the buttons of the page of a chart. */
+function Counting({ counter, progress, project }: { counter: Counter; progress: Progress; project: Project }) {
+  const { forCraft } = useI18n()
+  const t = forCraft(project.craft)
+  const [editing, setEditing] = useState(false)
+  const steps = useSteps(counter.id, counter.marks ?? [])
+  useWakeLock()
+
+  const { row, rows, stitches, side, finished, fraction } = counterState(counter, progress)
+  // A counter without an end stops at the largest number of rows.
+  const full = isFinished(progress, counterGrid(counter))
+  const direction = side && (side === 'right' ? `← ${t('rightSide')}` : `→ ${t('wrongSide')}`)
+  return (
+    <main className="tracker counting">
+      <header className="tracker-head">
+        <a className="round" href={paths.project(project.id)} aria-label={t('back')} title={t('back')}><Icon name="back" /></a>
+        <div>
+          <h1>{counter.name}</h1>
+          <p>{project.name}</p>
+        </div>
+        <button className="round" aria-label={t('editCounter')} title={t('editCounter')} onClick={() => setEditing(true)}><Icon name="sliders" /></button>
+      </header>
+
+      <p className="status sr-only" aria-live="polite">
+        {finished ? t('chartFinished') : (
+          <>
+            {stitches
+              ? t('position', { row, done: stitches.done, total: stitches.total })
+              : rows === undefined ? t('markRow', { row }) : t('cardRow', { row, total: rows })}
+            {direction && ` · ${direction}`}
+          </>
+        )}
+      </p>
+
+      <div className="count-body">
+        <div className="count-numbers">
+          <div className={stitches ? 'counters' : 'counters single'}>
+            <NumberBlock tone="lime" label={t('counterRow')} value={row} total={rows === undefined ? undefined : t('ofTotal', { total: rows })} />
+            {stitches && <NumberBlock tone="cream" label={t('counterStitch')} value={stitches.next} total={t('ofTotal', { total: stitches.total })} />}
+          </div>
+          <div className="tracker-line">
+            <p aria-hidden="true">
+              {finished ? <strong>{t('chartFinished')}</strong> : (
+                <>
+                  <span>{direction}</span>
+                  <span>{stitches ? t('doneInRow', { done: stitches.done, total: stitches.total }) : t('rowsDone', { done: progress.completedRows.length })}</span>
+                </>
+              )}
+            </p>
+            {fraction !== null && <ProgressLine fraction={fraction} label={counter.name} />}
+          </div>
+        </div>
+        {stitches ? <Controls t={t} steps={steps} finished={full} /> : (
+          // Every row has a number of stitches of its own, so there are none to count.
+          <div className="controls rows-only">
+            <button className="add" onClick={() => void steps.change(finishRow)} disabled={full}>{t('addRow')}</button>
+            <button className="undo" aria-label={t('undo')} title={t('undo')} onClick={() => void steps.undo()} disabled={!steps.undoable}><Icon name="undo" size={28} /></button>
+            <button className="remove" onClick={() => void steps.change(removeStitch)} disabled={!hasStarted(progress)}>{t('removeRow')}</button>
+          </div>
+        )}
+      </div>
+      {editing && <CounterDialog projectId={project.id} edited={{ counter, progress }} onClose={() => setEditing(false)} />}
+    </main>
+  )
+}

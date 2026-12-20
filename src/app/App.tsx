@@ -3,6 +3,7 @@ import { CrossStitchPage } from '../features/calculators/CrossStitchPage'
 import { SavedCalculationPage } from '../features/calculators/SavedCalculationPage'
 import { YarnCalculatorPage } from '../features/calculators/YarnCalculatorPage'
 import { CellEditorPage } from '../features/cell-editor/CellEditorPage'
+import { CounterPage } from '../features/counter/CounterPage'
 import { CreateChartPage } from '../features/create-chart/CreateChartPage'
 import { EditGridPage, NewChartPage } from '../features/grid-fit/GridFitPage'
 import { ProjectPage } from '../features/projects/ProjectPage'
@@ -29,6 +30,7 @@ function Page() {
     if (page === 'thread') return <CrossStitchPage key={id} chartId={id} />
     return page === 'grid' ? <EditGridPage key={id} chartId={id} /> : <TrackerPage key={id} chartId={id} />
   }
+  if (section === 'counter' && id) return <CounterPage key={id} id={id} />
   return <ProjectsPage />
 }
 

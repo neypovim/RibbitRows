@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n'
 import { useNotify } from '../../ui/Notice'
 import { ExportPanel } from '../backup/ExportPanel'
 import { ThreadLinesDialog } from '../threads/ThreadLinesDialog'
+import { CountersSection } from './CountersSection'
 import { CrossStitchSection } from './CrossStitchSection'
 import { YarnSection } from './YarnSection'
 import './projects.css'
@@ -22,12 +23,14 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     const charts = await db.charts.where('projectId').equals(projectId).sortBy('order')
     const progress = await db.progress.bulkGet(charts.map((c) => c.id))
     const calculations = await db.calculations.where('projectId').equals(projectId).sortBy('order')
-    return { project, calculations, charts: charts.map((chart, i) => ({ chart, done: progress[i]?.completedRows.length ?? 0 })) }
+    const counters = await db.counters.where('projectId').equals(projectId).sortBy('order')
+    const counted = await db.progress.bulkGet(counters.map((c) => c.id))
+    return { project, calculations, counters: counters.flatMap((counter, i) => (counted[i] ? [{ counter, progress: counted[i] }] : [])), charts: charts.map((chart, i) => ({ chart, done: progress[i]?.completedRows.length ?? 0 })) }
   }, [projectId])
 
   if (data === undefined) return <p className="page">{t('loading')}</p>
   if (data === null) return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
-  const { project, charts, calculations } = data
+  const { project, charts, counters, calculations } = data
   const open = charts.find(({ chart }) => chart.id === threadsOf)?.chart
 
   const attempt = async (action: () => Promise<unknown>) => {
@@ -84,6 +87,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         <a className="button" href={paths.fromPicture(project.id)}>{t('createFromPicture')}</a>
       </div>
 
+      <CountersSection project={project} counters={counters} attempt={attempt} />
       <YarnSection project={project} calculations={calculations.filter((c) => !c.kind)} attempt={attempt} />
       <CrossStitchSection calculations={calculations.filter((c) => c.kind === 'cross-stitch')} attempt={attempt} />
 

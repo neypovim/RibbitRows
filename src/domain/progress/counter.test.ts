@@ -54,6 +54,13 @@ it('starts in any row, and knows whether anything is counted', () => {
   expect([at(1), at(1, 1), at(2)].map(hasStarted)).toEqual([false, true, true])
 })
 
+it('tells the side of the row only if it is known', () => {
+  const sides = (firstRowSide: 'right' | 'wrong') => [1, 2, 3].map((row) => counterState({ firstRowSide }, at(row)).side)
+  expect(sides('right')).toEqual(['right', 'wrong', 'right'])
+  expect(sides('wrong')).toEqual(['wrong', 'right', 'wrong'])
+  expect(counterState({}, at(2))).not.toHaveProperty('side')
+})
+
 describe('another number of rows or stitches', () => {
   it('leaves progress alone that still fits', () => {
     for (const p of [at(1), at(90), at(180, 109)]) expect(fitCounter(p, straight)).toBe(p)

@@ -31,6 +31,8 @@ export interface CounterState {
   rows?: number
   /** Left out if only rows are counted. `next` is the stitch to work, or the last one if all is done. */
   stitches?: { done: number; next: number; total: number }
+  /** Of the current row. Left out if no direction is shown. */
+  side?: 'right' | 'wrong'
   /** Never without an end. */
   finished: boolean
   /** From 0 to 1, or null without an end. */
@@ -38,14 +40,15 @@ export interface CounterState {
 }
 
 /** All that may be shown of a counter. */
-export function counterState(counter: Numbers, p: RowProgress): CounterState {
-  const { rows, stitches } = counter
+export function counterState(counter: Numbers & Pick<Counter, 'firstRowSide'>, p: RowProgress): CounterState {
+  const { rows, stitches, firstRowSide } = counter
   const grid = counterGrid(counter)
   const finished = rows !== undefined && isFinished(p, grid)
   return {
     row: p.currentRow,
     ...(rows !== undefined && { rows }),
     ...(stitches !== undefined && { stitches: { done: p.stitchesDone, next: Math.min(p.stitchesDone + 1, stitches), total: stitches } }),
+    ...(firstRowSide && { side: (p.currentRow % 2 === 1) === (firstRowSide === 'right') ? 'right' : 'wrong' }),
     finished,
     fraction: rows === undefined ? null : finished ? 1 : (p.completedRows.length + p.stitchesDone / grid.stitches) / rows,
   }
