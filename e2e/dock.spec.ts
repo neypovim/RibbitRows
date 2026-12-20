@@ -128,6 +128,31 @@ test('remembers the side on this device, and keeps the middle of the chart', asy
   expect(await page.evaluate(() => localStorage.getItem('tracker-dock'))).toBe('right')
 })
 
+test('remembers another side for a phone that is turned', async ({ page }) => {
+  await open(page, 360, 672)
+  await move(page).tap()
+  await side(page, 'top').tap()
+  await checkDock(page, 'top')
+  // On its side, the panel starts at the left, also on a small phone, and the chart keeps its height.
+  for (const [width, height] of [[752, 280], [592, 280]] as const) {
+    await resize(page, width, height)
+    const chart = await checkDock(page, 'left')
+    expect(chart.height).toBeGreaterThan(200)
+  }
+  await move(page).tap()
+  await side(page, 'right').tap()
+  await checkDock(page, 'right')
+  await resize(page, 360, 672)
+  await checkDock(page, 'top')
+  await page.reload()
+  await checkDock(page, 'top')
+  await resize(page, 752, 280)
+  await checkDock(page, 'right')
+  // Larger screens are not phones, however they are turned.
+  await resize(page, 1280, 828)
+  await checkDock(page, 'top')
+})
+
 for (const [width, height] of [[390, 844], [1280, 828]] as const)
   test(`cancels without marking stitches at ${width} x ${height}`, async ({ page }) => {
     await open(page, width, height)

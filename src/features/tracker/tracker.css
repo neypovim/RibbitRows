@@ -170,6 +170,13 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
   .counter { padding: 4px 8px; }
   .counter-total span + span, :is([data-dock='top'], [data-dock='bottom']) .direction { display: none; }
 }
+/* With the address bar of the browser and the buttons of the phone, even less is left. */
+@media (orientation: landscape) and (max-height: 300px) {
+  .controls { row-gap: 6px; }
+  .controls .add { min-height: 48px; }
+  .controls button { min-height: 44px; }
+  .tracker-line { line-height: 1.1; }
+}
 /* A phone held upright with the panel at the side: one narrow column, so most of the width is left for the chart. */
 @media (max-width: 599px) and (orientation: portrait) {
   .workspace:is([data-dock='left'], [data-dock='right']) { --side: 104px; column-gap: 8px; --numeral: 46px; }

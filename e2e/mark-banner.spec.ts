@@ -11,6 +11,12 @@ const finish = (page: Page) => control(page, 'Закрити ряд').tap()
 const undo = (page: Page) => control(page, 'Скасувати дію').tap()
 const dismiss = (page: Page) => page.getByRole('button', { name: 'Закрити нагадування' }).tap()
 
+/** Phones on their side have a place of their own for the panel. */
+const putPanel = (page: Page, dock: string) =>
+  page.evaluate((side) => {
+    for (const key of ['tracker-dock', 'tracker-dock-landscape']) localStorage.setItem(key, side)
+  }, dock)
+
 /** A chart of 106 rows with 72 stitches, with stitch 12 of row 41 as the next one. */
 async function open(page: Page, marks: RowMark[], changes: { currentRow?: number } = {}) {
   await seed(page)
@@ -188,7 +194,7 @@ test('keeps the current row in view with the panel on every side', async ({ page
   const long = 'Довгий опис того, що саме треба зробити в цьому ряді, '.repeat(2).slice(0, 100)
   await open(page, [1, 2, 3, 4].map((n) => ({ id: String(n), text: `${n} ${long}`.slice(0, 100), row: 42 })))
   for (const [dock, width, height] of [['bottom', 360, 640], ['top', 360, 640], ['left', 360, 640], ['right', 360, 640], ['bottom', 568, 320], ['left', 844, 390]] as const) {
-    await page.evaluate((side) => localStorage.setItem('tracker-dock', side), dock)
+    await putPanel(page, dock)
     await resize(page, width, height)
     await page.reload()
     const at = `${dock} at ${width} x ${height}`
@@ -217,7 +223,7 @@ for (const [width, height, place] of [[1920, 1000, 'card'], [360, 640, 'strip']]
     await open(page, [{ id: 'a', text, row: 42 }])
     await resize(page, width, height)
     for (const dock of ['left', 'right', 'bottom', 'top']) {
-      await page.evaluate((side) => localStorage.setItem('tracker-dock', side), dock)
+      await putPanel(page, dock)
       await page.reload()
       const at = `${dock} at ${width} x ${height}`
       await expect(page.locator('.zoom-canvas')).toBeVisible()
@@ -270,7 +276,7 @@ test('scrolls long marks in the card, and keeps its button', async ({ page }, in
   await open(page, [1, 2, 3, 4].map((n) => ({ id: String(n), text: `${n} ${long}`.slice(0, 100), row: 42 })))
   await resize(page, 1920, 1000)
   for (const dock of ['left', 'bottom']) {
-    await page.evaluate((side) => localStorage.setItem('tracker-dock', side), dock)
+    await putPanel(page, dock)
     await page.reload()
     await expect(page.locator('.zoom-canvas')).toBeVisible()
     if ((await row(page).textContent()) === '41') await finish(page)
