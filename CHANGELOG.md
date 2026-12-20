@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- Counters without a chart: a knitting project can have counters of its own, for example for a sleeve or a scarf. The number of rows, the stitches in every row and the side of row 1 are optional, and counting can start at any row.
+- Counters: the current row is shown in large numbers, with undo. Without a number of stitches, only rows are counted.
+- Counters: they have marks, like charts. Without a number of rows, a mark that repeats has no end, unless one is set.
+- Yarn and parts: a saved calculation lists its parts with their rows and stitches, and starts a counter for each one that is knitted. Two sleeves have two counters. Stitches are counted only in straight parts, and that can be turned off.
+- Yarn and parts: when a calculation changes, a counter that has started keeps its numbers until you choose "Update" or "Keep". A note says what is different and what it means for the current row. No complete row is lost. Counters that have not started follow the calculation.
+- Projects: the card of a project shows its counters, too. Once a project has counters, every row weighs the same in its percentage.
+- Backups include counters. A backup is written as version 6 only if a project has counters, and as version 3, 4 or 5 otherwise. Versions 1 to 6 can be imported.
+- Import: when a project is already on the device, a warning says if the backup has no counters and taking it would delete those on the device.
+- Charts are now called "Pattern charts", the yarn calculator is called "Yarn and parts calculator", and its pieces are called parts.
+- The data on the device is upgraded when this version is first opened. Version 0.4.1 then asks to be updated, and older versions should not be used any more: their backups leave counters out.
+
 ## 0.4.1
 
 - Create chart from picture: the preview scrolls with the page, so that it no longer covers the form on a phone.
