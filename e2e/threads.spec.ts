@@ -151,6 +151,33 @@ test('lists as many colors as it counts, and says when some are below', async ({
   await expect(dialog(page)).toHaveCount(0)
 })
 
+for (const [language, threads, label] of [['en', 'Threads', 'Stitches'], ['uk', 'Нитки', 'Стібки']] as const)
+  test(`does not break words in the list at 320 px in ${language}`, async ({ page }, info) => {
+    await resize(page, 320, 568)
+    await seedFrog(page, 'embroidery')
+    await page.getByLabel('Language').selectOption(language)
+    await page.goto('#/chart/c/cells')
+    await page.getByRole('button', { name: threads, exact: true }).tap()
+    await expect(dialog(page).getByRole('listitem').first()).toContainText(label)
+    await checkLayout(page)
+    await page.screenshot({ path: info.outputPath(`words-${language}.png`) })
+    const broken = await dialog(page).evaluate((element) => {
+      const words: string[] = []
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      while (texts.nextNode()) {
+        const node = texts.currentNode as Text
+        for (const { 0: word, index } of node.data.matchAll(/\S+/g)) {
+          const range = document.createRange()
+          range.setStart(node, index)
+          range.setEnd(node, index + word.length)
+          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) words.push(word)
+        }
+      }
+      return words
+    })
+    expect(broken).toEqual([])
+  })
+
 test('leaves knitting as it was', async ({ page }) => {
   await seedFrog(page)
   await page.goto('#/chart/c/cells')

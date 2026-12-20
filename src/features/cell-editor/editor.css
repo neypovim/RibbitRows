@@ -78,6 +78,8 @@ body:has(.editor) .toast-top { top: calc(72px + env(safe-area-inset-top)); }
 }
 @media (max-width: 340px) {
   .editor-tools span { font-size: 0.72rem; }
+  /* Above its field, so that names and “Stitches” are not broken. */
+  .threads label { display: grid; gap: 0; }
 }
 /* Wide screens and phones on their side: the panel goes to the left. */
 @media (min-width: 760px), (orientation: landscape) and (max-height: 560px) {
