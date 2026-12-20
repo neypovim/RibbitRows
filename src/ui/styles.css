@@ -130,6 +130,11 @@ dialog button { min-height: 52px; }
 .conflict .counts { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .conflict .muted { font-size: 0.9rem; line-height: 1.3; }
 .conflict button { min-height: 46px; }
+@media (max-height: 600px) {
+  .conflict[open] { gap: 6px; padding: 10px 14px; }
+  .conflict .version { padding: 3px 10px; }
+  .conflict button { min-height: 44px; }
+}
 .badge { margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--hero); color: var(--card); font-size: 0.8rem; }
 
 .adjuster { display: grid; gap: 12px; }

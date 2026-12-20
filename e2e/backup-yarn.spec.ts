@@ -44,8 +44,8 @@ test('imports backups with and without yarn calculations, and compares them in a
   expect(errors).toEqual([])
 })
 
-// Embroidery has no counters.
-for (const [craft, counted] of [['knitting', false], ['knitting', true], ['embroidery', false]] as const)
+// The app does not offer counters for embroidery, but an imported file may have them.
+for (const [craft, counted] of [['knitting', false], ['knitting', true], ['embroidery', false], ['embroidery', true]] as const)
   test(`shows what an import of ${craft} would replace${counted ? ', with counters' : ''}`, async ({ page }, info) => {
     await resize(page, 360, 640)
     await page.goto('')
