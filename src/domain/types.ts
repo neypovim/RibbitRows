@@ -44,6 +44,15 @@ export const DEFAULT_LAYOUT = {
 /** Reminds the user of something in a row of the chart, or in every nth row from the first one on. */
 export type RowMark = { id: string; text: string } & ({ row: number } | { every: number; from: number; to?: number })
 
+/** A thread of a chart whose cells are not known, with its number of crosses as typed. Has a name, a thread, or both. */
+export interface ThreadLine {
+  id: string
+  /** Or the symbol that the chart has for it. May be empty. */
+  name: string
+  thread?: Thread
+  count: number
+}
+
 interface ChartBase extends GridLayout {
   id: string
   projectId: string
@@ -61,6 +70,8 @@ export interface ImageChart extends ChartBase {
   source: 'image'
   imageId: string
   crop: Quad
+  /** Left out if there are none. */
+  threads?: ThreadLine[]
 }
 
 /** A chart whose cells are known, so the app draws it itself. */
@@ -160,6 +171,10 @@ export const MAX_MARKS = 50
 export const MAX_MARK_TEXT = 100
 /** Longest code of a thread. */
 export const MAX_THREAD_CODE = 12
+/** Most threads typed in for a chart, the longest name of one, and its most crosses: six digits. */
+export const MAX_THREAD_LINES = 100
+export const MAX_THREAD_NAME = 40
+export const MAX_CROSSES = 999_999
 
 /** Largest accepted number of rows or stitches. */
 export const MAX_GRID = 2000

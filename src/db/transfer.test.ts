@@ -9,11 +9,11 @@ import { FORMULA_VERSION, formulaAge } from '../domain/calc/yarn'
 import { rectToQuad } from '../domain/grid/mapping'
 import { needsBackup } from '../domain/transfer/reminder'
 import { addStitch, finishRow, jumpTo } from '../domain/progress/progress'
-import type { Chart, RowMark, SavedCalculation } from '../domain/types'
+import type { Chart, RowMark, SavedCalculation, ThreadLine } from '../domain/types'
 import { frogData } from '../../test-support/cells'
 import { loadDraft, saveDraft } from '../platform/calculatorForms'
 import { db } from './db'
-import { addCalculation, addCellsChart, addChart, changeMarks, changeProgress, createProject, deleteCalculation, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, type NewChart } from './repository'
+import { addCalculation, addCellsChart, addChart, changeMarks, changeProgress, changeThreadLines, createProject, deleteCalculation, deleteChart, deleteProject, readBundle, updateCells, updateCellsLayout, updateChart, type NewChart } from './repository'
 import { sourceKey } from './thumbnails'
 import { exportProject, importProject, keepBoth, takeImported, type ImportConflict } from './transfer'
 
@@ -710,5 +710,67 @@ describe('threads', () => {
     expect((await db.cells.get(id))?.palette).toEqual(cells.palette)
     await takeImported(result.conflict)
     expect((await db.cells.get(id))?.palette).toEqual(threaded.palette)
+  })
+})
+
+describe('typed threads of a chart with an image', () => {
+  const load = (content: unknown) => importProject(new Blob([JSON.stringify(content)]))
+  const lines: ThreadLine[] = [
+    { id: 'a', name: '●', thread: { brand: 'dmc', code: '310' }, count: 1200 },
+    { id: 'b', name: '', thread: { brand: 'dmc', code: 'Blanc' }, count: 0 },
+    { id: 'c', name: 'Золото', count: 35 },
+  ]
+  async function typed() {
+    const { project, first } = await sampleProject()
+    await changeThreadLines(first, () => lines)
+    return { project, first }
+  }
+
+  it('make a backup version 5, which restores them exactly', async () => {
+    const { project, first } = await typed()
+    const before = await snapshot(project.id)
+    const file = await exportedJson(project.id)
+    expect(file.schemaVersion).toBe(5)
+    await deleteProject(project.id)
+    expect((await load(file)).status).toBe('added')
+    expect(await snapshot(project.id)).toEqual(before)
+    expect(await db.charts.get(first)).toMatchObject({ threads: lines })
+    await changeThreadLines(first, () => [])
+    const emptied = await exportedJson(project.id)
+    expect([emptied.schemaVersion, emptied.charts.some((c: Chart) => 'threads' in c)]).toEqual([3, false])
+  })
+
+  it('stay when the grid changes, and are counted in a conflict', async () => {
+    const { project, first } = await typed()
+    const { file } = await exportProject(project.id)
+    await updateChart(first, { ...chart, rows: 30 })
+    expect(await db.charts.get(first)).toMatchObject({ rows: 30, threads: lines })
+    await changeThreadLines(first, (all) => all.slice(2))
+    const result = await importProject(file)
+    if (result.status !== 'conflict') throw new Error('Expected a conflict')
+    expect([result.conflict.localThreads, result.conflict.importedThreads]).toEqual([1, 3])
+  })
+
+  it('belong only to charts with an image, and are limited', async () => {
+    const { project, first } = await typed()
+    const third = (await db.charts.where('projectId').equals(project.id).toArray()).find((c) => c.source === 'cells')!
+    await expect(changeThreadLines(third.id, () => lines)).rejects.toThrow()
+    await expect(changeThreadLines(first, () => Array.from({ length: 101 }, (_, i) => ({ ...lines[0]!, id: String(i) })))).rejects.toThrow()
+    expect(await db.charts.get(first)).toMatchObject({ threads: lines })
+  })
+
+  it('are rejected if anything about them is wrong', async () => {
+    const { project } = await typed()
+    const good = await exportedJson(project.id)
+    await deleteProject(project.id)
+    const using = (threads: unknown) => ({ ...good, charts: [{ ...good.charts[0], threads }, ...good.charts.slice(1)] })
+    const one = (changes: object) => using([{ ...lines[0], ...changes }])
+    const bad = [
+      using(null), using({}), using(['310']), using([lines[0], lines[0]]), using(Array.from({ length: 101 }, (_, i) => ({ ...lines[0], id: String(i) }))),
+      one({ id: undefined }), one({ name: 1 }), one({ name: 'x'.repeat(41) }), one({ name: '', thread: undefined }), one({ thread: '310' }),
+      one({ count: -1 }), one({ count: 1.5 }), one({ count: '5' }), one({ count: 1_000_000 }),
+    ]
+    for (const content of bad) await expect(load(content), JSON.stringify(content.charts[0].threads)).rejects.toMatchObject({ code: 'invalid' })
+    for (const table of db.tables) expect(await table.count()).toBe(0)
   })
 })

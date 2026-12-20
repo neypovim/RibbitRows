@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
 import { goTo, paths } from '../../app/router'
 import { db } from '../../db/db'
 import { deleteChart, deleteProject, renameProject } from '../../db/repository'
@@ -6,11 +7,13 @@ import type { Chart } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { useNotify } from '../../ui/Notice'
 import { ExportPanel } from '../backup/ExportPanel'
+import { ThreadLinesDialog } from '../threads/ThreadLinesDialog'
 import { YarnSection } from './YarnSection'
 
 export function ProjectPage({ projectId }: { projectId: string }) {
   const { t } = useI18n()
   const notify = useNotify()
+  const [threadsOf, setThreadsOf] = useState<string | null>(null)
   const data = useLiveQuery(async () => {
     const project = await db.projects.get(projectId)
     if (!project) return null
@@ -23,6 +26,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   if (data === undefined) return <p className="page">{t('loading')}</p>
   if (data === null) return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
   const { project, charts, calculations } = data
+  const open = charts.find(({ chart }) => chart.id === threadsOf)?.chart
 
   const attempt = async (action: () => Promise<unknown>) => {
     try {
@@ -66,6 +70,8 @@ export function ProjectPage({ projectId }: { projectId: string }) {
             <a className="button" href={paths.chart(chart.id)}>{t('openChart')}</a>
             {chart.source === 'cells' && <a className="button" href={paths.cells(chart.id)}>{t('editCells')}</a>}
             <a className="button" href={paths.grid(chart.id)}>{t('editGrid')}</a>
+            {/* Charts made of cells have their threads in the cell editor. */}
+            {project.craft === 'embroidery' && chart.source === 'image' && <button onClick={() => setThreadsOf(chart.id)}>{t('threads')}</button>}
             <button className="danger" onClick={() => removeChart(chart)}>{t('delete')}</button>
           </div>
         </article>
@@ -82,6 +88,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         <button onClick={rename}>{t('rename')}</button>
         <button className="danger" onClick={removeProject}>{t('delete')}</button>
       </div>
+      {open?.source === 'image' && <ThreadLinesDialog chart={open} onClose={() => setThreadsOf(null)} />}
     </main>
   )
 }

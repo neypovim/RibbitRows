@@ -2,7 +2,7 @@ import type { CalculatorForm } from '../domain/calc/form'
 import { FORMULA_VERSION } from '../domain/calc/yarn'
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
-import { MAX_CALCULATION_NAME, MAX_MARKS, type CellsChart, type Chart, type ChartCells, type ChartImage, type Craft, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation } from '../domain/types'
+import { MAX_CALCULATION_NAME, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Craft, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
 import { removeDrafts } from '../platform/calculatorForms'
 import { db } from './db'
 
@@ -60,7 +60,7 @@ async function removeAll(projectId: string): Promise<Removed> {
   return { chartIds, calculationIds }
 }
 
-export type NewChart = Omit<ImageChart, 'id' | 'projectId' | 'order' | 'source' | 'imageId' | 'marks'>
+export type NewChart = Omit<ImageChart, 'id' | 'projectId' | 'order' | 'source' | 'imageId' | 'marks' | 'threads'>
 export type NewImage = Omit<ChartImage, 'id' | 'projectId'>
 export type NewCellsChart = Omit<CellsChart, 'id' | 'projectId' | 'order' | 'source' | 'cellsRevision' | 'marks'>
 export type NewCells = Pick<ChartCells, 'palette' | 'data'>
@@ -159,6 +159,19 @@ export async function changeMarks(chartId: string, change: (marks: RowMark[]) =>
     const marks = change(before)
     if (marks.length > MAX_MARKS) throw new Error('Too many marks')
     await db.charts.put(marks.length > 0 ? { ...rest, marks } : rest)
+    await touch(chart.projectId)
+  })
+}
+
+/** Changes the typed threads of a chart with an image. The threads of other charts belong to their colors. */
+export async function changeThreadLines(chartId: string, change: (lines: ThreadLine[]) => ThreadLine[]): Promise<void> {
+  await db.transaction('rw', db.projects, db.charts, async () => {
+    const chart = await db.charts.get(chartId)
+    if (chart?.source !== 'image') throw new Error('Chart not found')
+    const { threads: before = [], ...rest } = chart
+    const threads = change(before)
+    if (threads.length > MAX_THREAD_LINES) throw new Error('Too many threads')
+    await db.charts.put(threads.length > 0 ? { ...rest, threads } : rest)
     await touch(chart.projectId)
   })
 }

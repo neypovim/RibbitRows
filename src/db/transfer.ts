@@ -18,7 +18,7 @@ export interface ImportConflict {
   localCalculations: number
   localMarks: number
   importedMarks: number
-  /** Colors that have a thread. */
+  /** Colors that have a thread, and typed threads of charts with an image. */
   localThreads: number
   importedThreads: number
   bundle: ProjectBundle
@@ -33,7 +33,9 @@ const countRows = (progress: Progress[]) => progress.reduce((sum, p) => sum + p.
 
 const countMarks = (charts: Chart[]) => charts.reduce((sum, c) => sum + (c.marks?.length ?? 0), 0)
 
-const countThreads = (cells: ChartCells[]) => cells.reduce((sum, c) => sum + c.palette.filter((e) => e.thread).length, 0)
+const countThreads = (charts: Chart[], cells: ChartCells[]) =>
+  charts.reduce((sum, c) => sum + (c.source === 'image' ? (c.threads?.length ?? 0) : 0), 0) +
+  cells.reduce((sum, c) => sum + c.palette.filter((e) => e.thread).length, 0)
 
 /** Adds a new project. If it is already here in another version, changes nothing and reports the conflict. */
 export async function importProject(file: Blob): Promise<ImportResult> {
@@ -58,8 +60,8 @@ export async function importProject(file: Blob): Promise<ImportResult> {
       localCalculations,
       localMarks: countMarks(localCharts),
       importedMarks: countMarks(bundle.charts),
-      localThreads: countThreads(localCells),
-      importedThreads: countThreads(bundle.cells),
+      localThreads: countThreads(localCharts, localCells),
+      importedThreads: countThreads(bundle.charts, bundle.cells),
       bundle,
       exportedAt,
     },

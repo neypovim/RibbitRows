@@ -3,11 +3,11 @@ import { KINDS } from '../calc/shapes'
 import { PATTERNS } from '../calc/yarn'
 import { parseThread } from '../cells/threads'
 import { isValidQuad } from '../grid/quad'
-import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad, RowMark, SavedCalculation, Thread } from '../types'
-import { MAX_CALCULATION_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_GRID, MAX_MARKS, MAX_MARK_TEXT, MAX_PALETTE, MAX_RATIO, MIN_RATIO } from '../types'
+import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad, RowMark, SavedCalculation, Thread, ThreadLine } from '../types'
+import { MAX_CALCULATION_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_CROSSES, MAX_GRID, MAX_MARKS, MAX_MARK_TEXT, MAX_PALETTE, MAX_RATIO, MAX_THREAD_LINES, MAX_THREAD_NAME, MIN_RATIO } from '../types'
 import { fromBase64, pack, toBase64, unpack } from './bytes'
 
-/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts, version 5 `thread` of colors. */
+/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts, version 5 `thread` of colors and `threads` of charts. */
 export const SCHEMA_VERSION = 5
 /** Written if there are no threads, and if there are no marks either, so that older apps can still read the file. */
 const WITHOUT_THREADS = 4
@@ -38,7 +38,8 @@ export async function serializeProject(bundle: ProjectBundle, exportedAt: number
     bundle.cells.map(async ({ data, ...rest }) => ({ ...rest, ...(await pack(data)) })),
   )
   // An older app would drop what it does not know without a word. A newer version makes it ask for an update instead.
-  const schemaVersion = bundle.cells.some((c) => c.palette.some((e) => e.thread))
+  const threads = bundle.cells.some((c) => c.palette.some((e) => e.thread)) || bundle.charts.some((c) => c.source === 'image' && c.threads?.length)
+  const schemaVersion = threads
     ? SCHEMA_VERSION
     : bundle.charts.some((c) => c.marks?.length)
       ? WITHOUT_THREADS
@@ -129,6 +130,20 @@ function parseThreadField(v: unknown): Thread | undefined {
   const thread = parseThread(code)
   check(thread !== null && thread.code === code, 'thread code')
   return thread
+}
+
+function parseThreadLines(v: unknown): ThreadLine[] {
+  if (v === undefined) return []
+  const lines = list(v, 'threads').map((l): ThreadLine => {
+    const { name } = l
+    check(typeof name === 'string' && name.length <= MAX_THREAD_NAME, 'thread name')
+    const thread = parseThreadField(l.thread)
+    check(name !== '' || thread !== undefined, 'thread')
+    return { id: text(l, 'id'), name, ...(thread && { thread }), count: integer(l, 'count', 0, MAX_CROSSES) }
+  })
+  check(lines.length <= MAX_THREAD_LINES, 'number of threads')
+  check(new Set(lines.map((l) => l.id)).size === lines.length, 'duplicate thread id')
+  return lines
 }
 
 function parsePalette(v: unknown): PaletteEntry[] {
@@ -292,7 +307,8 @@ export async function parseProject(json: string): Promise<{ bundle: ProjectBundl
     }
     if (source === 'image') {
       check(images.some((i) => i.id === c.imageId), 'chart image')
-      return { ...base, source, imageId: text(c, 'imageId'), crop: parseCrop(c.crop) }
+      const threads = parseThreadLines(c.threads)
+      return { ...base, source, imageId: text(c, 'imageId'), crop: parseCrop(c.crop), ...(threads.length > 0 && { threads }) }
     }
     check(base.rows * base.stitches <= MAX_CELLS, 'grid size')
     const { cellRatio } = c
