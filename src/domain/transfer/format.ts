@@ -4,13 +4,16 @@ import { KINDS } from '../calc/shapes'
 import { PATTERNS } from '../calc/yarn'
 import { parseThread } from '../cells/threads'
 import { isValidQuad } from '../grid/quad'
-import type { Chart, ChartCells, ChartImage, PaletteEntry, Point, Progress, Project, Quad, RowMark, SavedCalculation, Thread, ThreadLine } from '../types'
-import { MAX_CALCULATION_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_CROSSES, MAX_GRID, MAX_MARKS, MAX_MARK_TEXT, MAX_PALETTE, MAX_RATIO, MAX_THREAD_LINES, MAX_THREAD_NAME, MIN_RATIO } from '../types'
+import { counterGrid, fitCounter } from '../progress/counter'
+import type { Chart, ChartCells, ChartImage, Counter, CounterSource, PaletteEntry, Point, Progress, Project, Quad, RowMark, SavedCalculation, Thread, ThreadLine } from '../types'
+import { MAX_CALCULATION_NAME, MAX_COUNTER_NAME, MAX_CELLS, MAX_CELLS_SIDE, MAX_CROSSES, MAX_GRID, MAX_MARKS, MAX_MARK_TEXT, MAX_PALETTE, MAX_RATIO, MAX_THREAD_LINES, MAX_THREAD_NAME, MIN_RATIO } from '../types'
 import { fromBase64, pack, toBase64, unpack } from './bytes'
 
-/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts, version 5 `thread` of colors and `threads` of charts, and `kind` of calculations. */
-export const SCHEMA_VERSION = 5
-/** Written if there is nothing for embroidery, and if there are no marks either, so that older apps can still read the file. */
+/** Version 1 only had charts with an image. Version 2 added `source` and `cells`, version 3 `calculations`, version 4 `marks` of charts, version 5 `thread` of colors and `threads` of charts, and `kind` of calculations, version 6 `counters`. */
+export const SCHEMA_VERSION = 6
+/** Written if there are no counters. */
+const WITHOUT_COUNTERS = 5
+/** Written if there is nothing for embroidery, and the next one if there are no marks either, so that older apps can still read the file. */
 const WITHOUT_THREADS = 4
 const WITHOUT_MARKS = 3
 const FORMAT = 'ribbit-rows-project'
@@ -23,6 +26,7 @@ export interface ProjectBundle {
   progress: Progress[]
   cells: ChartCells[]
   calculations: SavedCalculation[]
+  counters: Counter[]
 }
 
 export class TransferError extends Error {
@@ -43,12 +47,15 @@ export async function serializeProject(bundle: ProjectBundle, exportedAt: number
     bundle.calculations.some((c) => c.kind) ||
     bundle.cells.some((c) => c.palette.some((e) => e.thread)) ||
     bundle.charts.some((c) => c.source === 'image' && c.threads?.length)
-  const schemaVersion = embroidery
+  const { counters, ...others } = bundle
+  const schemaVersion = counters.length > 0
     ? SCHEMA_VERSION
-    : bundle.charts.some((c) => c.marks?.length)
-      ? WITHOUT_THREADS
-      : WITHOUT_MARKS
-  const file = { format: FORMAT, schemaVersion, exportedAt, ...bundle, images, cells }
+    : embroidery
+      ? WITHOUT_COUNTERS
+      : bundle.charts.some((c) => c.marks?.length)
+        ? WITHOUT_THREADS
+        : WITHOUT_MARKS
+  const file = { format: FORMAT, schemaVersion, exportedAt, ...others, images, cells, ...(counters.length > 0 && { counters }) }
   return new Blob([JSON.stringify(file)], { type: 'application/json' })
 }
 
@@ -254,7 +261,57 @@ function parseCalculation(c: Json, projectId: string): SavedCalculation {
   return { ...base, kind: oneOf(c, 'kind', ['cross-stitch']), chartId: text(c, 'chartId'), inputs: form, lines: parseCountLines(c.lines) }
 }
 
-function parseProgress(p: Json, charts: Chart[]): Progress {
+/** The calculation may have been deleted by an app that does not know counters. Then the counter goes on without it. */
+function parseSource(v: unknown, calculations: SavedCalculation[]): CounterSource | undefined {
+  if (v === undefined) return undefined
+  const o = object(v, 'source')
+  const source: CounterSource = {
+    calculationId: text(o, 'calculationId'),
+    pieceId: text(o, 'pieceId'),
+    copy: integer(o, 'copy', 1, 99),
+    rows: integer(o, 'rows', 1, MAX_GRID),
+    ...(o.stitches !== undefined && { stitches: integer(o, 'stitches', 1, MAX_GRID) }),
+  }
+  return calculations.some((c) => !c.kind && c.id === source.calculationId) ? source : undefined
+}
+
+function parseCounter(c: Json, projectId: string, calculations: SavedCalculation[]): Counter {
+  check(c.projectId === projectId, 'counter project')
+  const name = text(c, 'name')
+  check(name.length <= MAX_COUNTER_NAME, 'counter name')
+  const marks = parseMarks(c.marks)
+  const source = parseSource(c.source, calculations)
+  return {
+    id: text(c, 'id'),
+    projectId,
+    name,
+    order: integer(c, 'order', 0),
+    ...(c.rows !== undefined && { rows: integer(c, 'rows', 1, MAX_GRID) }),
+    ...(c.stitches !== undefined && { stitches: integer(c, 'stitches', 1, MAX_GRID) }),
+    ...(c.firstRowSide !== undefined && { firstRowSide: oneOf(c, 'firstRowSide', ['right', 'wrong']) }),
+    ...(marks.length > 0 && { marks }),
+    ...(source && { source }),
+  }
+}
+
+/** Rows are counted one after another, and may go beyond the last one if the counter was made shorter. */
+function parseCounterProgress(p: Json, counter: Counter): Progress {
+  const rows = p.completedRows
+  check(Array.isArray(rows) && rows.length <= MAX_GRID && rows.every((r, i) => r === i + 1), 'completedRows')
+  const progress: Progress = {
+    chartId: counter.id,
+    kind: oneOf(p, 'kind', ['rows']),
+    completedRows: rows as number[],
+    currentRow: integer(p, 'currentRow', Math.max(1, rows.length), Math.min(rows.length + 1, MAX_GRID)),
+    stitchesDone: integer(p, 'stitchesDone', 0, counterGrid(counter).stitches),
+  }
+  check(fitCounter(progress, counter) === progress, 'progress of a counter')
+  return progress
+}
+
+function parseProgress(p: Json, charts: Chart[], counters: Counter[]): Progress {
+  const counter = counters.find((c) => c.id === p.chartId)
+  if (counter) return parseCounterProgress(p, counter)
   const chart = charts.find((c) => c.id === p.chartId)
   check(chart !== undefined, 'progress chart')
   const rows = p.completedRows
@@ -338,13 +395,14 @@ export async function parseProject(json: string): Promise<{ bundle: ProjectBundl
   })
 
   const cells = version === 1 ? [] : await Promise.all(list(file.cells, 'cells').map((c) => parseCells(c, charts)))
-  const progress = list(file.progress, 'progress').map((item) => parseProgress(item, charts))
   const calculations = version < 3 ? [] : list(file.calculations, 'calculations').map((c) => parseCalculation(c, project.id))
-  const groups = [charts.map((c) => c.id), images.map((i) => i.id), progress.map((x) => x.chartId), cells.map((x) => x.chartId), calculations.map((x) => x.id)]
+  const counters = version < 6 && file.counters === undefined ? [] : list(file.counters, 'counters').map((c) => parseCounter(c, project.id, calculations))
+  const progress = list(file.progress, 'progress').map((item) => parseProgress(item, charts, counters))
+  const groups = [[...charts, ...counters].map((c) => c.id), images.map((i) => i.id), progress.map((x) => x.chartId), cells.map((x) => x.chartId), calculations.map((x) => x.id)]
   for (const ids of groups)
     check(new Set(ids).size === ids.length, 'duplicate id')
-  check(progress.length === charts.length, 'progress')
+  check(progress.length === charts.length + counters.length, 'progress')
   check(cells.length === charts.filter((c) => c.source === 'cells').length, 'cells')
 
-  return { bundle: { project, charts, images, progress, cells, calculations }, exportedAt: integer(file, 'exportedAt', 0) }
+  return { bundle: { project, charts, images, progress, cells, calculations, counters }, exportedAt: integer(file, 'exportedAt', 0) }
 }

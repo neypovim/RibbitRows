@@ -442,6 +442,7 @@ export const uk: Messages = {
   calculationCount: 'Розрахунків пряжі: {n}',
   allCalculationCount: 'Розрахунків: {n}',
   markCount: 'Міток: {n}',
+  counterCount: 'Лічильників: {n}',
   threadCount: 'Ниток: {n}',
   keepMine: 'Залишити мою',
   takeImported: 'Взяти імпортовану',

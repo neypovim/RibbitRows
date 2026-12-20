@@ -44,8 +44,9 @@ test('imports backups with and without yarn calculations, and compares them in a
   expect(errors).toEqual([])
 })
 
-for (const craft of ['knitting', 'embroidery'] as const)
-  test(`shows what an import of ${craft} would replace`, async ({ page }, info) => {
+// Embroidery has no counters.
+for (const [craft, counted] of [['knitting', false], ['knitting', true], ['embroidery', false]] as const)
+  test(`shows what an import of ${craft} would replace${counted ? ', with counters' : ''}`, async ({ page }, info) => {
     await resize(page, 360, 640)
     await page.goto('')
     await page.getByLabel('Language').selectOption('uk')
@@ -55,7 +56,9 @@ for (const craft of ['knitting', 'embroidery'] as const)
     const project = { ...v2.project, craft }
     const palette = v2.cells[0].palette.map((e: object, i: number) => (i < 3 ? { ...e, thread: { code: '310' } } : e))
     const cells = [{ ...v2.cells[0], palette }]
-    await input.setInputFiles(file({ ...v2, schemaVersion: 5, project, calculations: [], charts: [{ ...chart, marks }, ...others], cells }))
+    const counters = counted ? [{ id: 'k', projectId: project.id, name: 'Рукав', order: 0, rows: 116 }] : []
+    const progress = [...v2.progress, ...counters.map((c) => ({ chartId: c.id, kind: 'rows', completedRows: [1, 2], currentRow: 3, stitchesDone: 0 }))]
+    await input.setInputFiles(file({ ...v2, schemaVersion: 6, project, calculations: [], charts: [{ ...chart, marks }, ...others], cells, counters, progress }))
     await expect(page.getByText(`Імпортовано «${v2.project.name}».`)).toBeVisible()
 
     // A newer backup without marks and threads.
@@ -66,6 +69,7 @@ for (const craft of ['knitting', 'embroidery'] as const)
     await expect(versions.nth(1)).toContainText('Міток: 0')
     // Knitting has no threads.
     await expect(versions.getByText('Ниток:')).toHaveText(craft === 'embroidery' ? ['Ниток: 3', 'Ниток: 0'] : [])
+    await expect(versions.getByText('Лічильників:')).toHaveText(counted ? ['Лічильників: 1', 'Лічильників: 0'] : [])
     const dialog = page.getByRole('dialog')
     for (const [language, warning, labels] of [
       ['uk', 'Це не можна скасувати.', ['Залишити мою', 'Залишити обидві', 'Взяти імпортовану']],
@@ -80,7 +84,7 @@ for (const craft of ['knitting', 'embroidery'] as const)
       for (const [width, height] of [[360, 640], [320, 568]] as const) {
         await resize(page, width, height)
         await checkLayout(page)
-        await page.screenshot({ path: info.outputPath(`${craft}-${language}-${width}.png`) })
+        await page.screenshot({ path: info.outputPath(`${craft}-${counted}-${language}-${width}.png`) })
         // All of it without scrolling.
         expect(await dialog.evaluate((e) => e.scrollTop)).toBe(0)
         await expect(dialog.getByText(warning)).toBeInViewport({ ratio: 1 })

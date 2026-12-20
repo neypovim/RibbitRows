@@ -382,15 +382,16 @@ export async function deleteCalculation(id: string): Promise<void> {
 
 /** A consistent snapshot of everything that belongs to a project. */
 export async function readBundle(projectId: string): Promise<ProjectBundle> {
-  return db.transaction('r', [db.projects, db.charts, db.images, db.progress, db.cells, db.calculations], async () => {
+  return db.transaction('r', [db.projects, db.charts, db.images, db.progress, db.cells, db.calculations, db.counters], async () => {
     const project = await db.projects.get(projectId)
     if (!project) throw new Error('Project not found')
     const charts = await db.charts.where('projectId').equals(projectId).toArray()
     const images = await db.images.where('projectId').equals(projectId).toArray()
-    const progress = await db.progress.where('chartId').anyOf(charts.map((c) => c.id)).toArray()
+    const counters = await db.counters.where('projectId').equals(projectId).toArray()
+    const progress = await db.progress.where('chartId').anyOf([...charts, ...counters].map((c) => c.id)).toArray()
     const cells = await db.cells.where('projectId').equals(projectId).toArray()
     const calculations = await db.calculations.where('projectId').equals(projectId).toArray()
-    return { project, charts, images, progress, cells, calculations }
+    return { project, charts, images, progress, cells, calculations, counters }
   })
 }
 
@@ -398,12 +399,15 @@ export async function readBundle(projectId: string): Promise<ProjectBundle> {
 export async function addBundle(bundle: ProjectBundle, exportedAt: number): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     if (await db.projects.get(bundle.project.id)) throw new TransferError('exists')
+    // Version 0.4.0 can open this database, too. It leaves the counters of a project behind that it deletes.
+    await removeAll(bundle.project.id)
     await db.projects.add(bundle.project)
     await db.charts.bulkAdd(bundle.charts)
     await db.images.bulkAdd(bundle.images)
     await db.progress.bulkAdd(bundle.progress)
     await db.cells.bulkAdd(bundle.cells)
     await db.calculations.bulkAdd(bundle.calculations)
+    await db.counters.bulkAdd(bundle.counters)
     await db.localState.add({ projectId: bundle.project.id, lastExportedAt: exportedAt, reminderSnoozedUntil: 0 })
   })
 }

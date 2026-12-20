@@ -440,6 +440,7 @@ export const en = {
   calculationCount: 'Yarn calculations: {n}',
   allCalculationCount: 'Calculations: {n}',
   markCount: 'Marks: {n}',
+  counterCount: 'Counters: {n}',
   threadCount: 'Threads: {n}',
   keepMine: 'Keep mine',
   takeImported: 'Take imported',
