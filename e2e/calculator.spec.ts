@@ -16,7 +16,9 @@ test('calculates yarn for a piece, with and without a swatch', async ({ page }, 
   await page.getByRole('link', { name: 'Calculators' }).tap()
   await checkLayout(page)
   await page.getByRole('link', { name: 'Yarn calculator' }).tap()
-  await expect(page.getByRole('status')).toHaveText('To see the total, fill in: yarn, gauge, pieces.')
+  await expect(page.getByRole('status').getByRole('listitem')).toHaveText([
+    'Yarn: enter grams per skein, meters per skein', 'Gauge: enter stitches per 10 cm, rows per 10 cm', 'Pieces: add at least one',
+  ])
 
   await fill(page, YARN)
   await page.getByRole('button', { name: 'Add a piece' }).tap()
@@ -33,7 +35,7 @@ test('calculates yarn for a piece, with and without a swatch', async ({ page }, 
   await page.screenshot({ path: info.outputPath('calc-rough.png'), fullPage: true })
 
   await fill(page, { 'Swatch width, cm': '15', 'Swatch height, cm': '15' })
-  await expect(page.getByRole('status')).toHaveText('To see the total, fill in: the rest of the swatch.')
+  await expect(page.getByRole('status').getByRole('listitem')).toHaveText(['Swatch: enter weight'])
   await fill(page, { 'Swatch weight, g': '120' })
   await expect(page.getByRole('alert')).toContainText('does not fit')
   await fill(page, { 'Swatch weight, g': '12' })
@@ -68,10 +70,10 @@ test('fills in a sweater from a template, and leaves open what has no standard',
   await fill(page, { 'Hem height': '6', 'Cuff height': '5', 'Sleeve width above the cuff, all around': '22', 'Around the neckline': '46' })
   await page.getByRole('button', { name: 'Add these pieces' }).tap()
   await expect(page.locator('.piece')).toHaveCount(5)
-  await expect(page.getByRole('status')).toHaveText('To see the total, fill in: rib gauge, pieces.')
+  await expect(page.getByRole('status').getByRole('listitem')).toHaveText(['Gauge: enter rib stitches per 10 cm, rib rows per 10 cm', 'Piece “Neckband”: enter length'])
   await fill(page, { 'Rib stitches per 10 cm': '22', 'Rib rows per 10 cm': '30' })
   const neckband = page.locator('.piece', { hasText: 'Neckband' })
-  await expect(neckband.locator('summary')).toContainText('Fill in')
+  await expect(neckband.locator('summary')).toHaveText('NeckbandEnter length')
   await neckband.locator('summary').tap()
   await neckband.getByLabel('Length, cm').fill('3')
   await expect(total(page, 'Minimum')).toContainText('978 m')

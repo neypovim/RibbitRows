@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n'
 import './calculators.css'
 import { DecimalField, SelectField } from './fields'
 import { EMPTY_FORM, evaluate, MAX_PIECES, type CalculatorForm, type Evaluation, type PieceForm } from '../../domain/calc/form'
+import { MissingList } from './MissingList'
 import { PieceCard } from './PieceCard'
 import { TemplatePanel } from './TemplatePanel'
 
@@ -122,7 +123,7 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
         </section>
 
         <section className="card">
-          <DecimalField label={t('margin')} value={form.margin} wrong={evaluation.missing.includes('margin')} onChange={(margin) => setForm((f) => ({ ...f, margin }))} />
+          <DecimalField label={t('margin')} value={form.margin} wrong={evaluation.missing.some((m) => m.section === 'margin')} onChange={(margin) => setForm((f) => ({ ...f, margin }))} />
         </section>
 
         {clearable && (
@@ -140,7 +141,7 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
 
       <section ref={results} className="card results" aria-labelledby="results-title">
         <h2 id="results-title">{t('resultTitle')}</h2>
-        <Results evaluation={evaluation} margin={form.margin} />
+        <Results form={form} evaluation={evaluation} />
         <div className="calculator-actions">{actions}</div>
       </section>
 
@@ -154,9 +155,17 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
   )
 }
 
-function Results({ evaluation: { result, missing, swatchUsed }, margin }: { evaluation: Evaluation; margin: string }) {
+function Results({ form, evaluation }: { form: CalculatorForm; evaluation: Evaluation }) {
   const { t } = useI18n()
-  if (!result) return <p role="status">{t('stillMissing', { what: missing.map((s) => t(`missing_${s}`)).join(', ') })}</p>
+  const { result, swatchUsed } = evaluation
+  const { margin } = form
+  if (!result)
+    return (
+      <div role="status">
+        <p>{t('stillMissing')}</p>
+        <MissingList form={form} evaluation={evaluation} />
+      </div>
+    )
   return (
     <>
       {swatchUsed ? (

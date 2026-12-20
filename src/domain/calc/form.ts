@@ -43,16 +43,35 @@ const MAX_FACTOR = 3
 const MAX_QUANTITY = 99
 
 export type Section = 'yarn' | 'gauge' | 'ribGauge' | 'swatch' | 'pieces' | 'margin'
+export type SectionField =
+  | 'grams' | 'meters' | 'stitches' | 'rows' | 'ribStitches' | 'ribRows' | 'swatchWidth' | 'swatchHeight' | 'swatchGrams' | 'percent'
+/** The width has another name for every shape, as it has in the form. */
+export type PieceField = 'width' | 'around' | 'widthStart' | 'widthEnd' | 'length' | 'quantity' | 'factor'
+
+/** The fields of a section that are empty or wrong. There are none for the pieces: then there is no piece at all. */
+export interface Missing {
+  section: Section
+  fields: SectionField[]
+}
+
+export interface EvaluatedPiece {
+  /** The fields of the piece itself that are empty or wrong. */
+  missing: PieceField[]
+  /** The gauge of its pattern, if that is what its size is waiting for. */
+  missingGauge: 'gauge' | 'ribGauge' | null
+  measures: Measures | null
+  result: PieceResult | null
+}
 
 export interface Evaluation {
-  /** What has to be filled in or corrected before there is a total. */
-  missing: Section[]
+  /** What has to be filled in or corrected outside of the pieces. */
+  missing: Missing[]
   swatchUsed: boolean
   ribUsed: boolean
   /** The weight of the swatch does not fit its size and gauge. */
   oddSwatch: boolean
   /** In the order of the form. The size only needs the gauge, the yarn needs everything. */
-  pieces: { measures: Measures | null; result: PieceResult | null }[]
+  pieces: EvaluatedPiece[]
   result: Result | null
 }
 
@@ -80,17 +99,23 @@ function readGauge({ stitches, rows }: { stitches: string; rows: string }) {
   return gauge.stitches && gauge.rows ? { stitches: gauge.stitches, rows: gauge.rows } : null
 }
 
-function readPiece(form: PieceForm, swatch: Pattern | null): Piece | null {
+const WIDTH = { rectangle: 'width', tube: 'around', trapezoid: 'widthStart' } as const
+
+function readPiece(form: PieceForm, swatch: Pattern | null): { piece: Piece | null; missing: PieceField[] } {
   const width = positive(form.width)
   const height = positive(form.height)
   // A trapezoid may end in a point.
   const top = form.kind === 'trapezoid' ? parseDecimal(form.top) : 0
   const quantity = parseDecimal(form.quantity)
   const factor = hasFactor(form.pattern, swatch) ? parseDecimal(form.factor) : 1
-  if (!width || !height || Number.isNaN(top)) return null
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) return null
-  if (!(factor > 0 && factor <= MAX_FACTOR)) return null
-  return { shape: { kind: form.kind, width, top, height }, quantity, pattern: form.pattern, factor }
+  const missing: PieceField[] = []
+  if (!width) missing.push(WIDTH[form.kind])
+  if (Number.isNaN(top)) missing.push('widthEnd')
+  if (!height) missing.push('length')
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) missing.push('quantity')
+  if (!(factor > 0 && factor <= MAX_FACTOR)) missing.push('factor')
+  const piece = width && height && missing.length === 0 ? { shape: { kind: form.kind, width, top, height }, quantity, pattern: form.pattern, factor } : null
+  return { piece, missing }
 }
 
 export function evaluate(form: CalculatorForm): Evaluation {
@@ -109,30 +134,36 @@ export function evaluate(form: CalculatorForm): Evaluation {
   const percent = parseDecimal(form.margin)
   const pieces = form.pieces.map((p) => readPiece(p, swatchPattern))
 
-  const missing: Section[] = []
-  if (!yarn) missing.push('yarn')
-  if (!gauge) missing.push('gauge')
-  if (ribUsed && !ribGauge) missing.push('ribGauge')
+  const missing: Missing[] = []
+  const need = (section: Section, fields: Partial<Record<SectionField, string>>) =>
+    missing.push({ section, fields: (Object.keys(fields) as SectionField[]).filter((key) => positive(fields[key]!) === null) })
+  if (!yarn) need('yarn', form.yarn)
+  if (!gauge) need('gauge', form.gauge)
+  if (ribUsed && !ribGauge) need('ribGauge', { ribStitches: form.ribGauge.stitches, ribRows: form.ribGauge.rows })
   // Never ignored silently: the result would change from measured to estimated.
-  if (swatchUsed && !swatch) missing.push('swatch')
-  if (!(percent >= 0 && percent <= 100)) missing.push('margin')
+  if (swatchUsed && !swatch) need('swatch', { swatchWidth: form.swatch.width, swatchHeight: form.swatch.height, swatchGrams: form.swatch.grams })
+  if (!(percent >= 0 && percent <= 100)) missing.push({ section: 'margin', fields: ['percent'] })
   const common: Omit<Calculation, 'pieces'> | null =
     missing.length === 0 && yarn && gauge ? { yarn, gauge, ribGauge, swatch, margin: percent / 100 } : null
-  if (pieces.length === 0 || pieces.includes(null)) missing.push('pieces')
+  if (pieces.length === 0) missing.push({ section: 'pieces', fields: [] })
 
-  const calculation = common && { ...common, pieces: pieces.filter((p) => p !== null) }
+  const complete = pieces.flatMap(({ piece }) => piece ?? [])
+  const calculation = common && { ...common, pieces: complete }
   return {
     missing,
     swatchUsed,
     ribUsed,
     oddSwatch: common !== null && swatch !== null && !isPlausible(swatchRatio(swatch, common)),
-    pieces: pieces.map((piece) => {
-      const own = piece?.pattern === 'rib' ? ribGauge : gauge
+    pieces: pieces.map(({ piece, missing: fields }, i) => {
+      const rib = form.pieces[i]!.pattern === 'rib'
+      const own = rib ? ribGauge : gauge
       return {
+        missing: fields,
+        missingGauge: own ? null : rib ? 'ribGauge' : 'gauge',
         measures: piece && own ? measure(piece.shape, own) : null,
         result: piece && calculation ? calculatePiece(piece, calculation) : null,
       }
     }),
-    result: calculation && missing.length === 0 ? calculate(calculation) : null,
+    result: calculation && complete.length > 0 && complete.length === pieces.length ? calculate(calculation) : null,
   }
 }

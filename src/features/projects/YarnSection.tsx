@@ -4,6 +4,7 @@ import { evaluate } from '../../domain/calc/form'
 import { MAX_CALCULATION_NAME, type Project, type SavedCalculation } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { FormulaNote } from '../calculators/FormulaNote'
+import { MissingList } from '../calculators/MissingList'
 
 interface Props {
   project: Project
@@ -50,8 +51,15 @@ export function YarnSection({ project, calculations, attempt }: Props) {
 
 function Summary({ calculation }: { calculation: SavedCalculation }) {
   const { t, language } = useI18n()
-  const { result, missing, swatchUsed } = evaluate(calculation.inputs)
-  if (!result) return <p>{t('stillMissing', { what: missing.map((s) => t(`missing_${s}`)).join(', ') })}</p>
+  const evaluation = evaluate(calculation.inputs)
+  const { result, swatchUsed } = evaluation
+  if (!result)
+    return (
+      <div>
+        <p>{t('stillMissing')}</p>
+        <MissingList form={calculation.inputs} evaluation={evaluation} />
+      </div>
+    )
   const { minimum, enough } = result
   // One number if both ends are the same, as they are with a swatch.
   const range = (from: number, to: number) => {

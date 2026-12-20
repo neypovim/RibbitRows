@@ -17,7 +17,7 @@ interface Props {
   onDelete: () => void
 }
 
-export function PieceCard({ piece, evaluated: { measures, result }, swatch, open, onToggle, onChange, onCopy, onDelete }: Props) {
+export function PieceCard({ piece, evaluated: { measures, result, missing, missingGauge }, swatch, open, onToggle, onChange, onCopy, onDelete }: Props) {
   const { t, language } = useI18n()
   const whole = (n: number) => Math.round(n).toLocaleString(language)
   /** One number with a swatch, two without. */
@@ -28,13 +28,17 @@ export function PieceCard({ piece, evaluated: { measures, result }, swatch, open
   }
   const quantity = parseDecimal(piece.quantity)
   const name = piece.name.trim() || t('unnamedPiece')
+  const todo = [
+    ...(missing.length > 0 ? [t('enterFields', { what: missing.map((f) => t(`field_${f}`)).join(', ') })] : []),
+    ...(missingGauge ? [t(`enter_${missingGauge}`)] : []),
+  ].join(' · ')
 
   return (
     <details className="piece" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary>
         <strong>{name}{quantity > 1 && ` × ${quantity}`}</strong>
         <span className={measures ? 'muted' : 'todo'}>
-          {measures ? t('pieceSummary', { castOn: whole(measures.castOn), rows: whole(measures.rows) }) : t('pieceMissing')}
+          {measures ? t('pieceSummary', { castOn: whole(measures.castOn), rows: whole(measures.rows) }) : todo}
           {result && ` · ${t('gramsValue', { n: range('grams') })}`}
         </span>
       </summary>

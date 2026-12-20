@@ -23,7 +23,7 @@ test('lists the calculations of a project with their results', async ({ page }, 
   const contrast = card(page, 'Contrast yarn')
   await expect(contrast).toContainText('Rough estimate')
   await expect(contrast).toContainText(/\d+–\d+\sm · \d+–\d+\sg/)
-  await expect(card(page, 'Unfinished')).toContainText('To see the total, fill in: gauge')
+  await expect(card(page, 'Unfinished')).toContainText('Gauge: enter stitches per 10 cm, rows per 10 cm')
   await checkLayout(page)
   await page.screenshot({ path: info.outputPath('section.png'), fullPage: true })
 

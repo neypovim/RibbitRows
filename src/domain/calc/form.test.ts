@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_FORM, evaluate, hasFactor, isWrong, sameInputs, type CalculatorForm, type PieceForm } from './form'
+import { EMPTY_FORM, evaluate, hasFactor, isWrong, sameInputs, type CalculatorForm, type PieceField, type PieceForm } from './form'
 
 const piece = (changes: Partial<PieceForm> = {}): PieceForm => ({
   id: 'p', name: 'Back', kind: 'rectangle', width: '50', top: '', height: '60', quantity: '1', pattern: 'plain', factor: '1', ...changes,
@@ -7,11 +7,13 @@ const piece = (changes: Partial<PieceForm> = {}): PieceForm => ({
 const form = (changes: Partial<CalculatorForm> = {}): CalculatorForm => ({
   ...EMPTY_FORM, yarn: { grams: '50', meters: '100' }, gauge: { stitches: '20', rows: '28' }, pieces: [piece()], ...changes,
 })
+const sections = (f: CalculatorForm) => evaluate(f).missing.map((m) => m.section)
 const swatch = { width: '15', height: '15', grams: '12', pattern: 'plain' as const }
 
 describe('the calculator form', () => {
   it('starts with everything missing that has no default', () => {
-    expect(evaluate(EMPTY_FORM)).toMatchObject({ missing: ['yarn', 'gauge', 'pieces'], result: null, pieces: [] })
+    expect(sections(EMPTY_FORM)).toEqual(['yarn', 'gauge', 'pieces'])
+    expect(evaluate(EMPTY_FORM)).toMatchObject({ result: null, pieces: [] })
   })
   it('calculates as soon as everything is there', () => {
     const { missing, result, pieces } = evaluate(form())
@@ -33,23 +35,50 @@ describe('the calculator form', () => {
   it('asks for the rib gauge only if something is rib', () => {
     expect(evaluate(form()).ribUsed).toBe(false)
     const rib = form({ pieces: [piece(), piece({ pattern: 'rib' })] })
-    expect(evaluate(rib)).toMatchObject({ ribUsed: true, missing: ['ribGauge'], result: null })
+    expect(evaluate(rib)).toMatchObject({ ribUsed: true, missing: [{ section: 'ribGauge', fields: ['ribStitches', 'ribRows'] }], result: null })
     expect(evaluate({ ...rib, ribGauge: { stitches: '24', rows: '30' } }).missing).toEqual([])
-    expect(evaluate(form({ swatch: { ...swatch, pattern: 'rib' } })).missing).toEqual(['ribGauge'])
+    expect(sections(form({ swatch: { ...swatch, pattern: 'rib' } }))).toEqual(['ribGauge'])
+  })
+  it('tells a missing gauge from missing sizes', () => {
+    const hem = piece({ name: 'Hem', kind: 'tube', width: '106,5', height: '10', pattern: 'rib' })
+    const ribGauge = { stitches: '24', rows: '30' }
+    // Complete, but the main gauge does not count for rib.
+    expect(evaluate(form({ pieces: [hem] }))).toMatchObject({ pieces: [{ missing: [], missingGauge: 'ribGauge', measures: null }], result: null })
+    expect(evaluate(form({ pieces: [hem], ribGauge })).result!.enough.skeins).toBe(2)
+    // Without the main gauge, the size of rib is known but not its yarn.
+    const { missing, pieces, result } = evaluate(form({ pieces: [hem, piece()], ribGauge, gauge: { stitches: '20', rows: '' } }))
+    expect(missing).toEqual([{ section: 'gauge', fields: ['rows'] }])
+    expect(pieces).toMatchObject([{ missing: [], missingGauge: null, measures: { castOn: 256 } }, { missing: [], missingGauge: 'gauge', measures: null }])
+    expect(result).toBeNull()
+  })
+  it('names the missing yarn data', () => {
+    const { missing, result, pieces } = evaluate(form({ yarn: { grams: '50', meters: '' } }))
+    expect(missing).toEqual([{ section: 'yarn', fields: ['meters'] }])
+    expect(result).toBeNull()
+    expect(pieces[0]).toMatchObject({ missing: [], missingGauge: null })
   })
   it('does not ignore half a swatch', () => {
-    expect(evaluate(form({ swatch: { ...swatch, grams: '' } }))).toMatchObject({ missing: ['swatch'], result: null })
+    expect(evaluate(form({ swatch: { ...swatch, grams: '' } }))).toMatchObject({ missing: [{ section: 'swatch', fields: ['swatchGrams'] }], result: null })
   })
   it('gives no total while a piece is incomplete, but still the others', () => {
     const { missing, result, pieces } = evaluate(form({ pieces: [piece(), piece({ height: '' })] }))
-    expect(missing).toEqual(['pieces'])
+    expect(missing).toEqual([])
+    expect(pieces.map((p) => p.missing)).toEqual([[], ['length']])
     expect(result).toBeNull()
     expect(pieces.map((p) => p.result !== null)).toEqual([true, false])
   })
   it('rejects numbers that make no sense', () => {
-    const bad = [{ width: '0' }, { height: '-3' }, { quantity: '0' }, { quantity: '1.5' }, { kind: 'trapezoid' as const, top: '' }, { pattern: 'cables' as const, factor: '9' }]
-    for (const changes of bad) expect(evaluate(form({ pieces: [piece(changes)] })).missing).toEqual(['pieces'])
-    expect(evaluate(form({ margin: '' })).missing).toEqual(['margin'])
+    const bad: [Partial<PieceForm>, PieceField][] = [
+      [{ width: '0' }, 'width'], [{ kind: 'tube', width: '' }, 'around'], [{ kind: 'trapezoid', width: '', top: '0' }, 'widthStart'],
+      [{ kind: 'trapezoid', top: '' }, 'widthEnd'], [{ height: '-3' }, 'length'], [{ quantity: '0' }, 'quantity'], [{ quantity: '1.5' }, 'quantity'],
+      [{ pattern: 'cables', factor: '9' }, 'factor'],
+    ]
+    for (const [changes, field] of bad) {
+      const { pieces, result } = evaluate(form({ pieces: [piece(changes)] }))
+      expect(pieces[0]).toMatchObject({ missing: [field], missingGauge: null, measures: null })
+      expect(result).toBeNull()
+    }
+    expect(evaluate(form({ margin: '' })).missing).toEqual([{ section: 'margin', fields: ['percent'] }])
     expect(evaluate(form({ margin: '0' })).missing).toEqual([])
     expect(evaluate(form({ pieces: [piece({ kind: 'trapezoid', top: '0' })] })).missing).toEqual([])
     expect([isWrong(''), isWrong('12,5'), isWrong('abc'), isWrong('0')]).toEqual([false, false, true, true])
