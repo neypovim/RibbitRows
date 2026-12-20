@@ -97,6 +97,14 @@ export function sameInputs(a: CalculatorForm, b: CalculatorForm): boolean {
   return same(a, b)
 }
 
+/** For a new calculation. The yarn, the gauges, the swatch and the margin are usually the same again. */
+export const clearPieces = (form: CalculatorForm): CalculatorForm => ({ ...form, pieces: [] })
+
+/** Undoes that. Whatever was typed in the meantime stays. */
+export const restorePieces = (form: CalculatorForm, cleared: PieceForm[]): CalculatorForm => ({
+  ...form, pieces: [...cleared, ...form.pieces].slice(0, MAX_PIECES),
+})
+
 function readGauge({ stitches, rows }: { stitches: string; rows: string }) {
   const gauge = { stitches: positive(stitches), rows: positive(rows) }
   return gauge.stitches && gauge.rows ? { stitches: gauge.stitches, rows: gauge.rows } : null

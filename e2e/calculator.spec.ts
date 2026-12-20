@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readCalculations } from './database'
 import { checkLayout, resize } from './layout'
 
 const total = (page: Page, name: string) => page.locator('.results').getByRole('group', { name })
@@ -152,6 +153,70 @@ test('remembers the inputs on this device until they are cleared', async ({ page
   await expect(page.locator('.piece')).toHaveCount(0)
   await page.reload()
   await expect(page.getByLabel('Grams per skein')).toHaveValue('')
+})
+
+test('clears the pieces for a new calculation, with a way back', async ({ page }, info) => {
+  await resize(page, 360, 640)
+  await page.goto('')
+  await page.getByLabel('Language').selectOption('uk')
+  await page.goto('#/calculators/yarn')
+  const clear = page.getByRole('button', { name: 'Очистити', exact: true })
+  const pieces = page.locator('.piece')
+  const toast = page.locator('.toast')
+  await expect(clear).toBeDisabled()
+  const kept = { 'Грамів у мотку': '50', 'Метрів у мотку': '100', 'Петель на 10 см': '20', 'Рядів на 10 см': '28', 'Запас, %': '15' }
+  await fill(page, kept)
+  await page.getByRole('button', { name: 'Додати деталь' }).tap()
+  await fill(page, { 'Назва деталі': 'Плед', 'Ширина, см': '50', 'Довжина, см': '60' })
+
+  // Saved to a project first, so that there is something that must not change.
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  await page.locator('.calculator-actions').getByRole('button', { name: 'Зберегти в проєкт' }).tap()
+  await page.getByRole('dialog').getByLabel('Назва проєкту').fill('Плед')
+  await page.getByRole('dialog').getByRole('button', { name: 'Зберегти' }).tap()
+  await expect(page.getByRole('link', { name: 'Назад' })).toBeVisible()
+  await expect(page.getByText('Розрахунок пряжі в проєкті')).toBeVisible()
+  // A saved calculation cannot be cleared.
+  await expect(clear).toHaveCount(0)
+  const saved = await readCalculations(page)
+  expect(saved).toHaveLength(1)
+
+  await page.goto('#/calculators/yarn')
+  await expect(pieces).toHaveCount(1)
+  const result = await total(page, 'Точно вистачить').textContent()
+  await clear.tap()
+  await expect(pieces).toHaveCount(0)
+  await expect(page.locator('.total, .result-bar')).toHaveCount(0)
+  await expect(clear).toBeDisabled()
+  await expect(toast).toContainText('Очищено. Пряжа й щільність лишилися.')
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('cleared.png') })
+  await toast.getByRole('button', { name: 'Скасувати дію' }).tap()
+  await expect(toast).toHaveCount(0)
+  await expect(pieces).toHaveCount(1)
+  await expect(total(page, 'Точно вистачить')).toHaveText(result!)
+  await clear.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('clear-button.png') })
+
+  // The half-filled form of a template goes too, and the offer to undo ends with the page.
+  await page.getByRole('button', { name: 'Шапка' }).tap()
+  await expect(page.locator('.template-form')).toHaveCount(1)
+  await clear.tap()
+  await expect(page.locator('.template-form')).toHaveCount(0)
+  await expect(toast).toHaveCount(1)
+  await page.goto('#/')
+  await expect(page.getByRole('heading', { name: 'Проєкти' })).toBeVisible()
+  await expect(toast).toHaveCount(0)
+
+  // A new calculation, with the same yarn and gauge.
+  await page.goto('#/calculators/yarn')
+  await page.reload()
+  await expect(pieces).toHaveCount(0)
+  for (const [label, value] of Object.entries(kept)) await expect(page.getByLabel(label, { exact: true })).toHaveValue(value)
+  await page.getByRole('button', { name: 'Шарф' }).tap()
+  await fill(page, { 'Ширина, см': '20', 'Довжина, см': '150' })
+  await expect(total(page, 'Точно вистачить')).toContainText('360 м, 180 г')
+  expect(await readCalculations(page)).toEqual(saved)
 })
 
 test('works when storage is blocked', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_FORM, evaluate, hasFactor, isWrong, sameInputs, type CalculatorForm, type PieceField, type PieceForm } from './form'
+import { clearPieces, EMPTY_FORM, evaluate, hasFactor, isWrong, MAX_PIECES, restorePieces, sameInputs, type CalculatorForm, type PieceField, type PieceForm } from './form'
 
 const piece = (changes: Partial<PieceForm> = {}): PieceForm => ({
   id: 'p', name: 'Back', kind: 'rectangle', width: '50', top: '', height: '60', quantity: '1', pattern: 'plain', factor: '1', ...changes,
@@ -106,6 +106,27 @@ describe('the calculator form', () => {
   it('notices a swatch that cannot be right', () => {
     expect(evaluate(form({ swatch })).oddSwatch).toBe(false)
     expect(evaluate(form({ swatch: { ...swatch, grams: '120' } })).oddSwatch).toBe(true)
+  })
+})
+
+describe('clearing the pieces', () => {
+  const before = form({ swatch, ribGauge: { stitches: '24', rows: '30' }, margin: '15', pieces: [piece({ id: 'a' }), piece({ id: 'b', height: '' })] })
+
+  it('drops the pieces and the result, and keeps yarn, gauges, swatch and margin', () => {
+    const cleared = clearPieces(before)
+    expect(cleared).toEqual({ ...before, pieces: [] })
+    expect(evaluate(cleared)).toMatchObject({ missing: [{ section: 'pieces', fields: [] }], pieces: [], result: null, partial: false })
+    expect(before.pieces).toHaveLength(2)
+  })
+  it('brings back exactly what was there', () => {
+    expect(restorePieces(clearPieces(before), before.pieces)).toEqual(before)
+  })
+  it('keeps what was typed between clearing and undoing', () => {
+    const typed = { ...clearPieces(before), margin: '5', pieces: [piece({ id: 'new' })] }
+    const restored = restorePieces(typed, before.pieces)
+    expect(restored.margin).toBe('5')
+    expect(restored.pieces.map((p) => p.id)).toEqual(['a', 'b', 'new'])
+    expect(restorePieces(typed, Array.from({ length: MAX_PIECES }, () => piece())).pieces).toHaveLength(MAX_PIECES)
   })
 })
 

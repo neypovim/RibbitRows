@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { stubStorage } from '../../test-support/storage'
-import { EMPTY_FORM, type CalculatorForm } from '../domain/calc/form'
+import { clearPieces, EMPTY_FORM, restorePieces, type CalculatorForm } from '../domain/calc/form'
 import { FORMULA_VERSION } from '../domain/calc/yarn'
-import { loadDraft, saveDraft } from '../platform/calculatorForms'
+import { loadDraft, loadForm, saveDraft, saveForm } from '../platform/calculatorForms'
 import { db } from './db'
 import { addCalculation, createProject, createProjectWithCalculation, deleteCalculation, deleteProject, duplicateCalculation, renameCalculation, updateCalculation } from './repository'
 
@@ -92,4 +92,22 @@ it('removes calculations and their unsaved changes with the project, and leaves 
   await deleteProject(gone.id)
   expect(await db.calculations.toCollection().primaryKeys()).toEqual([kept])
   expect([...ids, kept].map((id) => loadDraft(id) !== null)).toEqual([false, false, true])
+})
+
+it('does not touch saved calculations or their drafts when the calculator is cleared', async () => {
+  const pieces: CalculatorForm['pieces'] = [{ id: 'saved-0', name: 'Back', kind: 'rectangle', width: '50', top: '', height: '60', quantity: '1', pattern: 'plain', factor: '1' }]
+  const form = { ...inputs, pieces }
+  const id = await createProjectWithCalculation('Hat', 'knitting', 'Yarn', form)
+  saveDraft(id, { ...form, margin: '7' })
+  saveForm(form)
+  const before = [await db.projects.toArray(), await db.calculations.toArray()]
+
+  saveForm(clearPieces(loadForm()))
+  expect(loadForm()).toEqual({ ...form, pieces: [] })
+  expect([await db.projects.toArray(), await db.calculations.toArray()]).toEqual(before)
+  expect((await db.calculations.get(id))!.inputs).toEqual(form)
+  expect(loadDraft(id)).toEqual({ ...form, margin: '7' })
+
+  saveForm(restorePieces(loadForm(), pieces))
+  expect(loadForm()).toEqual(form)
 })

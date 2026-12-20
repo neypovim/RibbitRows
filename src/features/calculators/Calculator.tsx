@@ -1,10 +1,11 @@
-import { useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { PieceDraft } from '../../domain/calc/templates'
 import { FACTORS, PATTERNS, type Purchase } from '../../domain/calc/yarn'
 import { useI18n } from '../../i18n'
+import { useNotify } from '../../ui/Notice'
 import './calculators.css'
 import { DecimalField, SelectField } from './fields'
-import { EMPTY_FORM, evaluate, MAX_PIECES, type CalculatorForm, type Evaluation, type PieceForm } from '../../domain/calc/form'
+import { clearPieces, EMPTY_FORM, evaluate, MAX_PIECES, restorePieces, type CalculatorForm, type Evaluation, type PieceForm } from '../../domain/calc/form'
 import { MissingList, PartialNote } from './MissingList'
 import { PieceCard } from './PieceCard'
 import { TemplatePanel } from './TemplatePanel'
@@ -16,7 +17,7 @@ interface Props {
   header: ReactNode
   /** Below the totals. */
   actions: ReactNode
-  /** Whether everything can be cleared at once. */
+  /** Whether the pieces, or everything, can be cleared at once. Not for a saved calculation. */
   clearable?: boolean
 }
 
@@ -25,6 +26,13 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
   const { t, language } = useI18n()
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const results = useRef<HTMLElement>(null)
+  const notify = useNotify()
+  /** Changed to close the form of a template. */
+  const [round, setRound] = useState(0)
+  /** Takes the offer to undo away. */
+  const dismiss = useRef(() => {})
+  // It could not bring the pieces back to a page that is closed.
+  useEffect(() => () => dismiss.current(), [])
   const evaluation = evaluate(form)
   const { result, partial, swatchUsed, ribUsed } = evaluation
 
@@ -58,6 +66,12 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
     const id = crypto.randomUUID()
     setPieces((all) => all.flatMap((p) => (p.id === piece.id ? [p, { ...p, id }] : [p])))
     toggle(id, true)
+  }
+  const clear = () => {
+    const cleared = form.pieces
+    setForm(clearPieces)
+    setRound((n) => n + 1)
+    dismiss.current = notify(t('piecesCleared'), { label: t('undo'), run: () => setForm((f) => restorePieces(f, cleared)) })
   }
 
   return (
@@ -103,9 +117,12 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
         </section>
 
         <section className="card">
-          <h2>{t('piecesTitle')}</h2>
+          <div className="bar">
+            <h2 className="grow">{t('piecesTitle')}</h2>
+            {clearable && <button type="button" className="danger" disabled={form.pieces.length === 0} onClick={clear}>{t('clearPieces')}</button>}
+          </div>
           <p className="muted">{t('templatesHint')}</p>
-          <TemplatePanel onAdd={addDrafts} />
+          <TemplatePanel key={round} onAdd={addDrafts} />
           {form.pieces.map((piece, i) => (
             <PieceCard
               key={piece.id}
@@ -131,7 +148,9 @@ export function Calculator({ form, setForm, header, actions, clearable = false }
             type="button"
             className="danger"
             onClick={() => {
-              if (confirm(t('confirmClear'))) setForm(EMPTY_FORM)
+              if (!confirm(t('confirmClear'))) return
+              dismiss.current()
+              setForm(EMPTY_FORM)
             }}
           >
             {t('clearCalculator')}

@@ -254,6 +254,8 @@ export const en = {
   gramsValue: '{n}\u00a0g',
   copyPiece: 'Copy',
   margin: 'Safety margin, %',
+  clearPieces: 'Clear',
+  piecesCleared: 'Cleared. Yarn and gauge are kept.',
   clearCalculator: 'Clear everything',
   confirmClear: 'Clear the whole calculation? This cannot be undone.',
   resultTitle: 'Yarn to buy',

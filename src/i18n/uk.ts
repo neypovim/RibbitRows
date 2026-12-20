@@ -256,6 +256,8 @@ export const uk: Messages = {
   gramsValue: '{n}\u00a0г',
   copyPiece: 'Копіювати',
   margin: 'Запас, %',
+  clearPieces: 'Очистити',
+  piecesCleared: 'Очищено. Пряжа й щільність лишилися.',
   clearCalculator: 'Очистити все',
   confirmClear: 'Очистити весь розрахунок? Це не можна скасувати.',
   resultTitle: 'Скільки купити',
