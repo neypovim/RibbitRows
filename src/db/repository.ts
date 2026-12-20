@@ -178,12 +178,12 @@ export async function deleteChart(id: string): Promise<void> {
 
 /**
  * Applies a change to the stored progress, so quick taps never work from stale state.
- * Returns the progress before the change, or null if nothing changed.
+ * Returns the progress before and after the change, or null if nothing changed.
  */
 export async function changeProgress(
   chartId: string,
   change: (progress: Progress, chart: Chart) => Progress,
-): Promise<Progress | null> {
+): Promise<{ before: Progress; after: Progress } | null> {
   return db.transaction('rw', db.projects, db.charts, db.progress, async () => {
     const chart = await db.charts.get(chartId)
     const before = await db.progress.get(chartId)
@@ -192,7 +192,7 @@ export async function changeProgress(
     if (after === before) return null
     await db.progress.put(after)
     await touch(chart.projectId)
-    return before
+    return { before, after }
   })
 }
 

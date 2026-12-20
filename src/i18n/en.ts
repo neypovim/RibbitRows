@@ -135,6 +135,10 @@ export const en = {
   markGarmentRows: 'in the garment: {rows}',
   markOutside: 'From row {row}, outside the chart',
   markDeleted: 'Deleted: {text}',
+  markAt: 'Row {row}:',
+  markMore: '{n} more',
+  marksPassed: 'Passed on the way:',
+  dismissMark: 'Dismiss the reminder',
 
   createFromPicture: 'Create chart from picture',
   picture: 'Picture',

@@ -83,7 +83,17 @@ button.round:active:not(:disabled) { transform: none; box-shadow: none; backgrou
 .tracker-line p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--night-muted); font-size: 0.95rem; }
 .tracker-line strong { color: var(--lime); }
 
-.tracker-canvas { grid-area: chart; position: relative; min-height: 0; border-radius: 18px; overflow: hidden; }
+.tracker-canvas { grid-area: chart; display: grid; grid-template: fit-content(50%) minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; border-radius: 18px; overflow: hidden; }
+.tracker-canvas > [aria-live] { display: grid; min-height: 0; overflow: hidden; }
+.chart-area { position: relative; min-height: 0; }
+.mark-banner { display: flex; min-height: 48px; background: var(--yellow); color: var(--ink); }
+/* Long marks scroll, and the button stays. */
+.mark-banner > div { flex: 1; min-width: 0; padding: 10px 0 10px 14px; overflow-y: auto; overflow-wrap: anywhere; line-height: 1.3; }
+.mark-banner .passed { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-size: 0.85rem; }
+.mark-banner p + .passed { margin-top: 6px; }
+.mark-banner button { display: grid; place-items: center; flex: none; width: 48px; min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; }
+.mark-banner button:active:not(:disabled) { transform: none; box-shadow: none; opacity: 0.6; }
+.mark-banner :focus-visible { outline-color: var(--ink); outline-offset: -5px; }
 .tracker-canvas .zoom-canvas { position: absolute; inset: 0; background: var(--night); }
 
 .controls { grid-area: controls; display: grid; align-content: end; grid-template-columns: 64px 1fr 1.3fr; gap: 14px 10px; }

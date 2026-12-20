@@ -5,6 +5,7 @@ import { db } from '../../db/db'
 import { changeProgress } from '../../db/repository'
 import { rowDirection } from '../../domain/grid/layout'
 import { cellAt, cropRect, gridArea, gridTransform } from '../../domain/grid/mapping'
+import { marksAt, openMarks, passedRows } from '../../domain/progress/marks'
 import { addStitch, finishRow, isFinished, jumpTo, nextStitch, removeStitch } from '../../domain/progress/progress'
 import { chartFraction } from '../../domain/progress/summary'
 import type { Chart, Craft, Point, Progress } from '../../domain/types'
@@ -18,6 +19,8 @@ import { imagePicture, type Picture } from '../../ui/picture'
 import { ZoomCanvas, type ZoomCanvasHandle } from '../../ui/ZoomCanvas'
 import { useBitmap } from '../../ui/useBitmap'
 import { AXES, drawAxes, drawProgress, nextStitchCentre, readColours } from './drawProgress'
+import { bannerState, dismissBanner, moveBanner } from './banners'
+import { MarkBanner } from './MarkBanner'
 import { MarksDialog } from './MarksDialog'
 import { MovePanel } from './MovePanel'
 import './tracker.css'
@@ -72,6 +75,8 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const [dock, setDock] = useDock()
   const [undoable, setUndoable] = useState(() => canUndo(chart.id))
   const [showMarks, setShowMarks] = useState(false)
+  const [{ dismissed, ...banners }, setBanner] = useState(() => bannerState(chart.id))
+  const banner = useRef<HTMLDivElement>(null)
   const [colours] = useState(readColours)
   useWakeLock()
 
@@ -80,12 +85,32 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
   const minScale = CELL_WIDTH / (cropRect(gridArea(chart), picture).width / chart.stitches)
   const finished = isFinished(progress, chart)
 
+  const marks = chart.marks ?? []
+  const open = finished ? [] : openMarks(marks, dismissed, progress.currentRow)
+  // Without those that were deleted in the meantime.
+  const passed = banners.passed.filter((row) => marksAt(marks, row).length > 0)
+  const showBanner = open.length > 0 || passed.length > 0
+
   useEffect(() => canvas.current?.reveal(next), [next.x, next.y])
+  useEffect(() => {
+    if (!banner.current) return
+    // The banner takes its space from the chart. This observer is newer than the one of the canvas, so it runs after it.
+    const observer = new ResizeObserver(() => canvas.current?.reveal(next))
+    observer.observe(banner.current)
+    return () => observer.disconnect()
+  }, [showBanner, next.x, next.y])
 
   const change = async (action: (p: Progress, c: Chart) => Progress) => {
     try {
-      const before = await changeProgress(chart.id, action)
-      if (before) remember(before)
+      const step = await changeProgress(chart.id, action)
+      if (step) {
+        remember(step.before)
+        const gone = passedRows(marks, step.before, step.after)
+        // Another stitch in the same row keeps what is shown.
+        const stays = gone.length === 0 && step.before.currentRow === step.after.currentRow
+        moveBanner(chart.id, step.after.currentRow, stays ? 'keep' : gone)
+        setBanner(bannerState(chart.id))
+      }
       setUndoable(canUndo(chart.id))
     } catch {
       notify(t('saveFailed'))
@@ -95,7 +120,14 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
     const previous = takeLast(chart.id)
     if (!previous) return
     try {
-      await changeProgress(chart.id, () => previous)
+      const step = await changeProgress(chart.id, () => previous)
+      if (step) {
+        // Undoing a stitch keeps what is shown, and undoing a jump does not.
+        const { before, after } = step
+        const stays = before.currentRow === after.currentRow && before.completedRows.length === after.completedRows.length
+        moveBanner(chart.id, after.currentRow, stays ? 'keep' : [])
+        setBanner(bannerState(chart.id))
+      }
     } catch {
       remember(previous)
       notify(t('saveFailed'))
@@ -169,18 +201,36 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
           </div>
         </div>
         <div className="tracker-canvas">
-          <ZoomCanvas
-            ref={canvas}
-            picture={picture}
-            label={t('chartCanvas')}
-            insets={AXES}
-            start={{ point: next, minScale }}
-            draw={(ctx, view, size) => {
-              drawProgress(ctx, view, progress, chart, grid, colours)
-              drawAxes(ctx, view, size, progress, chart, grid, colours)
-            }}
-            onTap={tap}
-          />
+          <div aria-live="polite">
+            {showBanner && (
+              <MarkBanner
+                ref={banner}
+                t={t}
+                row={progress.currentRow}
+                open={open}
+                marks={marks}
+                passed={passed}
+                onDismiss={() => {
+                  dismissBanner(chart.id, progress.currentRow, marks)
+                  setBanner(bannerState(chart.id))
+                }}
+              />
+            )}
+          </div>
+          <div className="chart-area">
+            <ZoomCanvas
+              ref={canvas}
+              picture={picture}
+              label={t('chartCanvas')}
+              insets={AXES}
+              start={{ point: next, minScale }}
+              draw={(ctx, view, size) => {
+                drawProgress(ctx, view, progress, chart, grid, colours)
+                drawAxes(ctx, view, size, progress, chart, grid, colours)
+              }}
+              onTap={tap}
+            />
+          </div>
         </div>
       </div>
       {showMarks && <MarksDialog chart={chart} currentRow={progress.currentRow} onClose={() => setShowMarks(false)} />}
