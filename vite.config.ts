@@ -1,12 +1,14 @@
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
+import pkg from './package.json' with { type: 'json' }
 
 // GitHub Pages serves the app from /RibbitRows/. Set BASE_PATH=/ for a host with its own domain.
 const base = process.env.BASE_PATH || '/RibbitRows/'
 
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
     VitePWA({
