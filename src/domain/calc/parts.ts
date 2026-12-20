@@ -32,6 +32,16 @@ export function partsOf(form: CalculatorForm): Part[] {
   })
 }
 
+/**
+ * The stitches of a part to read, not to count: “203”, or “44 → 73” from the cast-on to the other end if it is
+ * shaped. Null for a part that ends in a point: only its cast-on is worth showing.
+ */
+export function stitchSpan({ castOn, bindOff }: Pick<Part, 'castOn' | 'bindOff'>): string | null {
+  if (bindOff === 0) return null
+  // Never broken into two lines.
+  return castOn === bindOff ? String(castOn) : `${castOn}\u00a0→\u00a0${bindOff}`
+}
+
 /** The part that a counter was started for. It is unknown while its numbers are not complete, which changes nothing. */
 export function findPart(form: CalculatorForm, source: Pick<CounterSource, 'pieceId' | 'copy'>): Part | 'gone' | 'unknown' {
   if (!form.pieces.some((p) => p.id === source.pieceId)) return 'gone'

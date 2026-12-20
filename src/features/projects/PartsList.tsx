@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { goTo, paths } from '../../app/router'
 import { startPart } from '../../db/repository'
-import { partsOf } from '../../domain/calc/parts'
+import { partsOf, stitchSpan } from '../../domain/calc/parts'
 import { listedCopies, partName } from '../../domain/progress/counter'
 import type { Counter, YarnCalculation } from '../../domain/types'
 import { useI18n } from '../../i18n'
@@ -33,7 +33,8 @@ export function PartsList({ calculation, counters, attempt }: Props) {
           const started = new Map(counters.flatMap(({ id, source: s }) => (s?.calculationId === calculation.id && s.pieceId === part.pieceId ? [[s.copy, id]] : [])))
           const listed = listedCopies(part.copies, new Set(started.keys()))
           const own = part.name || t('unnamedPiece')
-          const { rows, stitches } = part
+          const { rows, castOn } = part
+          const stitches = stitchSpan(part)
           const items = listed.map((copy) => {
             const name = partName(own, copy, part.copies)
             const id = started.get(copy)
@@ -41,7 +42,7 @@ export function PartsList({ calculation, counters, attempt }: Props) {
               <li key={`${part.pieceId} ${copy}`}>
                 <div>
                   <strong>{name}</strong>
-                  <p className="muted">{stitches === undefined ? t('partRows', { rows }) : t('partRowsStitches', { rows, stitches })}</p>
+                  <p className="muted">{stitches === null ? t('partRowsCastOn', { rows, castOn }) : t('partRowsStitches', { rows, stitches })}</p>
                 </div>
                 {id === undefined
                   ? <button disabled={busy} aria-label={`${t('startCounter')}: ${name}`} onClick={() => void start(part.pieceId, copy)}>{t('startCounter')}</button>

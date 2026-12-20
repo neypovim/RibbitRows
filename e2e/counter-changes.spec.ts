@@ -107,7 +107,8 @@ test('says which stitches would no longer be counted', async ({ page }) => {
   await body.getByRole('button', { name: 'Оновити' }).tap()
   await page.getByRole('link', { name: 'Відкрити: Основна частина' }).tap()
   await expect(page.locator('.status')).toHaveText('Ряд 20 з 147')
-  expect(await allText(page)).not.toMatch(/пет[ле]/i)
+  // Only to read.
+  expect([...new Set((await allText(page)).match(/.*пет[ле].*/gi))]).toEqual(['Петель: 180\u00a0→\u00a0120'])
 })
 
 test('keeps a counter whose part was deleted', async ({ page }) => {

@@ -14,6 +14,8 @@
 .tracker.counting .counter-value { font-size: min(var(--numeral), calc(100cqi / (var(--digits) * 0.62))); }
 .counting .single .counter { text-align: center; }
 .counting .single .counter-total { justify-content: center; font-size: 1.2rem; }
+/* Without space for both, the stitches stay and the complete rows are left out. */
+.counting .one-line { height: 1.5em; line-height: 1.5; overflow: hidden; }
 .count-mark { height: 50px; }
 /* It is right above, in large numbers. */
 .count-mark .current-row { display: none; }
@@ -33,10 +35,14 @@
   .tracker.counting .counter { padding: 4px 14px; border-radius: 18px; }
   .counting .rows-only .add { min-height: 84px; }
 }
-/* Not tall enough for the progress, too. */
+/* The side of the row and the stitches of the part, in half of a small screen. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 600px) {
+  .counting .with-info .tracker-line p { gap: 0 8px; font-size: 0.78rem; }
+}
+/* Not tall enough for the line of the progress, too. */
 @media (orientation: landscape) and (max-height: 350px) {
-  .with-note .tracker-line { display: none; }
-  .tracker.counting .with-note .counters { --rest: 66px; }
+  .with-note .progress-line { display: none; }
+  .tracker.counting .with-note .counters { --rest: 94px; }
 }
 
 /* A part of the calculation has changed. */

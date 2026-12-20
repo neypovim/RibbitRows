@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { paths } from '../../app/router'
 import { db } from '../../db/db'
-import { findPart, type Part } from '../../domain/calc/parts'
+import { findPart, stitchSpan, type Part } from '../../domain/calc/parts'
 import { counterGrid, counterState, hasStarted, partNews } from '../../domain/progress/counter'
 import { openMarks } from '../../domain/progress/marks'
 import { finishRow, isFinished, removeStitch } from '../../domain/progress/progress'
@@ -56,6 +56,10 @@ function Counting({ counter, progress, project, part }: { counter: Counter; prog
   // A counter without an end stops at the largest number of rows.
   const full = isFinished(progress, counterGrid(counter))
   const open = finished ? [] : openMarks(marks, dismissed, row)
+  // The stitches of a shaped part are only to read: they are never counted.
+  const shaped = typeof part === 'object' && part.stitches === undefined && !stitches ? part : null
+  const span = shaped && stitchSpan(shaped)
+  const info = shaped && (span === null ? t('partCastOn', { castOn: shaped.castOn }) : t('partStitches', { stitches: span }))
   const direction = side && (side === 'right' ? `← ${t('rightSide')}` : `→ ${t('wrongSide')}`)
   return (
     <main className="tracker counting">
@@ -80,19 +84,22 @@ function Counting({ counter, progress, project, part }: { counter: Counter; prog
         )}
       </p>
 
+      {info && <p className="sr-only">{info}</p>}
+
       <div className={news ? 'count-body with-note' : 'count-body'}>
         <div className="count-main">
-          <div ref={numbers} className="count-numbers">
+          <div ref={numbers} className={info ? 'count-numbers with-info' : 'count-numbers'}>
             <div className={stitches ? 'counters' : 'counters single'}>
               <NumberBlock tone="lime" label={t('counterRow')} value={row} total={rows === undefined ? undefined : t('ofTotal', { total: rows })} />
               {stitches && <NumberBlock tone="cream" label={t('counterStitch')} value={stitches.next} total={t('ofTotal', { total: stitches.total })} />}
             </div>
             <div className="tracker-line">
-              <p aria-hidden="true">
+              <p className={info && !direction ? 'one-line' : undefined} aria-hidden="true">
                 {finished ? <strong>{t('chartFinished')}</strong> : (
                   <>
-                    <span>{direction}</span>
-                    <span>{stitches ? t('doneInRow', { done: stitches.done, total: stitches.total }) : t('rowsDone', { done: progress.completedRows.length })}</span>
+                    {/* One line has space for two of them. The complete rows can also be told from the current one. */}
+                    <span>{direction || info}</span>
+                    <span>{direction && info ? info : stitches ? t('doneInRow', { done: stitches.done, total: stitches.total }) : t('rowsDone', { done: progress.completedRows.length })}</span>
                   </>
                 )}
               </p>

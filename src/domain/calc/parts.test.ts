@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { SWEATER_INPUTS } from '../../../test-support/calculations'
 import { EMPTY_FORM, type CalculatorForm, type PieceForm } from './form'
-import { findPart, partsOf } from './parts'
+import { findPart, partsOf, stitchSpan } from './parts'
 
 const [hem, body, sleeve] = SWEATER_INPUTS.pieces as [PieceForm, PieceForm, PieceForm]
 const using = (...pieces: PieceForm[]): CalculatorForm => ({ ...SWEATER_INPUTS, pieces })
@@ -16,6 +16,18 @@ it('have rows, and stitches if every row has the same number', () => {
   const straight = partsOf(using({ ...sleeve, top: '22' }))[0]!
   expect(straight.stitches).toBe(44)
   expect(partsOf(using({ ...sleeve, top: '0' }))[0]).toMatchObject({ castOn: 44, bindOff: 0 })
+})
+
+it('say how many stitches they have from one end to the other', () => {
+  const span = (piece: PieceForm) => stitchSpan(partsOf(using(piece))[0]!)?.replaceAll('\u00a0', ' ')
+  expect(span(body)).toBe('203')
+  expect(span(sleeve)).toBe('44 → 73')
+  expect(span({ ...sleeve, width: '36.5', top: '22' })).toBe('73 → 44')
+  expect(span({ ...sleeve, top: '22' })).toBe('44')
+  // Too wide to count, but not to read.
+  expect(span({ ...body, width: '5000' })).toBe('10000')
+  // A point has no stitches at its end.
+  expect(span({ ...sleeve, top: '0' })).toBeUndefined()
 })
 
 it('need the gauge and their size, but neither yarn nor swatch', () => {
