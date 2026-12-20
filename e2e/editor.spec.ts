@@ -268,6 +268,43 @@ test('adds colors of any kind on a small phone', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('full-palette.png') })
 })
 
+test('takes one color from the color picker, however long the finger looks for it', async ({ page }) => {
+  await resize(page, 360, 640)
+  await openEditor(page)
+  const COLOURS = FROG_PALETTE.map((e) => e.color)
+  // Not the one in the message after a replacement.
+  const undo = page.locator('.editor-panel').getByRole('button', { name: 'Undo', exact: true })
+  /** As a color picker does it: an input event for every movement, and a change event at the end. */
+  const drag = async (label: string, colours: string[]) => {
+    const input = page.getByLabel(label)
+    for (const colour of colours)
+      await input.evaluate((e: HTMLInputElement, value) => {
+        e.value = value
+        e.dispatchEvent(new Event('input', { bubbles: true }))
+      }, colour)
+    // Nothing has happened so far.
+    await expect(undo).toBeDisabled()
+    await expect(page.locator('.legend button')).toHaveCount(1 + COLOURS.length)
+    expect(await stored(page)).toMatchObject({ data: START, colours: COLOURS })
+    await input.dispatchEvent('change')
+  }
+
+  await drag('Add color', ['#110000', '#220000', '#330000', '#440000'])
+  await expect.poll(async () => (await stored(page)).colours).toEqual([...COLOURS, '#440000'])
+  await undo.tap()
+  await expect(undo).toBeDisabled()
+  await expect.poll(async () => (await stored(page)).colours).toEqual(COLOURS)
+
+  await entry(page, 'ink').tap()
+  await page.getByRole('button', { name: 'Replace color' }).tap()
+  // On the way, the finger passes a color that the chart has already.
+  await drag('Other color…', ['#001100', COLOURS[4]!, '#003300', '#004400'])
+  await expect.poll(async () => await stored(page)).toMatchObject({ data: START, colours: COLOURS.map((c, i) => (i === 2 ? '#004400' : c)) })
+  await undo.tap()
+  await expect(undo).toBeDisabled()
+  await expect.poll(async () => (await stored(page)).colours).toEqual(COLOURS)
+})
+
 test('paints with one finger, and moves the chart with two', async ({ page }) => {
   await openEditor(page)
   const client = await page.context().newCDPSession(page)
