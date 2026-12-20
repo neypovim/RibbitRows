@@ -21,9 +21,6 @@ import { createSaver } from './saver'
 const TOOLS = ['hand', 'paint', 'fill', 'pick'] as const
 type Tool = (typeof TOOLS)[number]
 
-/** Offered one after another when a color is added. */
-const NEW_COLOURS = ['#f6d55c', '#d1495b', '#3b6fb6', '#8e5ea2', '#f4faea', '#1d2a1f', '#ff8a5c', '#5f9e6e']
-
 export function CellEditorPage({ chartId }: { chartId: string }) {
   const { t } = useI18n()
   const [data, setData] = useState<{ chart: CellsChart; cells: ChartCells; craft: Craft } | null>()
@@ -183,12 +180,14 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
       },
     })
   }
-  const add = () => {
-    const color = NEW_COLOURS.find((c) => palette.every((e) => e.color !== c)) ?? '#888888'
-    const n = editor.addColour({ id: crypto.randomUUID(), name: '', color })
+  const add = (color: string) => {
+    const existing = editor.find(color)
+    const n = existing ?? editor.addColour({ id: crypto.randomUUID(), name: '', color })
     if (n === null) return
     setSelected(n)
-    changed()
+    setTool('paint')
+    if (existing === null) changed()
+    else notify(t('colourExists', { name: entryName(n) }))
   }
 
   const entryName = (n: number) => (n === 0 ? t('emptyCells') : editor.palette[n - 1]!.name || t('colourName', { n }))
@@ -263,13 +262,14 @@ function Editor({ chart, cells, craft }: { chart: CellsChart; cells: ChartCells;
         <div className="editor-colours">
           {replacing ? (
             <>
-              <ColourButton label={t('otherColour')} value={palette[selected - 1]?.color ?? '#888888'} onChange={replaceWith} />
+              <ColourButton key="other" label={t('otherColour')} value={palette[selected - 1]?.color ?? '#888888'} onChange={replaceWith} />
               <button onClick={() => setReplacing(false)}>{t('cancel')}</button>
             </>
           ) : (
             <>
               <button disabled={selected === 0} onClick={() => setReplacing(true)}>{t('replaceColour')}</button>
-              <button disabled={palette.length >= MAX_EDITOR_COLOURS} onClick={add}>{t('addColour')}</button>
+              {/* Starts at a color that is there already, because choosing the same one is not reported by the browser. */}
+              <ColourButton key="add" label={t('addColour')} value={palette[selected - 1]?.color ?? palette[0]?.color ?? '#888888'} disabled={palette.length >= MAX_EDITOR_COLOURS} onChange={add} />
             </>
           )}
         </div>
@@ -305,7 +305,15 @@ function Swatch({ n, entry, pressed, count, label, onClick }: SwatchProps) {
   )
 }
 
-function ColourButton({ label, value, onChange }: { label: string; value?: string; onChange: (color: string) => void }) {
+interface ColourButtonProps {
+  label: string
+  /** Where the color picker starts. */
+  value: string
+  disabled?: boolean
+  onChange: (color: string) => void
+}
+
+function ColourButton({ label, value, disabled = false, onChange }: ColourButtonProps) {
   const input = useRef<HTMLInputElement>(null)
   const latest = useRef(onChange)
   useEffect(() => {
@@ -320,12 +328,12 @@ function ColourButton({ label, value, onChange }: { label: string; value?: strin
     return () => element.removeEventListener('change', commit)
   }, [])
   useEffect(() => {
-    if (input.current) input.current.value = value ?? '#888888'
+    if (input.current) input.current.value = value
   }, [value])
   return (
-    <label className="button colour-button" aria-disabled={value === undefined}>
+    <label className="button colour-button" aria-disabled={disabled}>
       {label}
-      <input ref={input} type="color" disabled={value === undefined} />
+      <input ref={input} type="color" disabled={disabled} />
     </label>
   )
 }

@@ -107,7 +107,7 @@ test('edits cells and colors, saves them, and never changes progress', async ({ 
   await entry(page, 'coral').tap()
   await expect(entry(page, 'coral')).toHaveText(`4${counts(3) + counts(5)}`)
   await expect(entry(page, 'ink')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Add color' }).tap()
+  await page.getByLabel('Add color').fill('#3b6fb6')
   await expect(entry(page, 'Color 5')).toHaveText('50')
   const merged = START.map((n) => (n === 3 || n === 5 ? 4 : n === 4 ? 3 : n))
   await expect.poll(async () => (await stored(page)).data).toEqual(merged)
@@ -221,6 +221,51 @@ test('replaces a color everywhere on a small phone, with a way back', async ({ p
   for (let i = 0; i < 3; i++) await tool(page, 'Undo').tap()
   await expect(tool(page, 'Undo')).toBeDisabled()
   await expect.poll(async () => await stored(page)).toMatchObject({ data: START, colours: COLOURS })
+})
+
+test('adds colors of any kind on a small phone', async ({ page }, info) => {
+  await resize(page, 360, 640)
+  await openEditor(page)
+  const add = page.getByLabel('Add color')
+  const COLOURS = FROG_PALETTE.map((e) => e.color)
+
+  // Looking around in the color picker and closing it adds nothing.
+  await add.evaluate((input: HTMLInputElement) => {
+    const before = input.value
+    input.value = '#654321'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.value = before
+  })
+  await expect(tool(page, 'Undo')).toBeDisabled()
+  await expect(page.locator('.legend button')).toHaveCount(6)
+
+  // Chosen: ready to paint with it, and one step to undo.
+  await add.fill('#3b6fb6')
+  await expect(entry(page, 'Color 6')).toHaveAttribute('aria-pressed', 'true')
+  await expect(tool(page, 'Paint')).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => await stored(page)).toMatchObject({ data: START, colours: [...COLOURS, '#3b6fb6'] })
+  await canvas(page).tap({ position: await position(page, 5, 4) })
+  await expect(hint(page)).toContainText('Tap again')
+  await canvas(page).tap()
+  await expect.poll(async () => (await stored(page)).data).toEqual(with_({ [4 * FROG.stitches + 5]: 6 }))
+  await tool(page, 'Undo').tap()
+  await tool(page, 'Undo').tap()
+  await expect(tool(page, 'Undo')).toBeDisabled()
+  await expect.poll(async () => (await stored(page)).colours).toEqual(COLOURS)
+
+  // One that is there already is only selected.
+  await add.fill(COLOURS[2]!)
+  await expect(page.locator('.toast')).toContainText('already has this color: ink')
+  await expect(entry(page, 'ink')).toHaveAttribute('aria-pressed', 'true')
+  await expect(tool(page, 'Undo')).toBeDisabled()
+
+  for (let n = 6; n <= 32; n++) {
+    await add.fill(`#0000${n.toString(16).padStart(2, '0')}`)
+    await expect(entry(page, `Color ${n}`)).toHaveCount(1)
+  }
+  await expect(add).toBeDisabled()
+  await checkLayout(page)
+  await page.screenshot({ path: info.outputPath('full-palette.png') })
 })
 
 test('paints with one finger, and moves the chart with two', async ({ page }) => {

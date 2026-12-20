@@ -126,6 +126,15 @@ describe('colors', () => {
     expect([editor.replace(2, '#222222'), editor.replace(0, '#abcdef'), editor.replace(0, '#222222'), editor.replace(9, '#abcdef')]).toEqual([null, null, null, null])
     expect(editor.canUndo).toBe(false)
   })
+  it('finds a color of the palette', () => {
+    expect([editor.find('#111111'), editor.find('#333333'), editor.find('#abcdef')]).toEqual([1, 3, null])
+  })
+  it('adds a color in one undo step, without changing cells', () => {
+    expect(editor.addColour({ id: 'new', name: '', color: '#abcdef' })).toBe(4)
+    expect([editor.find('#abcdef'), cells()]).toEqual([4, START])
+    editor.undo()
+    expect([editor.palette, editor.canUndo]).toEqual([palette, false])
+  })
   it('limits the palette', () => {
     for (let n = 4; n <= MAX_EDITOR_COLOURS; n++) expect(editor.addColour({ id: `c${n}`, name: '', color: '#000000' })).toBe(n)
     expect(editor.addColour({ id: 'more', name: '', color: '#000000' })).toBeNull()

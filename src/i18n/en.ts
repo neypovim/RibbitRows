@@ -168,6 +168,7 @@ export const en = {
   otherColour: 'Other color…',
   colourReplaced: 'Replaced with: {name}. Cells changed: {count}.',
   addColour: 'Add color',
+  colourExists: 'The chart already has this color: {name}.',
 
   calculators: 'Calculators',
   yarnCalculator: 'Yarn calculator',

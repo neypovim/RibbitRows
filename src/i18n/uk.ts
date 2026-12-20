@@ -170,6 +170,7 @@ export const uk: Messages = {
   otherColour: 'Інший колір…',
   colourReplaced: 'Замінено на: {name}. Змінено клітинок: {count}.',
   addColour: 'Додати колір',
+  colourExists: 'Такий колір уже є: {name}.',
 
   calculators: 'Калькулятори',
   yarnCalculator: 'Калькулятор пряжі',
