@@ -85,7 +85,7 @@ describe('conversion', () => {
   it('never returns more colors than asked for, and always the same ones', () => {
     const noisy = picture(64, 64, (x, y) => [(x * 37 + y * 11) % 256, (x * 5 + y * 71) % 256, (x * y) % 256])
     for (const dither of [false, true])
-      for (const colours of [2, 5, 12]) {
+      for (const colours of [2, 5, 12, 32]) {
         const run = () => convert(averageCells(noisy, 40, 40), { colours, dither, emptyBackground: false })
         const result = run()
         expect(result.colours.length).toBeLessThanOrEqual(colours)

@@ -110,6 +110,14 @@ it('finds the frog exactly, joins colors if fewer are wanted, and empties only t
   for (const c of three) expect(['#ffffff', ...FROG_PALETTE.map((e) => e.color)]).toContain(c)
 })
 
+it('finds 32 colors if that many are wanted', () => {
+  const tile = (n: number): Rgb => [(n % 4) * 80, (Math.floor(n / 4) % 4) * 80, n < 16 ? 30 : 200]
+  const tiles = picture(160, 80, (x, y) => tile(Math.floor(y / 20) * 8 + Math.floor(x / 20)))
+  const { colours, data } = run(tiles, 40, 20, { colours: 32 })
+  expect(new Set(colours.map((c) => hexToRgb(c).join()))).toEqual(new Set(Array.from({ length: 32 }, (_, n) => tile(n).join())))
+  expect([...data].every((n, i) => hexToRgb(colours[n - 1]!).join() === tile(Math.floor(Math.floor(i / 40) / 5) * 8 + Math.floor((i % 40) / 5)).join())).toBe(true)
+})
+
 it('draws on a transparent background', () => {
   const pixels = picture(100, 100, (x, y) => (x % 25 === 10 || y === 50 ? INK : [0, 0, 0, 0]))
   const { colours, data } = run(pixels, 50, 50)

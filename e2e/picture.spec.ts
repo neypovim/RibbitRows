@@ -39,6 +39,18 @@ test('creates a project with a chart from a picture', async ({ page }, info) => 
   await rows(page).fill('44')
   await expect(stitches(page)).toHaveValue('36')
 
+  // Embroidery can have more colors. The number to start with is the same.
+  const colours = page.getByLabel(/Number of colors/)
+  await expect(colours).toHaveAttribute('max', '12')
+  await page.getByText('Embroidery', { exact: true }).click()
+  await expect(colours).toHaveAttribute('max', '32')
+  await expect(colours).toHaveValue('6')
+  await colours.fill('32')
+  await expect(page.getByText('Number of colors: 32')).toBeVisible()
+  await page.getByText('Knitting', { exact: true }).click()
+  await expect(page.getByText('Number of colors: 12')).toBeVisible()
+  await colours.fill('6')
+
   // Embroidery has square cells, and a gauge comes before the default of the craft.
   await page.getByText('Embroidery', { exact: true }).click()
   await expect(stitches(page)).toHaveValue('50')

@@ -51,7 +51,9 @@ function CreateForm({ project }: { project?: Project }) {
   /** Until the user chooses, the mode that suits the picture is used. */
   const [chosenMode, setChosenMode] = useState<Mode | null>(null)
   const [detail, setDetail] = useState(DEFAULT_DETAIL)
-  const [colours, setColours] = useState(6)
+  const [chosenColours, setColours] = useState(6)
+  // The craft may change after the number was chosen.
+  const colours = Math.min(chosenColours, MAX_COLOURS[craft])
   const [dither, setDither] = useState(false)
   const [emptyBackground, setEmptyBackground] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -210,7 +212,7 @@ function CreateForm({ project }: { project?: Project }) {
             <p className="muted">{t(mode === 'photo' ? 'modeHint_photo' : 'modeHint_illustration')}</p>
             <label className="field">
               {t('colourCount', { n: colours })}
-              <input type="range" min={MIN_COLOURS} max={MAX_COLOURS} value={colours} onChange={(e) => setColours(Number(e.target.value))} />
+              <input type="range" min={MIN_COLOURS} max={MAX_COLOURS[craft]} value={colours} onChange={(e) => setColours(Number(e.target.value))} />
             </label>
             {mode === 'photo' ? (
               <label className="check">

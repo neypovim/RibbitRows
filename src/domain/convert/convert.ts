@@ -3,9 +3,11 @@ import { findBackground } from './background'
 import { LINEAR, linearToLab, nearest, rgbToLab, type Lab } from './lab'
 import { chooseColours, mergeClose, type Weighted } from './quantize'
 import type { Rgb } from '../cells/pixels'
+import type { Craft } from '../types'
 
 export const MIN_COLOURS = 2
-export const MAX_COLOURS = 12
+/** Embroidery often needs many threads. The editor takes as many. */
+export const MAX_COLOURS: Record<Craft, number> = { knitting: 12, embroidery: 32 }
 
 /** Flat colors, or many shades. They need different ways to be converted. */
 export type Mode = 'illustration' | 'photo'

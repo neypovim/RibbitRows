@@ -6,7 +6,7 @@ import { byUse, type Converted, type ConvertSettings, type Mode } from './conver
 import { distance, nearest, rgbToLab, type Lab } from './lab'
 import { chooseColours, mergeClose, type Weighted } from './quantize'
 
-/** More than anyone can ask for, so that small colors are found before similar ones are joined. */
+/** Twice as many as asked for, and at least this many, so that small colors are found before similar ones are joined. */
 const CANDIDATES = 24
 /** Neighbours must differ this much, in RGB, before a pixel between them can be a blend. */
 const EDGE = 40 ** 2
@@ -132,8 +132,8 @@ export interface Flattened {
 }
 
 /** The most common colors, as they are in the picture: never an average of different ones. */
-function findColours(colours: Bin[]): Bin[] {
-  const centres = chooseColours(colours, CANDIDATES).map(rgbToLab)
+function findColours(colours: Bin[], count: number): Bin[] {
+  const centres = chooseColours(colours, Math.max(CANDIDATES, count * 2)).map(rgbToLab)
   const groups = new Map<number, Bin>()
   for (const c of colours) {
     const group = nearest(c.lab, centres)
@@ -170,7 +170,7 @@ export function flatten({ pixels, bins, across, colours }: Analysed, count: numb
   if (colours.length === 0) return { width, height, palette: [], labels }
   const rgbAt = (i: number): Rgb => [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!]
 
-  const found = findColours(colours)
+  const found = findColours(colours, count)
   const table = new Uint8Array(1 << 15)
   const fillTable = () => {
     const labs = found.map((c) => c.lab)
