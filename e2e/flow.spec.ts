@@ -7,7 +7,7 @@ async function createChart(page: Page) {
   await page.goto('')
   await page.getByLabel('Project name').fill('Frog sweater')
   await page.getByRole('button', { name: 'Create' }).click()
-  await page.getByRole('link', { name: 'Add chart' }).click()
+  await page.getByRole('link', { name: 'Add pattern chart' }).click()
   await page.getByLabel('Chart image').setInputFiles(png('Panel.png', generateChart()))
   await expect(page.getByText('2,176 × 2,284').or(page.getByText('2176 × 2284'))).toBeVisible()
   await page.getByLabel('Stitches', { exact: true }).fill('72')
@@ -199,7 +199,7 @@ test('large photos are compressed, large charts stay lossless', async ({ page })
   await page.goto('')
   await page.getByLabel('Project name').fill('Photos')
   await page.getByRole('button', { name: 'Create' }).click()
-  await page.getByRole('link', { name: 'Add chart' }).click()
+  await page.getByRole('link', { name: 'Add pattern chart' }).click()
   // A noisy 5000 x 3000 image: the worst case for compression.
   const base64 = await page.evaluate(async () => {
     const canvas = document.createElement('canvas')

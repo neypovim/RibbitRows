@@ -110,7 +110,7 @@ test('saves a calculation, and says when the chart has changed since', async ({ 
   await page.goto('#/project/p')
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Delete' }).first().tap()
-  await expect(page.getByText('No charts yet.')).toBeVisible()
+  await expect(page.getByText('No pattern charts yet.')).toBeVisible()
   await card.getByRole('link', { name: 'Open' }).tap()
   await expect(page.getByText('The chart was deleted.')).toBeVisible()
   await expect(first).toContainText('Crosses: 738')

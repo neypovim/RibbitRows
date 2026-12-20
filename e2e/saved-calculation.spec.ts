@@ -31,7 +31,7 @@ test('saves to a new project, edits, and saves a copy to another project', async
   await resize(page, 360, 640)
   await page.goto('#/calculators/yarn')
   await fill(page, { 'Grams per skein': '50', 'Meters per skein': '100', 'Stitches per 10 cm': '20', 'Rows per 10 cm': '28' })
-  await page.getByRole('button', { name: 'Add a piece' }).tap()
+  await page.getByRole('button', { name: 'Add a part' }).tap()
   await fill(page, { 'Width, cm': '50', 'Length, cm': '60' })
   const standalone = await page.evaluate(() => localStorage.getItem('yarn-calculator'))
 

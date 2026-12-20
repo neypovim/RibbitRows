@@ -79,7 +79,7 @@ test('makes thumbnails for existing charts once, and frees them', async ({ page 
   await expect(pictures).toHaveCount(3)
   expect(await counts(page)).toEqual({ decoded: 0, urls: 3 })
   await page.getByRole('link', { name: 'Frog sweater', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Схеми' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Схеми узорів' })).toBeVisible()
   expect((await counts(page)).urls).toBe(0)
 })
 
@@ -91,7 +91,7 @@ test('follows a replaced image, and shows knitting without a chart', async ({ pa
   await expect(page.locator('.project-card .knit')).toBeVisible()
 
   await page.getByRole('link', { name: 'Hat' }).click()
-  await page.getByRole('link', { name: 'Add chart' }).click()
+  await page.getByRole('link', { name: 'Add pattern chart' }).click()
   await page.getByLabel('Chart image').setInputFiles({ name: 'Panel.png', mimeType: 'image/png', buffer: generateChart() })
   await page.getByRole('button', { name: 'Save' }).click()
   // Saved with the chart, before the list is opened.
