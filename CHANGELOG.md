@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+- Embroidery: every color of a chart can have a thread code, from any manufacturer. The "Threads" button in the cell editor lists all colors, and adds up the stitches of colors with the same code. The legend shows the codes.
+- Embroidery: for charts that are pictures, a list of threads can be typed in by hand, with a code, a name or symbol, and the number of crosses.
+- Embroidery: a chart made from a picture can have up to 32 colors. The number to start with is still 6, and knitting still has at most 12.
+- Cross-stitch calculator: estimates the thread for an embroidery chart, in meters and skeins for each thread, and the skeins to buy in total. It is an estimate for full crosses only: backstitch, French knots and half stitches are not counted.
+- Cross-stitch calculator: a calculation can be saved to the project. It keeps its own copy of the crosses, and a hint says when the chart has changed since.
+- Backups include thread codes, lists of threads and saved cross-stitch calculations. A backup is written as version 5 only if a project has any of these, and as version 3 or 4 otherwise. Versions 1 to 5 can be imported.
+- Import: when a project is already on the device, the number of threads in both versions is shown for embroidery before choosing one.
+- The list of threads says how many colors are below, so that it does not look complete when it can be scrolled.
+- Very small phones: the labels of the editor tools fit their buttons in Ukrainian, and words in the list of threads are not broken.
+
 ## 0.3.0
 
 - Counter: marks remind you what to do in a row of a chart, once or every few rows. The "Marks" button adds, changes and deletes them.
