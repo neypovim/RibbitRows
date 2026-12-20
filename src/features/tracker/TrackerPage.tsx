@@ -152,7 +152,7 @@ function Tracker({ chart, progress, craft, projectName, picture }: TrackerProps)
           <h1>{projectName}</h1>
           <p>{chart.name} · {t(craft).toLocaleLowerCase(language)}</p>
         </div>
-        <button className="round" aria-label={t('marks')} title={t('marks')} onClick={() => setShowMarks(true)}><Icon name="flag" /></button>
+        <button className="round labelled" onClick={() => setShowMarks(true)}><Icon name="flag" />{t('marks')}</button>
         <a className="round" href={paths.grid(chart.id)} aria-label={t('editGrid')} title={t('editGrid')}><Icon name="sliders" /></a>
       </header>
 
