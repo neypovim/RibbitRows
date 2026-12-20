@@ -55,7 +55,7 @@ export function ImportButton({ onImported }: { onImported: () => void }) {
         notify(t('keptMine'))
       } else if (choice === 'imported') {
         // Undo steps of the replaced version must not be applied to the imported one.
-        for (const chartId of await takeImported(conflict)) clearHistory(chartId)
+        for (const id of await takeImported(conflict)) clearHistory(id)
         await finish(conflict.bundle.project)
       } else {
         await finish(await keepBoth(conflict, t('copyName', { name })))

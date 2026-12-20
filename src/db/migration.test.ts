@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeEach, expect, it } from 'vitest'
+import { createDatabaseV4, DATABASE_V4, plain } from '../../test-support/database'
 import { db } from './db'
-import { addCalculation, changeProgress, readBundle } from './repository'
+import { addCalculation, addCounter, changeProgress, readBundle } from './repository'
 import { EMPTY_FORM } from '../domain/calc/form'
 import { addStitch } from '../domain/progress/progress'
 
@@ -57,7 +58,7 @@ it.each([1, 2, 3])('opens a version %i database without losing anything', async 
   old.close()
 
   await db.open()
-  expect(db.verno).toBe(4)
+  expect(db.verno).toBe(5)
   if (version < 3) before.charts = before.charts!.map((c) => ({ ...c, source: 'image' }))
   for (const [table, rows] of Object.entries(before)) expect(await db.table(table).toArray(), table).toEqual(rows)
   const images = await db.images.toArray()
@@ -72,4 +73,26 @@ it.each([1, 2, 3])('opens a version %i database without losing anything', async 
   expect((await readBundle('p1')).progress.find((p) => p.chartId === 'c1')).toMatchObject({ completedRows: [1, 2, 5], stitchesDone: 5 })
   const id = await addCalculation('p1', 'Yarn', EMPTY_FORM)
   expect(await db.calculations.where('projectId').equals('p1').primaryKeys()).toEqual([id])
+})
+
+it('opens what version 0.4.0 stored, and adds counters without changing any of it', async () => {
+  await createDatabaseV4()
+  await db.open()
+  expect(db.verno).toBe(5)
+  // Projects of both crafts, with marks, threads of both kinds, saved calculations of both kinds, and progress.
+  const text = JSON.stringify(DATABASE_V4)
+  for (const part of ['"marks"', '"threads"', '"thread"', '"cross-stitch"', '"gauge"', '"knitting"', '"embroidery"', '"every"']) expect(text).toContain(part)
+  expect(Object.keys(DATABASE_V4).sort()).toEqual(db.tables.map((t) => t.name).filter((name) => name !== 'counters').sort())
+  for (const [table, rows] of Object.entries(DATABASE_V4)) {
+    expect(rows.length, table).toBeGreaterThan(0)
+    expect(await plain(await db.table(table).toArray()), table).toEqual(rows)
+  }
+  expect(await db.counters.count()).toBe(0)
+
+  // A counter beside them changes nothing but the date of the project.
+  const projectId = DATABASE_V4.projects![0]!.id as string
+  const id = await addCounter(projectId, { name: 'Рукав', rows: 120 })
+  for (const table of ['charts', 'images', 'cells', 'calculations', 'thumbnails']) expect(await plain(await db.table(table).toArray()), table).toEqual(DATABASE_V4[table])
+  expect((await plain(await db.progress.toArray())) as unknown[]).toEqual(expect.arrayContaining(DATABASE_V4.progress!))
+  expect(await db.progress.get(id)).toMatchObject({ completedRows: [], currentRow: 1 })
 })

@@ -68,7 +68,7 @@ export async function importProject(file: Blob): Promise<ImportResult> {
   }
 }
 
-/** Returns the ids of the charts that were replaced. */
+/** Returns the ids of the charts and counters that were replaced. */
 export function takeImported({ bundle, exportedAt, local }: ImportConflict): Promise<string[]> {
   return replaceBundle(bundle, exportedAt, local.updatedAt)
 }

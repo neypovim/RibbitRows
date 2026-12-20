@@ -122,8 +122,38 @@ export interface ChartImage {
   height: number
 }
 
+/** The part of a yarn calculation that a counter was started for, and the numbers that were last taken over from it. */
+export interface CounterSource {
+  calculationId: string
+  pieceId: string
+  /** Which one, if several are knitted: 1 is the first. */
+  copy: number
+  rows: number
+  /** Left out for a part that is shaped, because every row has another number of stitches. */
+  stitches?: number
+}
+
+/** Counts rows without a chart. It has its own numbers, so it does not need the calculation that it may come from. */
+export interface Counter {
+  id: string
+  projectId: string
+  name: string
+  order: number
+  /** Left out if there is no end. */
+  rows?: number
+  /** In every row. Left out if only rows are counted. */
+  stitches?: number
+  /** The side of row 1, for flat knitting. Left out if no direction is shown. */
+  firstRowSide?: 'right' | 'wrong'
+  /** Left out if there are none. */
+  marks?: RowMark[]
+  /** Left out for a counter made by hand, and once the part is gone. */
+  source?: CounterSource
+}
+
 /** `kind` leaves room for a per-cell variant, added later through a migration. */
 export interface RowProgress {
+  /** The id of a chart, or of a counter. A key cannot be renamed without making the table anew. */
   chartId: string
   kind: 'rows'
   /** Sorted ascending. */
@@ -183,6 +213,8 @@ export interface LocalState {
 
 /** Longest name of a saved calculation. */
 export const MAX_CALCULATION_NAME = 100
+/** Longest name of a counter. */
+export const MAX_COUNTER_NAME = 100
 /** Most marks of a chart, and the longest text of one. */
 export const MAX_MARKS = 50
 export const MAX_MARK_TEXT = 100

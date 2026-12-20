@@ -54,7 +54,7 @@ describe('records on the device that still have brands', () => {
   })
 
   it('are read without them, and exported without them', async () => {
-    expect(db.verno).toBe(4)
+    expect(db.verno).toBe(5)
     const bundle = await readBundle(projectId)
     expect(JSON.stringify([bundle.cells[0]!.palette, bundle.charts, bundle.calculations])).not.toContain('brand')
     const calculation = bundle.calculations[0] as CrossStitchCalculation
