@@ -58,4 +58,8 @@ html:has(.result-bar) { scroll-padding-bottom: calc(84px + env(safe-area-inset-b
   .calculation .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .calculation .bar > * { padding: 0 6px; }
 }
+/* “Перейменувати” just fits. */
+@media (max-width: 340px) {
+  .calculation .bar > * { font-size: 0.875rem; }
+}
 .project-name { overflow-wrap: anywhere; }

@@ -38,6 +38,10 @@ export function CounterDialog({ projectId, edited, onClose }: Props) {
     return () => element?.close()
   }, [])
 
+  // A part that is shaped has another number of stitches in every row, so there is nothing to type.
+  const { source } = edited?.counter ?? {}
+  const shaped = source !== undefined && source.stitches === undefined && edited?.counter.stitches === undefined
+
   const rows = optional(rowsText)
   const stitches = optional(stitchesText)
   const start = parseWhole(startText)
@@ -86,10 +90,18 @@ export function CounterDialog({ projectId, edited, onClose }: Props) {
           <input value={name} maxLength={MAX_COUNTER_NAME} placeholder={t('counterNameExample')} onChange={(e) => setName(e.target.value)} />
         </label>
         <NumberField label={t('counterRows')} value={rowsText} invalid={invalid.rows} onChange={setRows} />
-        <div>
-          <NumberField label={t('counterStitches')} value={stitchesText} invalid={invalid.stitches} onChange={setStitches} />
-          <p className="muted">{t('counterStitchesHint')}</p>
-        </div>
+        {source?.stitches !== undefined && (
+          <label className="check">
+            <input type="checkbox" checked={stitchesText !== ''} onChange={(e) => setStitches(e.target.checked ? typed(edited?.counter.stitches ?? source.stitches) : '')} />
+            {t('counterCountStitches')}
+          </label>
+        )}
+        {!shaped && (source === undefined || stitchesText !== '') && (
+          <div>
+            <NumberField label={t('counterStitches')} value={stitchesText} invalid={invalid.stitches} onChange={setStitches} />
+            <p className="muted">{t('counterStitchesHint')}</p>
+          </div>
+        )}
         {!edited && <NumberField label={t('counterStart')} value={startText} invalid={invalid.start} onChange={setStart} />}
         <label className="field">
           {t('counterSide')}

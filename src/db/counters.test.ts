@@ -8,7 +8,7 @@ import { partHasChanged, takeOverPart, withNumbers } from '../domain/progress/co
 import { addStitch, finishRow, removeStitch } from '../domain/progress/progress'
 import { DEFAULT_LAYOUT, type CounterSource } from '../domain/types'
 import { db } from './db'
-import { addCalculation, addCellsChart, addCounter, changeCounter, changeMarks, changeProgress, createProject, deleteCalculation, deleteChart, deleteCounter, deleteProject, updateCalculation } from './repository'
+import { addCalculation, addCellsChart, addCounter, changeCounter, changeMarks, changeProgress, createProject, deleteCalculation, deleteChart, deleteCounter, deleteProject, startPart, updateCalculation } from './repository'
 
 const addChart = (projectId: string) =>
   addCellsChart(projectId, { ...DEFAULT_LAYOUT, name: 'Chart', rows: 4, stitches: 3, cellRatio: 1 }, { palette: [], data: new Uint8Array(12) })
@@ -143,6 +143,47 @@ describe('counting', () => {
     expect(await db.progress.get(id)).toMatchObject({ currentRow: 90, stitchesDone: 0 })
     await expect(changeCounter(id, (c) => ({ ...c, name: ' ' }))).rejects.toThrow()
     await expect(changeCounter('missing', (c) => c)).rejects.toThrow()
+  })
+})
+
+describe('a counter from a part', () => {
+  async function sweater() {
+    const { id: projectId } = await createProject('Sweater', 'knitting')
+    return { projectId, calculation: await addCalculation(projectId, 'Yarn', SWEATER_INPUTS) }
+  }
+
+  it('has numbers of its own, and stitches only if every row has the same', async () => {
+    const { projectId, calculation } = await sweater()
+    const body = await startPart(calculation, 'body', 1, 'Part')
+    const sleeve = await startPart(calculation, 'sleeve', 2, 'Part')
+    expect(await db.counters.get(body)).toEqual({
+      id: body, projectId, name: 'Body', order: 0, rows: 147, stitches: 203, source: { calculationId: calculation, pieceId: 'body', copy: 1, rows: 147, stitches: 203 },
+    })
+    expect(await db.counters.get(sleeve)).toEqual({
+      id: sleeve, projectId, name: 'Sleeve 2', order: 1, rows: 116, source: { calculationId: calculation, pieceId: 'sleeve', copy: 2, rows: 116 },
+    })
+    expect(await db.progress.get(sleeve)).toMatchObject({ completedRows: [], currentRow: 1 })
+  })
+
+  it('is started once, however often it is tapped, and again after it was deleted', async () => {
+    const { projectId, calculation } = await sweater()
+    const ids = await Promise.all([1, 2, 3].map(() => startPart(calculation, 'sleeve', 1, 'Part')))
+    expect(new Set(ids).size).toBe(1)
+    await changeProgress(ids[0]!, finishRow)
+    expect(await startPart(calculation, 'sleeve', 1, 'Part')).toBe(ids[0])
+    expect(await db.progress.get(ids[0]!)).toMatchObject({ currentRow: 2 })
+    await deleteCounter(ids[0]!)
+    expect(await startPart(calculation, 'sleeve', 1, 'Part')).not.toBe(ids[0])
+    expect(await db.counters.where('projectId').equals(projectId).count()).toBe(1)
+  })
+
+  it('needs a part that is there and complete, and a name', async () => {
+    const { projectId, calculation } = await sweater()
+    for (const [piece, copy] of [['sleeve', 3], ['collar', 1]] as const) await expect(startPart(calculation, piece, copy, 'Part')).rejects.toThrow()
+    await expect(startPart('missing', 'body', 1, 'Part')).rejects.toThrow()
+    const unnamed = await addCalculation(projectId, 'Other', { ...SWEATER_INPUTS, pieces: [{ ...SWEATER_INPUTS.pieces[1]!, name: ' ' }, { ...SWEATER_INPUTS.pieces[2]!, height: '' }] })
+    expect((await db.counters.get(await startPart(unnamed, 'body', 1, 'Part')))!.name).toBe('Part')
+    await expect(startPart(unnamed, 'sleeve', 1, 'Part')).rejects.toThrow()
   })
 })
 

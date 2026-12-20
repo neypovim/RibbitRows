@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { paths } from '../../app/router'
 import { deleteCounter } from '../../db/repository'
-import type { Counter, Progress, Project } from '../../domain/types'
+import type { Counter, Progress, Project, SavedCalculation } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { CounterDialog } from '../counter/CounterDialog'
 import { clearHistory } from '../tracker/undo'
@@ -10,11 +10,12 @@ import type { Attempt } from './CalculationCard'
 interface Props {
   project: Project
   counters: { counter: Counter; progress: Progress }[]
+  calculations: SavedCalculation[]
   attempt: Attempt
 }
 
 /** The counters of a project, which count rows without a chart. */
-export function CountersSection({ project, counters, attempt }: Props) {
+export function CountersSection({ project, counters, calculations, attempt }: Props) {
   const { t } = useI18n()
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
@@ -36,6 +37,7 @@ export function CountersSection({ project, counters, attempt }: Props) {
       {counters.length === 0 && <p className="muted">{t('noCounters')}</p>}
       {counters.map(({ counter, progress }) => {
         const done = progress.completedRows.length
+        const from = calculations.find((c) => c.id === counter.source?.calculationId)
         return (
           <article key={counter.id} className="card">
             <a href={paths.counter(counter.id)}>{counter.name}</a>
@@ -43,6 +45,7 @@ export function CountersSection({ project, counters, attempt }: Props) {
               <p className="muted">{counter.rows === undefined ? t('rowsDone', { done }) : t('rowsProgress', { done, total: counter.rows })}</p>
               {counter.rows !== undefined && <progress value={Math.min(done, counter.rows)} max={counter.rows} aria-label={counter.name} />}
             </div>
+            {from && <p className="muted origin">{t('counterFrom', { name: from.name })}</p>}
             <div className="chart-actions">
               <a className="button primary" href={paths.counter(counter.id)}>{t('openChart')}</a>
               <button onClick={() => setEditing(counter.id)}>{t('editCounter')}</button>

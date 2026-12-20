@@ -71,6 +71,19 @@ export function withNumbers({ rows: _rows, stitches: _stitches, ...counter }: Co
   return { ...counter, ...(rows !== undefined && { rows }), ...(stitches !== undefined && { stitches }) }
 }
 
+/** Every one that is knitted has a counter of its own: “Sleeve 1” and “Sleeve 2”. */
+export const partName = (name: string, copy: number, copies: number): string => (copies > 1 ? `${name} ${copy}` : name)
+
+/** How many of the same part are listed before the others are only counted. */
+export const MAX_LISTED_COPIES = 4
+
+/** The copies of a part to list: those with a counter, and at least one more to start. A part may be knitted 99 times. */
+export function listedCopies(copies: number, started: ReadonlySet<number>): number[] {
+  const all = Array.from({ length: copies }, (_, i) => i + 1)
+  const next = all.find((copy) => !started.has(copy)) ?? 0
+  return all.filter((copy) => started.has(copy) || copy <= Math.max(MAX_LISTED_COPIES, next))
+}
+
 function seen(counter: Counter, part: Part): Counter {
   if (!counter.source) return counter
   const { calculationId, pieceId, copy } = counter.source

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Part } from '../calc/parts'
 import { MAX_GRID, type Counter, type RowProgress } from '../types'
-import { counterGrid, counterState, effectsOf, fitCounter, followPart, hasStarted, keepNumbers, partHasChanged, startAtRow, takeOverPart } from './counter'
+import { counterGrid, counterState, effectsOf, fitCounter, followPart, hasStarted, keepNumbers, listedCopies, partHasChanged, partName, startAtRow, takeOverPart } from './counter'
 import { addStitch, finishRow, removeStitch } from './progress'
 
 const shaped = { rows: 116 }
@@ -105,6 +105,16 @@ describe('another number of rows or stitches', () => {
     expect(effectsOf(at(40, 100), straight, { rows: 180 })).toEqual({ ...none, fewerStitches: 100, onlyRows: true })
     expect(effectsOf(finishRow(at(116), counterGrid(shaped)), shaped, { rows: 100 })).toEqual(none)
   })
+})
+
+it('gives every copy of a part a name, and does not list too many', () => {
+  expect([partName('Sleeve', 1, 2), partName('Sleeve', 2, 2), partName('Body', 1, 1)]).toEqual(['Sleeve 1', 'Sleeve 2', 'Body'])
+  expect(listedCopies(1, new Set())).toEqual([1])
+  expect(listedCopies(2, new Set([2]))).toEqual([1, 2])
+  expect(listedCopies(99, new Set())).toEqual([1, 2, 3, 4])
+  expect(listedCopies(99, new Set([1, 2, 3, 4]))).toEqual([1, 2, 3, 4, 5])
+  expect(listedCopies(99, new Set([40]))).toEqual([1, 2, 3, 4, 40])
+  expect(listedCopies(5, new Set([1, 2, 3, 4, 5]))).toEqual([1, 2, 3, 4, 5])
 })
 
 describe('a part with other numbers', () => {

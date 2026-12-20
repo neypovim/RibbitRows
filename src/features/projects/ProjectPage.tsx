@@ -87,8 +87,8 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         <a className="button" href={paths.fromPicture(project.id)}>{t('createFromPicture')}</a>
       </div>
 
-      <CountersSection project={project} counters={counters} attempt={attempt} />
-      <YarnSection project={project} calculations={calculations.filter((c) => !c.kind)} attempt={attempt} />
+      <CountersSection project={project} counters={counters} calculations={calculations} attempt={attempt} />
+      <YarnSection project={project} calculations={calculations.filter((c) => !c.kind)} counters={counters.map((c) => c.counter)} attempt={attempt} />
       <CrossStitchSection calculations={calculations.filter((c) => c.kind === 'cross-stitch')} attempt={attempt} />
 
       <ExportPanel project={project} />

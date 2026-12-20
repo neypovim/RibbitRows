@@ -2,7 +2,7 @@ import { CROSS_STITCH_VERSION } from '../domain/calc/crossStitch'
 import type { CalculatorForm } from '../domain/calc/form'
 import { findPart } from '../domain/calc/parts'
 import { FORMULA_VERSION } from '../domain/calc/yarn'
-import { counterGrid, fitCounter, followPart, hasStarted, startAtRow } from '../domain/progress/counter'
+import { counterGrid, fitCounter, followPart, hasStarted, partName, startAtRow } from '../domain/progress/counter'
 import { fitProgress, initialProgress } from '../domain/progress/progress'
 import { TransferError, type ProjectBundle } from '../domain/transfer/format'
 import { MAX_CALCULATION_NAME, MAX_COUNTER_NAME, MAX_GRID, MAX_MARKS, MAX_THREAD_LINES, type CellsChart, type Chart, type ChartCells, type ChartImage, type Counter, type CounterSource, type Craft, type CrossStitchCalculation, type GridLayout, type ImageChart, type Progress, type Project, type RowMark, type SavedCalculation, type ThreadLine } from '../domain/types'
@@ -229,6 +229,24 @@ export async function addCounter(projectId: string, counter: NewCounter, firstRo
     await touch(projectId)
   })
   return id
+}
+
+/**
+ * Starts a counter for a part of a saved calculation, with the numbers that it has now. Returns its id, or that of
+ * the counter that was started before, for example by a double tap. `unnamed` is for a part without a name.
+ */
+export async function startPart(calculationId: string, pieceId: string, copy: number, unnamed: string): Promise<string> {
+  return db.transaction('rw', db.projects, db.counters, db.calculations, db.progress, async () => {
+    const calculation = await db.calculations.get(calculationId)
+    const part = calculation && !calculation.kind && findPart(calculation.inputs, { pieceId, copy })
+    if (typeof part !== 'object') throw new Error('Part not found')
+    const { projectId } = calculation!
+    const existing = (await db.counters.where('projectId').equals(projectId).toArray())
+      .find(({ source: s }) => s?.calculationId === calculationId && s.pieceId === pieceId && s.copy === copy)
+    if (existing) return existing.id
+    const numbers = { rows: part.rows, ...(part.stitches !== undefined && { stitches: part.stitches }) }
+    return addCounter(projectId, { name: partName(part.name || unnamed, copy, part.copies), ...numbers, source: { calculationId, pieceId, copy, ...numbers } })
+  })
 }
 
 /** Changes a counter that is stored now. Its progress is kept, also the rows beyond a new end. */
