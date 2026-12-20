@@ -284,6 +284,11 @@ export const en = {
   confirmDiscard: 'Go back to the saved version? Your changes will be lost.',
   formulasOlder: 'Formulas have improved since this was saved, so the result may be different now.',
   formulasNewer: 'Created with a newer version of the app, so the result may be different here. Update the app.',
+  yarnSection: 'Yarn',
+  noCalculations: 'No yarn calculations yet.',
+  calculateYarn: 'Calculate yarn',
+  duplicate: 'Duplicate',
+  confirmDeleteCalculation: 'Delete the calculation “{name}”? This cannot be undone.',
 
   backup: 'Backup',
   exportProject: 'Export backup',

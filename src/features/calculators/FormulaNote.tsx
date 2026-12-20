@@ -1,5 +1,6 @@
 import { formulaAge } from '../../domain/calc/yarn'
 import { useI18n } from '../../i18n'
+import './calculators.css'
 
 /** Says if a calculation was saved with other formulas than the ones of this app. */
 export function FormulaNote({ version }: { version: number }) {

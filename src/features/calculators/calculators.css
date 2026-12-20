@@ -26,7 +26,8 @@
 .numbers dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .results { scroll-margin-top: 12px; }
-.rough { display: inline-block; padding: 4px 12px; border: 2px solid var(--ink); border-radius: 99px; background: var(--yellow); }
+.rough, .measured { display: inline-block; padding: 4px 12px; border: 2px solid var(--ink); border-radius: 99px; background: var(--yellow); }
+.measured { background: var(--lime); }
 .total { display: grid; gap: 4px; padding: 14px 16px; border-radius: 20px; background: var(--ground); }
 .total.strong, .total:only-of-type { background: var(--lime); }
 .total .muted { color: inherit; }

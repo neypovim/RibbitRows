@@ -6,6 +6,7 @@ import type { Chart } from '../../domain/types'
 import { useI18n } from '../../i18n'
 import { useNotify } from '../../ui/Notice'
 import { ExportPanel } from '../backup/ExportPanel'
+import { YarnSection } from './YarnSection'
 
 export function ProjectPage({ projectId }: { projectId: string }) {
   const { t } = useI18n()
@@ -15,14 +16,15 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     if (!project) return null
     const charts = await db.charts.where('projectId').equals(projectId).sortBy('order')
     const progress = await db.progress.bulkGet(charts.map((c) => c.id))
-    return { project, charts: charts.map((chart, i) => ({ chart, done: progress[i]?.completedRows.length ?? 0 })) }
+    const calculations = await db.calculations.where('projectId').equals(projectId).sortBy('order')
+    return { project, calculations, charts: charts.map((chart, i) => ({ chart, done: progress[i]?.completedRows.length ?? 0 })) }
   }, [projectId])
 
   if (data === undefined) return <p className="page">{t('loading')}</p>
   if (data === null) return <p className="page">{t('notFound')} <a href={paths.home}>{t('projects')}</a></p>
-  const { project, charts } = data
+  const { project, charts, calculations } = data
 
-  const attempt = async (action: () => Promise<void>) => {
+  const attempt = async (action: () => Promise<unknown>) => {
     try {
       await action()
     } catch {
@@ -72,6 +74,8 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         <a className="button" href={paths.newChart(project.id)}>{t('addChart')}</a>
         <a className="button" href={paths.fromPicture(project.id)}>{t('createFromPicture')}</a>
       </div>
+
+      <YarnSection project={project} calculations={calculations} attempt={attempt} />
 
       <ExportPanel project={project} />
       <div className="bar">
